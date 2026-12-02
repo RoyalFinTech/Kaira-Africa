@@ -19,6 +19,16 @@ const productInput = z.object({
   unitCost: z.number().min(0).default(0), salePrice: z.number().min(0).default(0),
   currency: z.enum(["GMD", "NGN", "USD"]).default("GMD"),
 });
+const productUpdateInput = z.object({
+  name: z.string().trim().min(1).max(160).optional(),
+  sku: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/).optional(),
+  category: z.string().trim().max(80).nullable().optional(),
+  unit: z.string().trim().min(1).max(30).optional(),
+  reorderLevel: z.number().int().min(0).optional(),
+  unitCost: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100))).optional(),
+  salePrice: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100))).optional(),
+}).refine((value) => Object.keys(value).length > 0, "Provide at least one product field to update.");
+
 const adjustmentInput = z.object({
   quantityDelta: z.number().int().refine((v) => v !== 0, "Quantity change cannot be zero"),
   type: z.enum(["purchase", "sale", "return", "adjustment"]).default("adjustment"),
@@ -144,6 +154,39 @@ router.post("/inventory/products", requireUser, requireRole("owner", "admin", "m
       description: displayName(req.user!) + " added inventory product " + created.name, status: "success",
     });
     res.status(201).json(await serializeWithImage(created));
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") throw new BadRequestError("That SKU already exists for this business");
+    throw error;
+  }
+});
+
+router.patch("/inventory/products/:id", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {
+  const input = productUpdateInput.parse(req.body);
+  const businessId = requireBusiness(req);
+  const id = z.string().uuid().parse(req.params.id);
+  const [existing] = await db.select().from(inventoryProducts).where(and(
+    eq(inventoryProducts.id, id), eq(inventoryProducts.businessId, businessId),
+  )).limit(1);
+  if (!existing) throw new NotFoundError("Inventory product not found");
+  try {
+    const [updated] = await db.update(inventoryProducts).set({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.sku !== undefined ? { sku: input.sku } : {}),
+      ...(input.category !== undefined ? { category: input.category?.trim() || null } : {}),
+      ...(input.unit !== undefined ? { unit: input.unit } : {}),
+      ...(input.reorderLevel !== undefined ? { reorderLevel: input.reorderLevel } : {}),
+      ...(input.unitCost !== undefined ? { unitCostMinor: Math.round(input.unitCost * 100) } : {}),
+      ...(input.salePrice !== undefined ? { salePriceMinor: Math.round(input.salePrice * 100) } : {}),
+      updatedAt: new Date(),
+    }).where(and(eq(inventoryProducts.id, id), eq(inventoryProducts.businessId, businessId))).returning();
+    if (!updated) throw new NotFoundError("Inventory product not found");
+    await recordActivitySafely({
+      businessId, userId: req.user!.id, userName: displayName(req.user!), action: "updated",
+      entityType: "inventory_product", entityId: updated.id, entityName: updated.name,
+      description: displayName(req.user!) + " updated inventory product " + updated.name,
+      status: "success",
+    });
+    res.json(await serializeWithImage(updated));
   } catch (error) {
     if ((error as { code?: string }).code === "23505") throw new BadRequestError("That SKU already exists for this business");
     throw error;
