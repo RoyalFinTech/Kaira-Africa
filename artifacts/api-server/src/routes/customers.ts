@@ -1,4 +1,6 @@
 import { Router, type IRouter } from "express";
+import { and, count, eq, isNotNull, sql } from "drizzle-orm";
+import { db, customers, transactions } from "@workspace/db";
 import { displayName } from "../lib/display-name";
 import {
   ListCustomersQueryParams,
@@ -72,6 +74,28 @@ router.get(
     );
   },
 );
+
+router.get("/customers/summary", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const [[counts], revenueRows] = await Promise.all([
+    db.select({
+      totalCustomers: count(),
+      activeCustomers: sql<number>`count(*) filter (where ${customers.status} = 'active')`,
+    }).from(customers).where(eq(customers.businessId, businessId)),
+    db.select({
+      currency: transactions.currency,
+      totalMinor: sql<string>`coalesce(sum(case when ${transactions.status} = 'completed' and ${transactions.type} = 'payment' then ${transactions.amountMinor} else 0 end), 0)`,
+    }).from(transactions).where(and(
+      eq(transactions.businessId, businessId),
+      isNotNull(transactions.customerId),
+    )).groupBy(transactions.currency),
+  ]);
+  res.json({
+    totalCustomers: Number(counts?.totalCustomers ?? 0),
+    activeCustomers: Number(counts?.activeCustomers ?? 0),
+    revenueByCurrency: Object.fromEntries(revenueRows.map((row) => [row.currency, Number(row.totalMinor) / 100])),
+  });
+});
 
 router.post(
   "/customers",

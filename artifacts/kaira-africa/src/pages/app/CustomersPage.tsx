@@ -31,7 +31,8 @@ import {
   getListCustomersQueryKey,
   ApiError,
 } from '@workspace/api-client-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequestJson } from '@/lib/api-client';
 import { formatCurrency, formatRelativeTime, getInitials } from '@/lib/utils';
 
 function AddCustomerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
@@ -43,6 +44,7 @@ function AddCustomerDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
+        queryClient.invalidateQueries({ queryKey: ["customer-summary"] });
         setForm({ firstName: '', lastName: '', email: '', phone: '', company: '', country: '', city: '' });
         onOpenChange(false);
       },
@@ -124,6 +126,9 @@ export default function CustomersPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [addOpen, setAddOpen] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
+  const pageSize = 20;
+  const summary = useQuery({ queryKey: ['customer-summary'], queryFn: () => apiRequestJson<{ totalCustomers: number; activeCustomers: number; revenueByCurrency: Record<string, number> }>('/customers/summary') });
 
   // Debounced so real API requests don't fire on every keystroke.
   useEffect(() => {
@@ -131,19 +136,19 @@ export default function CustomersPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data, isLoading } = useListCustomers({
+  const { data, isLoading, isError } = useListCustomers({
     search: debouncedSearch || undefined,
     // "all" is a UI-only sentinel value — the backend only accepts
     // active/inactive and would 400 on a literal "all".
     status: statusFilter === 'all' ? undefined : (statusFilter as 'active' | 'inactive'),
+    page: pageNumber,
+    limit: pageSize,
   });
 
   const customers = data?.customers || [];
-  // Revenue/active counts are derived from whatever page of results is
-  // currently loaded, same as before — a true business-wide total
-  // would need a dedicated aggregate endpoint, which doesn't exist yet.
-  const totalRevenue = customers.reduce((sum, c) => sum + c.totalSpend, 0);
-  const activeCount = customers.filter(c => c.status === 'active').length;
+  const activeCount = summary.data?.activeCustomers ?? 0;
+  const revenueEntries = Object.entries(summary.data?.revenueByCurrency ?? {}).filter(([, amount]) => amount > 0);
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
 
   return (
     <PageTransition>
@@ -168,7 +173,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Customers</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="font-display text-2xl font-bold">{data?.total || 0}</div>
+              <div className="font-display text-2xl font-bold">{summary.isLoading || summary.isError ? "—" : summary.data?.totalCustomers ?? 0}</div>
             </CardContent>
           </Card>
           <Card>
@@ -176,7 +181,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Active</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="font-display text-2xl font-bold text-primary">{activeCount}</div>
+              <div className="font-display text-2xl font-bold text-primary">{summary.isLoading || summary.isError ? "—" : activeCount}</div>
             </CardContent>
           </Card>
           <Card>
@@ -184,7 +189,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="font-display text-2xl font-bold">{formatCurrency(totalRevenue)}</div>
+              <div className="space-y-1">{summary.isError ? <p className="text-sm text-muted-foreground">Unavailable</p> : summary.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : revenueEntries.length ? revenueEntries.map(([currency, amount]) => <p key={currency} className="font-display text-lg font-bold">{new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount)}</p>) : <p className="text-sm text-muted-foreground">No completed customer payments</p>}</div>
             </CardContent>
           </Card>
         </div>
@@ -198,11 +203,11 @@ export default function CustomersPage() {
                 <Input
                   placeholder="Search customers..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setPageNumber(1); }}
                   className="pl-9"
                 />
               </div>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value); setPageNumber(1); }}>
                 <SelectTrigger className="w-full md:w-[200px]">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
@@ -223,6 +228,8 @@ export default function CustomersPage() {
               <div className="p-4 space-y-3 animate-pulse">
                 {[...Array(5)].map((_, i) => <div key={i} className="h-16 bg-muted rounded-lg" />)}
               </div>
+            ) : isError ? (
+              <div className="p-8 text-center text-sm text-destructive" role="alert">Could not load customers. Check your connection and try again.</div>
             ) : customers.length > 0 ? (
               <div className="divide-y divide-border">
                 {customers.map((customer, idx) => (
@@ -280,6 +287,16 @@ export default function CustomersPage() {
             )}
           </CardContent>
         </Card>
+        {data && data.total > pageSize && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
+            <p className="text-sm text-muted-foreground">Showing {(pageNumber - 1) * pageSize + 1}–{Math.min(pageNumber * pageSize, data.total)} of {data.total} customers</p>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" variant="outline" disabled={pageNumber <= 1} onClick={() => setPageNumber((value) => Math.max(1, value - 1))}>Previous</Button>
+              <span className="min-w-16 text-center text-sm text-muted-foreground">Page {pageNumber} of {totalPages}</span>
+              <Button type="button" size="sm" variant="outline" disabled={pageNumber >= totalPages} onClick={() => setPageNumber((value) => Math.min(totalPages, value + 1))}>Next</Button>
+            </div>
+          </div>
+        )}
       </div>
     </PageTransition>
   );

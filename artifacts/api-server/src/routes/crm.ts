@@ -223,7 +223,7 @@ router.delete("/crm/customers/:id/photo", requireUser, requireRole("owner", "adm
 
 router.get("/crm/overview", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
-  const [customerRows, spendRows, interactions, [{ openFollowUps }]] = await Promise.all([
+  const [customerRows, spendRows, interactions, [{ openFollowUps }], [{ totalCustomers, activeCustomers }]] = await Promise.all([
     db.select({
       id: customers.id, firstName: customers.firstName, lastName: customers.lastName,
       email: customers.email, phone: customers.phone, company: customers.company, status: customers.status,
@@ -253,6 +253,10 @@ router.get("/crm/overview", requireUser, async (req, res) => {
       isNull(crmInteractions.completedAt),
       or(eq(crmInteractions.type, "follow_up"), isNotNull(crmInteractions.nextActionAt))
     )),
+    db.select({
+      totalCustomers: count(),
+      activeCustomers: sql<number>`count(*) filter (where ${customers.status} = 'active')`,
+    }).from(customers).where(eq(customers.businessId, businessId)),
   ]);
   const spendByCustomer = new Map<string, Record<string, number>>();
   for (const row of spendRows) {
@@ -267,7 +271,7 @@ router.get("/crm/overview", requireUser, async (req, res) => {
     interactions: interactions.map((i) => ({ ...i, customerName: String(i.customerName), userName: String(i.userName),
       nextActionAt: i.nextActionAt?.toISOString() || null, completedAt: i.completedAt?.toISOString() || null,
       createdAt: i.createdAt.toISOString() })),
-    metrics: { totalCustomers: customerRows.length, activeCustomers: customerRows.filter((c) => c.status === "active").length, openFollowUps: Number(openFollowUps) },
+    metrics: { totalCustomers: Number(totalCustomers), activeCustomers: Number(activeCustomers), openFollowUps: Number(openFollowUps) },
   });
 });
 

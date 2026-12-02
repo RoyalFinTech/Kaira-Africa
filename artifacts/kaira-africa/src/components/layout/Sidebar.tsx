@@ -87,7 +87,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
   {
     section: 'FREELANCER & AI TOOLS',
     items: [
-      { label: 'Freelancer & Remote Work', href: '/visual-assistant', icon: Sparkles },
+      { label: 'Virtual Assistant Workspace', href: '/visual-assistant', icon: Sparkles },
       { label: 'AI Reports & Insights', href: '/ai-reports', icon: BrainCircuit },
     ],
   },

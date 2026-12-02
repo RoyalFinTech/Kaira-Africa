@@ -1,70 +1,42 @@
-import { useState } from "react";
-import { BrainCircuit, Send, ShieldCheck, Sparkles, RotateCcw } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { Activity, CalendarDays, CheckSquare, Clock3, FileText, FolderKanban, MessageCircle, Package, Users, UserRound, ShieldCheck, ClipboardList, BarChart3 } from "lucide-react";
 import { PageTransition } from "@/components/common/PageTransition";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { apiRequestJson } from "@/lib/api-client";
+import { useGetMe } from "@workspace/api-client-react";
 
-type AssistantReply = { answer: string; mode: string; stored: boolean };
-
-const suggestions = [
-  "Help me turn a remote client brief into clear deliverables and milestones.",
-  "Draft a professional proposal for a freelance client, including scope and timeline.",
-  "Help me break a large remote-work assignment into trackable tasks.",
-  "Prepare a daily progress update I can send to my client or manager.",
-  "Help me plan my freelance workload and prioritise deadlines.",
-  "Explain how to use Kaira Africa to manage my small business.",
+type Presence = { userId:string|null; firstName:string; lastName:string; role:string; sessionActive:boolean; online:boolean; startedAt:string|null; lastSeenAt:string|null; note:string|null };
+const tools=[
+  {title:"My work time",description:"Start or stop a work session and keep an accurate timesheet.",href:"/work-time",icon:Clock3,tag:"Time tracking"},
+  {title:"Tasks & projects",description:"Receive assignments, manage priorities and update delivery progress.",href:"/work-management/tasks",icon:CheckSquare,tag:"Delivery"},
+  {title:"Calendar & meetings",description:"Plan client calls, team meetings, deadlines and follow-ups.",href:"/calendar",icon:CalendarDays,tag:"Scheduling"},
+  {title:"Notes & documents",description:"Keep client briefs, checklists, handover notes and working documents.",href:"/work-notes",icon:FileText,tag:"Documents"},
+  {title:"Team chat",description:"Coordinate with colleagues and share work updates.",href:"/team-chat",icon:MessageCircle,tag:"Communication"},
+  {title:"Team directory",description:"View team members, roles and assignments.",href:"/team",icon:Users,tag:"People"},
+  {title:"CRM & customers",description:"Record client contacts, conversations, notes and next actions.",href:"/crm",icon:UserRound,tag:"Client work"},
+  {title:"Inventory tools",description:"Track products, stock levels, reorder points and movements.",href:"/inventory",icon:Package,tag:"Operations"},
+  {title:"Reports & analytics",description:"Review business performance and prepare clear progress reports.",href:"/reports",icon:BarChart3,tag:"Reporting"},
+  {title:"Work management",description:"See workload, assignments, projects and team deadlines.",href:"/work-management",icon:FolderKanban,tag:"Management"},
 ];
-
-export default function VisualAssistantPage() {
-  const [prompt, setPrompt] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [history, setHistory] = useState<Array<{ question: string; answer: string }>>([]);
-
-  async function ask(question = prompt) {
-    const clean = question.trim();
-    if (clean.length < 3) { setError("Please enter a question of at least 3 characters."); return; }
-    setBusy(true); setError(""); setAnswer("");
-    try {
-      const result = await apiRequestJson<AssistantReply>("/ai/assistant", {
-        method: "POST",
-        body: JSON.stringify({ prompt: clean }),
-      });
-      setAnswer(result.answer);
-      setHistory((items) => [...items, { question: clean, answer: result.answer }]);
-      setPrompt("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "The assistant could not answer right now.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return <PageTransition><main className="mx-auto w-full max-w-5xl space-y-6 p-1 sm:p-2">
-    <section className="relative overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-5 sm:p-8"><svg aria-hidden="true" viewBox="0 0 230 130" className="pointer-events-none absolute -right-3 -top-2 hidden h-32 w-56 opacity-90 sm:block"><path d="M127 6C168 0 218 20 220 55s-26 64-65 67-86-12-88-48S86 12 127 6Z" fill="#D1FAE5"/><rect x="112" y="26" width="78" height="64" rx="12" fill="#0D3B2A"/><path d="m129 45 10 10-10 10m19 0h24" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none"/><circle cx="85" cy="32" r="7" fill="#E7B32B"/><circle cx="193" cy="103" r="5" fill="#B45309"/></svg>
-      <div className="flex items-start gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0D3B2A] text-white"><Sparkles className="h-7 w-7"/></div>
-        <div className="min-w-0"><Badge className="mb-2 bg-emerald-100 text-emerald-900">KAIRA • FREELANCER WORKSPACE</Badge><h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Your remote-work copilot</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Plan freelance work, turn client briefs into task lists, draft proposals and progress updates, and get help managing a remote team’s workload. This assistant suggests and drafts; it does not monitor workers automatically, access your screen, or analyse uploaded images.</p></div>
-      </div>
-    </section>
-    <Card className="rounded-2xl border-emerald-100 bg-white shadow-sm"><CardContent className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3 sm:p-5"><div><p className="text-sm font-semibold text-slate-900">1. Describe the client outcome</p><p className="mt-1 text-sm leading-6 text-slate-600">Explain the brief, deadline, deliverables and any constraints. Avoid sharing passwords or confidential client data.</p></div><div><p className="text-sm font-semibold text-slate-900">2. Break work into deliverables</p><p className="mt-1 text-sm leading-6 text-slate-600">Ask for milestones, subtasks, acceptance criteria, time estimates or a client-ready update.</p></div><div><p className="text-sm font-semibold text-slate-900">3. Track work transparently</p><p className="mt-1 text-sm leading-6 text-slate-600">Create or assign tasks in Work Management and use agreed time tracking when available. Always review drafts before sending them.</p></div></CardContent></Card>
-    <Card className="rounded-2xl border-emerald-100 shadow-sm">
-      <CardHeader><CardTitle className="flex items-center gap-2 text-lg"><BrainCircuit className="h-5 w-5 text-emerald-800"/>Freelancer & remote-work assistant</CardTitle></CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{suggestions.map((item) => <button key={item} type="button" onClick={() => { setPrompt(item); setError(""); }} className="rounded-xl border border-slate-200 p-3 text-left text-sm text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50">{item}</button>)}</div>
-        <form onSubmit={(e) => { e.preventDefault(); void ask(); }} className="space-y-3">
-          <label className="block text-sm font-medium text-slate-800">What do you need to deliver for your client or team?<Textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={4000} rows={4} placeholder="Describe what you're trying to do. Please do not include passwords, PINs, OTPs or sensitive customer information."/><span className="mt-1 block text-xs text-slate-500">{prompt.length}/4000 characters. Your question and answer are not saved to Kaira's database by this feature.</span></label>
-          {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{error}</div>}
-          <Button type="submit" disabled={busy || prompt.trim().length < 3} className="bg-[#0D3B2A] hover:bg-emerald-900"><Send className="mr-2 h-4 w-4"/>{busy ? "Thinking…" : "Ask the copilot"}</Button>
-        </form>
-      </CardContent>
-    </Card>
-    {answer && <Card className="rounded-2xl border-emerald-100"><CardHeader><CardTitle className="flex items-center gap-2 text-lg"><Sparkles className="h-5 w-5 text-emerald-800"/>Suggested plan or draft</CardTitle></CardHeader><CardContent><div className="whitespace-pre-wrap text-sm leading-7 text-slate-700">{answer}</div><div className="mt-4 flex items-center gap-2 text-xs text-slate-500"><ShieldCheck className="h-4 w-4"/>Drafting support only. Review outputs before sharing with a client or changing business records.</div></CardContent></Card>}
-    {history.length > 0 && <div className="flex items-center justify-between"><p className="text-sm text-slate-500">This page session: {history.length} answer{history.length === 1 ? "" : "s"} (not saved after leaving the page).</p><Button variant="outline" size="sm" onClick={() => { setHistory([]); setAnswer(""); setError(""); }}><RotateCcw className="mr-2 h-4 w-4"/>Clear session</Button></div>}
-    <Card className="rounded-2xl bg-slate-50"><CardContent className="flex gap-3 p-4"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-800"/><div><h2 className="text-sm font-semibold text-slate-900">Privacy, transparency and current limits</h2><p className="mt-1 text-sm leading-6 text-slate-600">This version sends only the question you type to the configured AI provider. It does not send your customer records, transactions, inventory, screen or images. Do not enter passwords, client secrets or confidential information. The assistant does not prove whether a worker is active, track time automatically, or replace task assignment and time-entry records. Presence/time tracking, team chat, image understanding, screen guidance, OCR, file analysis and voice transcription require separate implementations and verification.</p></div></CardContent></Card>
-  </main></PageTransition>;
+function since(value:string|null){if(!value)return "No active session";const mins=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/60000));return mins<1?"Just now":mins<60?`${mins}m ago`:`${Math.floor(mins/60)}h ${mins%60}m ago`;}
+export default function VisualAssistantPage(){
+ const me=useGetMe();
+ const canMonitor=["owner","admin","manager"].includes(me.data?.role??"");
+ const presence=useQuery({queryKey:["work-time-presence"],queryFn:()=>apiRequestJson<Presence[]>("/work/time-presence"),enabled:canMonitor,refetchInterval:30000});
+ const members=presence.data??[];
+ const online=members.filter(m=>m.online);
+ const active=members.filter(m=>m.sessionActive);
+ return <PageTransition><main className="mx-auto w-full max-w-7xl space-y-6 p-1 sm:p-2">
+  <section className="relative overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-5 sm:p-8">
+   <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between"><div className="max-w-3xl"><Badge className="mb-3 bg-emerald-100 text-emerald-900">KAIRA • VIRTUAL ASSISTANT WORKSPACE</Badge><h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Your remote work command centre</h1><p className="mt-2 text-sm leading-6 text-slate-600">The practical tools virtual assistants and remote teams use every day: time tracking, task delivery, client records, calendars, documents, team communication and transparent attendance.</p><p className="mt-3 text-xs font-medium text-emerald-900">Work tools, not an AI chatbot. Each tool opens its own Kaira workspace.</p></div><div className="grid grid-cols-2 gap-3 sm:min-w-64"><Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-4"><p className="text-xs text-slate-500">Team online</p><p className="mt-1 text-2xl font-bold text-emerald-900">{canMonitor?online.length:"—"}</p></CardContent></Card><Card className="rounded-2xl border-0 shadow-sm"><CardContent className="p-4"><p className="text-xs text-slate-500">Active timers</p><p className="mt-1 text-2xl font-bold text-slate-900">{canMonitor?active.length:"—"}</p></CardContent></Card></div></div>
+  </section>
+  <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{tools.map(item=><Link key={item.href} href={item.href}><Card className="h-full cursor-pointer rounded-2xl border-slate-200 transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"><CardContent className="flex h-full gap-4 p-5"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-900"><item.icon className="h-5 w-5"/></div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-slate-900">{item.title}</h2><Badge variant="secondary" className="text-[10px]">{item.tag}</Badge></div><p className="mt-1 text-sm leading-6 text-slate-600">{item.description}</p><span className="mt-3 inline-flex text-sm font-semibold text-emerald-900">Open tool →</span></div></CardContent></Card></Link>)}</section>
+  {canMonitor&&<section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Activity className="h-5 w-5 text-emerald-800"/><h2 className="text-lg font-semibold text-slate-900">Team presence & attendance</h2></div><p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Online means a team member has explicitly started a work timer and their signed-in Kaira tab has sent a recent heartbeat while visible. This is not proof of productivity or screen activity.</p></div><Badge className="bg-emerald-50 text-emerald-900">Refreshes every 30 seconds</Badge></div>
+   {presence.isLoading?<p className="py-6 text-sm text-slate-500">Loading team presence…</p>:presence.isError?<p role="alert" className="py-6 text-sm text-rose-700">Team presence is temporarily unavailable. Refresh or try again later.</p>:members.length===0?<p className="py-6 text-sm text-slate-500">No active team members are registered yet.</p>:<div className="mt-4 divide-y divide-slate-100">{members.map((member,i)=><div key={member.userId??i} className="flex flex-wrap items-center justify-between gap-3 py-3"><div className="flex min-w-0 items-center gap-3"><span className={`h-2.5 w-2.5 shrink-0 rounded-full ${member.online?"bg-emerald-500":member.sessionActive?"bg-amber-400":"bg-slate-300"}`}/><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-900">{member.firstName} {member.lastName}</p><p className="text-xs text-slate-500">{member.role} · {member.sessionActive&&member.startedAt?`Timer started ${new Date(member.startedAt).toLocaleTimeString()}`:"No active timer"}</p></div></div><div className="text-right"><p className={`text-sm font-semibold ${member.online?"text-emerald-800":member.sessionActive?"text-amber-700":"text-slate-500"}`}>{member.online?"Online":member.sessionActive?"Away / tab inactive":"Offline"}</p><p className="text-xs text-slate-500">Last seen {since(member.lastSeenAt)}</p></div></div>)}</div>}
+   <div className="mt-4 flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800"/>Attendance records are based on user-started and user-stopped timers. Presence uses a 90-second heartbeat window and pauses when the page is hidden. Kaira does not capture screenshots, keystrokes, webcam, microphone or browsing activity.</div>
+  </section>}
+  <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4"><div className="flex items-start gap-3"><ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-emerald-900"/><div><h2 className="text-sm font-semibold text-emerald-950">A transparent remote-work workflow</h2><p className="mt-1 text-sm leading-6 text-emerald-950/80">Start your timer when you begin agreed work, link it to a task where possible, update the task as you progress, record client notes and stop the timer when finished. Managers can use the presence panel and timesheets to coordinate schedules—not as a substitute for deliverables or trust.</p></div></div></section>
+ </main></PageTransition>;
 }

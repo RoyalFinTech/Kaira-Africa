@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { db, workTimeEntries, workTasks, users } from "@workspace/db";
-import { requireBusiness, requireUser } from "../middlewares/auth";
+import { db, workTimeEntries, workTasks, users, teamMembers } from "@workspace/db";
+import { requireBusiness, requireUser, requireRole } from "../middlewares/auth";
+import { isWorkPresenceOnline } from "../lib/work-time-presence";
 
 const router: IRouter = Router();
 const startInput = z.object({
@@ -21,20 +22,12 @@ router.get("/work/time-entries", requireUser, async (req, res) => {
     filters.push(eq(workTimeEntries.userId, req.user!.id));
   }
   const rows = await db.select({
-    id: workTimeEntries.id,
-    userId: workTimeEntries.userId,
-    taskId: workTimeEntries.taskId,
-    note: workTimeEntries.note,
-    startedAt: workTimeEntries.startedAt,
-    endedAt: workTimeEntries.endedAt,
-    createdAt: workTimeEntries.createdAt,
-    firstName: users.firstName,
-    lastName: users.lastName,
-  }).from(workTimeEntries)
-    .innerJoin(users, eq(workTimeEntries.userId, users.id))
-    .where(and(...filters))
-    .orderBy(desc(workTimeEntries.startedAt))
-    .limit(query.limit);
+    id: workTimeEntries.id, userId: workTimeEntries.userId, taskId: workTimeEntries.taskId,
+    note: workTimeEntries.note, startedAt: workTimeEntries.startedAt, endedAt: workTimeEntries.endedAt,
+    lastHeartbeatAt: workTimeEntries.lastHeartbeatAt, createdAt: workTimeEntries.createdAt,
+    firstName: users.firstName, lastName: users.lastName,
+  }).from(workTimeEntries).innerJoin(users, eq(workTimeEntries.userId, users.id))
+    .where(and(...filters)).orderBy(desc(workTimeEntries.startedAt)).limit(query.limit);
   res.json(rows);
 });
 
@@ -54,35 +47,70 @@ router.post("/work/time-entries/start", requireUser, async (req, res) => {
       .where(and(eq(workTasks.id, input.taskId), eq(workTasks.businessId, businessId))).limit(1);
     if (!task) { res.status(404).json({ error: "Task not found in this business workspace" }); return; }
   }
-  // The database enforces one open session per user across all businesses.
-  // Check the same scope here so a cross-business active session returns a
-  // deliberate conflict instead of leaking a raw unique-index error as HTTP 500.
-  const [openEntry] = await db.select({
-    id: workTimeEntries.id,
-    businessId: workTimeEntries.businessId,
-  }).from(workTimeEntries)
-    .where(and(eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).limit(1);
+  const [openEntry] = await db.select({ id: workTimeEntries.id, businessId: workTimeEntries.businessId })
+    .from(workTimeEntries).where(and(eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).limit(1);
   if (openEntry) {
     const message = openEntry.businessId === businessId
       ? "You already have an active time entry. Stop it before starting another."
       : "You have an active time entry in another business workspace. Stop that session before starting a new one.";
-    res.status(409).json({ error: message });
-    return;
+    res.status(409).json({ error: message }); return;
   }
   const [entry] = await db.insert(workTimeEntries).values({
-    businessId, userId: req.user!.id, taskId: input.taskId ?? null, note: input.note || null,
+    businessId, userId: req.user!.id, taskId: input.taskId ?? null,
+    note: input.note || null, lastHeartbeatAt: new Date(),
   }).returning();
   res.status(201).json(entry);
+});
+
+router.post("/work/time-entries/:id/heartbeat", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const id = z.string().uuid().parse(req.params.id);
+  const [entry] = await db.update(workTimeEntries).set({ lastHeartbeatAt: new Date() })
+    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt)))
+    .returning({ id: workTimeEntries.id, lastHeartbeatAt: workTimeEntries.lastHeartbeatAt });
+  if (!entry) { res.status(404).json({ error: "Active time entry not found for your account" }); return; }
+  res.json(entry);
+});
+
+router.get("/work/time-presence", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {
+  const businessId = requireBusiness(req);
+  const now = Date.now();
+  const rows = await db.select({
+    userId: teamMembers.userId, firstName: teamMembers.firstName, lastName: teamMembers.lastName,
+    role: teamMembers.accessRole, memberStatus: teamMembers.status,
+    entryId: workTimeEntries.id, startedAt: workTimeEntries.startedAt,
+    lastHeartbeatAt: workTimeEntries.lastHeartbeatAt, note: workTimeEntries.note,
+  }).from(teamMembers)
+    .leftJoin(workTimeEntries, and(
+      eq(workTimeEntries.userId, teamMembers.userId),
+      eq(workTimeEntries.businessId, businessId),
+      isNull(workTimeEntries.endedAt),
+    ))
+    .where(and(eq(teamMembers.businessId, businessId), eq(teamMembers.status, "active")));
+  res.json(rows.map((row) => {
+    const lastSeen = row.lastHeartbeatAt?.getTime() ?? null;
+    return {
+      userId: row.userId, firstName: row.firstName, lastName: row.lastName, role: row.role,
+      sessionActive: Boolean(row.entryId),
+      online: isWorkPresenceOnline(row.lastHeartbeatAt, now),
+      startedAt: row.startedAt?.toISOString() ?? null,
+      lastSeenAt: row.lastHeartbeatAt?.toISOString() ?? null,
+      note: row.note,
+    };
+  }));
 });
 
 router.post("/work/time-entries/:id/stop", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
   const id = z.string().uuid().parse(req.params.id);
   const [entry] = await db.select().from(workTimeEntries)
-    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId), eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).limit(1);
+    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).limit(1);
   if (!entry) { res.status(404).json({ error: "Active time entry not found for your account" }); return; }
   const [stopped] = await db.update(workTimeEntries).set({ endedAt: new Date() })
-    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId), eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).returning();
+    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).returning();
   if (!stopped) { res.status(409).json({ error: "Time entry was already stopped" }); return; }
   res.json(stopped);
 });

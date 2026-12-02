@@ -13,6 +13,7 @@ import {
   users,
 } from "@workspace/db";
 import crmRouter from "../src/routes/crm";
+import customersRouter from "../src/routes/customers";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
@@ -77,6 +78,7 @@ async function startTestServer(): Promise<void> {
   const app = express();
   app.use(express.json());
   app.use("/api", crmRouter);
+  app.use("/api", customersRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -379,4 +381,50 @@ test("CRM customer partial profile updates preserve omitted fields and clear exp
   assert.equal(stored.dateOfBirth, "1992-04-17");
   assert.equal(stored.maritalStatus, "married");
   assert.equal("occupation" in stored, false);
+});
+
+test("CRM overview counts all customers even though its recent-customer preview is capped", {
+  skip: !databaseAcceptanceEnabled,
+}, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, businessInput("overview-count"));
+  const token = await createSession(owner.id);
+  await db.insert(customers).values(Array.from({ length: 101 }, (_, index) => ({
+    businessId: business.id,
+    firstName: "Customer",
+    lastName: String(index + 1),
+    status: index === 100 ? "inactive" as const : "active" as const,
+    profileData: {},
+  })));
+  await startTestServer();
+  const response = await request("GET", "/api/crm/overview", token);
+  assert.equal(response.status, 200);
+  const result = await response.json() as {
+    customers: unknown[];
+    metrics: { totalCustomers: number; activeCustomers: number; openFollowUps: number };
+  };
+  assert.equal(result.customers.length, 100, "the preview remains intentionally capped");
+  assert.equal(result.metrics.totalCustomers, 101, "the metric must count every business customer");
+  assert.equal(result.metrics.activeCustomers, 100, "active count must not be limited to the preview");
+});
+
+test("customer summary returns business-wide active counts and currency-separated customer revenue", {
+  skip: !databaseAcceptanceEnabled,
+}, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, businessInput("customer-summary"));
+  const token = await createSession(owner.id);
+  await db.insert(customers).values([
+    { businessId: business.id, firstName: "A", lastName: "Active", status: "active", profileData: {} },
+    { businessId: business.id, firstName: "I", lastName: "Inactive", status: "inactive", profileData: {} },
+  ]);
+  await startTestServer();
+  const response = await request("GET", "/api/customers/summary", token);
+  assert.equal(response.status, 200);
+  const summary = await response.json() as {
+    totalCustomers: number; activeCustomers: number; revenueByCurrency: Record<string, number>;
+  };
+  assert.equal(summary.totalCustomers, 2);
+  assert.equal(summary.activeCustomers, 1);
+  assert.deepEqual(summary.revenueByCurrency, {});
 });
