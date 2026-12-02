@@ -501,3 +501,8 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
 - The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
 - Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
+
+## Virtual Assistant timer visibility follow-up — 2 December 2026
+
+- The manager presence list now shows elapsed time for each explicitly active work timer alongside the start time, online/away state and last heartbeat. The label is timer elapsed time, not a claim that the user has been continuously productive or at the keyboard.
+- Branch feat/virtual-assistant-session-duration-20261202; CI and review pending. No API, database, production records or Render settings changed.
