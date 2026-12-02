@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, count, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, eq, isNotNull, sql, sum } from "drizzle-orm";
 import { db, customers, transactions } from "@workspace/db";
 import { displayName } from "../lib/display-name";
 import {
@@ -24,6 +24,7 @@ import {
 } from "../repositories/customers";
 import { recordActivity } from "../repositories/activity-logs";
 import { NotFoundError } from "../lib/http-errors";
+import { fromMinorUnits } from "../lib/money";
 
 const router: IRouter = Router();
 
@@ -96,6 +97,34 @@ router.get("/customers/summary", requireUser, async (req, res) => {
     revenueByCurrency: Object.fromEntries(revenueRows.map((row) => [row.currency, Number(row.totalMinor) / 100])),
   });
 });
+
+// Keep completed customer payment amounts separated by original currency.
+router.get(
+  "/customers/:id/spend-summary",
+  requireUser,
+  validate({ params: GetCustomerParams }),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    const customerId = req.params.id as string;
+    const customer = await getCustomer(businessId, customerId);
+    if (!customer) throw new NotFoundError("Customer not found");
+    const rows = await db.select({
+      currency: transactions.currency,
+      totalMinor: sum(transactions.amountMinor).mapWith(Number),
+    }).from(transactions).where(and(
+      eq(transactions.businessId, businessId),
+      eq(transactions.customerId, customerId),
+      eq(transactions.status, "completed"),
+      eq(transactions.type, "payment"),
+    )).groupBy(transactions.currency);
+    res.json({
+      spendByCurrency: Object.fromEntries(rows.map((row) => [
+        row.currency,
+        fromMinorUnits(row.totalMinor, row.currency),
+      ])),
+    });
+  },
+);
 
 router.post(
   "/customers",
