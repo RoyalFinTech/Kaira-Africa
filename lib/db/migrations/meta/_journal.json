@@ -204,6 +204,13 @@
       "when": 1795900000000,
       "tag": "0028_work_time_presence_heartbeat",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796176000000,
+      "tag": "0029_work_time_online_seconds",
+      "breakpoints": true
     }
   ]
 }
