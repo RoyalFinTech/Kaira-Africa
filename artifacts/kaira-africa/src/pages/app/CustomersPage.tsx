@@ -44,6 +44,7 @@ function AddCustomerDialog({ open, onOpenChange }: { open: boolean; onOpenChange
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
+        queryClient.invalidateQueries({ queryKey: ["customer-summary"] });
         setForm({ firstName: '', lastName: '', email: '', phone: '', company: '', country: '', city: '' });
         onOpenChange(false);
       },
@@ -172,7 +173,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Customers</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="font-display text-2xl font-bold">{data?.total || 0}</div>
+              <div className="font-display text-2xl font-bold">{summary.isLoading ? "—" : summary.data?.totalCustomers ?? 0}</div>
             </CardContent>
           </Card>
           <Card>
@@ -284,7 +285,6 @@ export default function CustomersPage() {
             )}
           </CardContent>
         </Card>
-        </Card>
         {data && data.total > pageSize && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
             <p className="text-sm text-muted-foreground">Showing {(pageNumber - 1) * pageSize + 1}–{Math.min(pageNumber * pageSize, data.total)} of {data.total} customers</p>
@@ -296,6 +296,6 @@ export default function CustomersPage() {
           </div>
         )}
       </div>
-
+    </PageTransition>
   );
 }
