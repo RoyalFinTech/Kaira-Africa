@@ -25,7 +25,7 @@ const productUpdateInput = z.object({
   category: z.string().trim().max(80).nullable().optional(),
   unit: z.string().trim().min(1).max(30).optional(),
   reorderLevel: z.number().int().min(0).optional(),
-  unitCost: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100))).optional(),
+  unitCost: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100)) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-7).optional(),
   salePrice: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100))).optional(),
 }).refine((value) => Object.keys(value).length > 0, "Provide at least one product field to update.");
 
