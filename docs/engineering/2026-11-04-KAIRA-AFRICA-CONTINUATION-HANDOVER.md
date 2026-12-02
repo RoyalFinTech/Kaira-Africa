@@ -767,3 +767,10 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
 - The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
 - Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
+
+## Virtual Assistant visible online duration — 2 December 2026
+
+- Extends explicit work sessions with `online_seconds`, accumulated only across short (maximum 20-second) visible-tab heartbeat gaps. The global heartbeat component runs across authenticated Kaira app pages, not only the Work Time page, and pauses when the browser tab becomes hidden.
+- The manager presence panel displays session elapsed time separately from accumulated visible online time. The 90-second freshness window controls Online/Away status; long heartbeat gaps do not add online seconds. Starting/stopping the timer remains user-controlled. No screenshots, keystrokes, camera, microphone, browser history or covert monitoring.
+- Adds migration `0029_work_time_online_seconds.sql`, heartbeat/pause accumulation logic and PostgreSQL route acceptance coverage. Existing sessions start with 0 accumulated online seconds; historical hours are not guessed or backfilled.
+- Branch `feat/virtual-assistant-online-duration-current-main-20261202`; exact-head CI/review pending. No production migration or deployment yet.
