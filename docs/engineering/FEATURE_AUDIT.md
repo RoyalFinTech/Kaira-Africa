@@ -475,3 +475,11 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Change: unread notifications are refetched every 15 seconds while the tab is active and on tab focus; the bell link announces the unread count for assistive technology. Removed the delayed bell shake that simulated a new arrival without a new event.
 - Scope: in-app unread badge freshness only. This does not implement web-push, SMS/email, top banners, urgent dashboard popups, or admin broadcast messaging.
 - Ported from PR #231 onto current main `6d71efae4ef82694c7e619f9fd4f2ab924516167` to avoid merging a branch based on an older commit. Exact-head CI and browser/device acceptance are required before release.
+
+## Scheduled meeting reminders — 2 December 2026
+
+- Implementation ported from stale PR #230 to current main baseline. API scheduler runs every 60 seconds and delivers an in-app reminder when a scheduled meeting is within 15 minutes.
+- Recipients are selected active team members only; creator, inactive users, non-members and cancelled meetings are excluded. Reminder time uses the meeting IANA timezone.
+- Delivery ledger, transaction, advisory lock and unique `(meeting, recipient, scheduled start)` key prevent duplicate delivery; reschedules create a new reminder key.
+- Disposable PostgreSQL test covers trigger, idempotency, reschedule, cancellation and recipient boundaries. Scope is in-app only; SMS/email/web-push/urgent popup are not included.
+- Status: ported onto current main in `feat/meeting-reminders-current-main-20261202`; exact-head CI and review pending. No production migration or deployment has been run.

@@ -565,3 +565,11 @@ Release requirement after review/merge: configure VITE_KAIRA_ADMIN_PORTAL=true o
 - Change: unread notifications are refetched every 15 seconds while the tab is active and on tab focus; the bell link announces the unread count for assistive technology. Removed the delayed bell shake that simulated a new arrival without a new event.
 - Scope: in-app unread badge freshness only. This does not implement web-push, SMS/email, top banners, urgent dashboard popups, or admin broadcast messaging.
 - Ported from PR #231 onto current main `6d71efae4ef82694c7e619f9fd4f2ab924516167` to avoid merging a branch based on an older commit. Exact-head CI and browser/device acceptance are required before release.
+
+## Scheduled meeting reminders — 2 December 2026
+
+- Ported the pre-start reminder worker from the older PR #230 branch onto current main after reconciling its migration and schema changes. The API checks every 60 seconds for scheduled meetings starting within 15 minutes.
+- Creates one in-app reminder for selected active business team members, excluding the creator, inactive members, non-members and cancelled meetings. Messages include the remaining time, meeting-local timezone label and Meetings & Minutes link.
+- Delivery is transactional and idempotent using a PostgreSQL advisory lock and a unique key for meeting, recipient and exact scheduled start; rescheduling creates a new key.
+- Disposable-PostgreSQL acceptance coverage checks trigger timing, duplicate suppression, rescheduling, cancellation and membership boundaries. This is in-app only, not SMS/email/push or urgent popup delivery.
+- Status: reconciled implementation on branch `feat/meeting-reminders-current-main-20261202`, based on `c287c5807acd761dd13b4c4cc7a0d21e303b7337`. New exact-head CI and review are required; production migration/deployment and browser/device acceptance have not yet occurred.
