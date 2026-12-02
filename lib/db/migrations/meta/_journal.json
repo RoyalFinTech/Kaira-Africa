@@ -197,6 +197,13 @@
       "when": 1795761900000,
       "tag": "0027_work_meeting_reminder_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795900000000,
+      "tag": "0028_work_time_presence_heartbeat",
+      "breakpoints": true
     }
   ]
 }
