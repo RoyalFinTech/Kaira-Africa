@@ -3,7 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, workTimeEntries, workTasks, users, teamMembers } from "@workspace/db";
 import { requireBusiness, requireUser, requireRole } from "../middlewares/auth";
-import { isWorkPresenceOnline } from "../lib/work-time-presence";
+import { isWorkPresenceOnline, secondsBetweenWorkPresenceHeartbeats } from "../lib/work-time-presence";
 
 const router: IRouter = Router();
 const startInput = z.object({
@@ -24,7 +24,7 @@ router.get("/work/time-entries", requireUser, async (req, res) => {
   const rows = await db.select({
     id: workTimeEntries.id, userId: workTimeEntries.userId, taskId: workTimeEntries.taskId,
     note: workTimeEntries.note, startedAt: workTimeEntries.startedAt, endedAt: workTimeEntries.endedAt,
-    lastHeartbeatAt: workTimeEntries.lastHeartbeatAt, createdAt: workTimeEntries.createdAt,
+    lastHeartbeatAt: workTimeEntries.lastHeartbeatAt, onlineSeconds: workTimeEntries.onlineSeconds, createdAt: workTimeEntries.createdAt,
     firstName: users.firstName, lastName: users.lastName,
   }).from(workTimeEntries).innerJoin(users, eq(workTimeEntries.userId, users.id))
     .where(and(...filters)).orderBy(desc(workTimeEntries.startedAt)).limit(query.limit);
@@ -57,18 +57,56 @@ router.post("/work/time-entries/start", requireUser, async (req, res) => {
   }
   const [entry] = await db.insert(workTimeEntries).values({
     businessId, userId: req.user!.id, taskId: input.taskId ?? null,
-    note: input.note || null, lastHeartbeatAt: new Date(),
+    note: input.note || null, lastHeartbeatAt: new Date(), onlineSeconds: 0,
   }).returning();
   res.status(201).json(entry);
 });
 
+async function updateActivePresence(
+  id: string,
+  businessId: string,
+  userId: string,
+  keepAlive: boolean,
+) {
+  const now = new Date();
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select({
+      id: workTimeEntries.id,
+      lastHeartbeatAt: workTimeEntries.lastHeartbeatAt,
+      onlineSeconds: workTimeEntries.onlineSeconds,
+    }).from(workTimeEntries).where(and(
+      eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, userId), isNull(workTimeEntries.endedAt),
+    )).for("update").limit(1);
+    if (!current) return null;
+    const addedSeconds = secondsBetweenWorkPresenceHeartbeats(current.lastHeartbeatAt, now.getTime());
+    const [updated] = await tx.update(workTimeEntries).set({
+      lastHeartbeatAt: keepAlive ? now : null,
+      onlineSeconds: current.onlineSeconds + addedSeconds,
+    }).where(and(
+      eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, userId), isNull(workTimeEntries.endedAt),
+    )).returning({
+      id: workTimeEntries.id,
+      lastHeartbeatAt: workTimeEntries.lastHeartbeatAt,
+      onlineSeconds: workTimeEntries.onlineSeconds,
+    });
+    return updated ?? null;
+  });
+}
+
 router.post("/work/time-entries/:id/heartbeat", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
   const id = z.string().uuid().parse(req.params.id);
-  const [entry] = await db.update(workTimeEntries).set({ lastHeartbeatAt: new Date() })
-    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
-      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt)))
-    .returning({ id: workTimeEntries.id, lastHeartbeatAt: workTimeEntries.lastHeartbeatAt });
+  const entry = await updateActivePresence(id, businessId, req.user!.id, true);
+  if (!entry) { res.status(404).json({ error: "Active time entry not found for your account" }); return; }
+  res.json(entry);
+});
+
+router.post("/work/time-entries/:id/pause", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const id = z.string().uuid().parse(req.params.id);
+  const entry = await updateActivePresence(id, businessId, req.user!.id, false);
   if (!entry) { res.status(404).json({ error: "Active time entry not found for your account" }); return; }
   res.json(entry);
 });
@@ -80,7 +118,7 @@ router.get("/work/time-presence", requireUser, requireRole("owner", "admin", "ma
     userId: teamMembers.userId, firstName: teamMembers.firstName, lastName: teamMembers.lastName,
     role: teamMembers.accessRole, memberStatus: teamMembers.status,
     entryId: workTimeEntries.id, startedAt: workTimeEntries.startedAt,
-    lastHeartbeatAt: workTimeEntries.lastHeartbeatAt, note: workTimeEntries.note,
+    lastHeartbeatAt: workTimeEntries.lastHeartbeatAt, onlineSeconds: workTimeEntries.onlineSeconds, note: workTimeEntries.note,
   }).from(teamMembers)
     .leftJoin(workTimeEntries, and(
       eq(workTimeEntries.userId, teamMembers.userId),
@@ -96,6 +134,7 @@ router.get("/work/time-presence", requireUser, requireRole("owner", "admin", "ma
       online: isWorkPresenceOnline(row.lastHeartbeatAt, now),
       startedAt: row.startedAt?.toISOString() ?? null,
       lastSeenAt: row.lastHeartbeatAt?.toISOString() ?? null,
+      onlineSeconds: row.onlineSeconds ?? 0,
       note: row.note,
     };
   }));
@@ -104,14 +143,29 @@ router.get("/work/time-presence", requireUser, requireRole("owner", "admin", "ma
 router.post("/work/time-entries/:id/stop", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
   const id = z.string().uuid().parse(req.params.id);
-  const [entry] = await db.select().from(workTimeEntries)
-    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
-      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).limit(1);
-  if (!entry) { res.status(404).json({ error: "Active time entry not found for your account" }); return; }
-  const [stopped] = await db.update(workTimeEntries).set({ endedAt: new Date() })
-    .where(and(eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
-      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt))).returning();
-  if (!stopped) { res.status(409).json({ error: "Time entry was already stopped" }); return; }
+  const now = new Date();
+  const stopped = await db.transaction(async (tx) => {
+    const [entry] = await tx.select({
+      id: workTimeEntries.id,
+      lastHeartbeatAt: workTimeEntries.lastHeartbeatAt,
+      onlineSeconds: workTimeEntries.onlineSeconds,
+    }).from(workTimeEntries).where(and(
+      eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt),
+    )).for("update").limit(1);
+    if (!entry) return null;
+    const addedSeconds = secondsBetweenWorkPresenceHeartbeats(entry.lastHeartbeatAt, now.getTime());
+    const [result] = await tx.update(workTimeEntries).set({
+      endedAt: now,
+      lastHeartbeatAt: null,
+      onlineSeconds: entry.onlineSeconds + addedSeconds,
+    }).where(and(
+      eq(workTimeEntries.id, id), eq(workTimeEntries.businessId, businessId),
+      eq(workTimeEntries.userId, req.user!.id), isNull(workTimeEntries.endedAt),
+    )).returning();
+    return result ?? null;
+  });
+  if (!stopped) { res.status(404).json({ error: "Active time entry not found for your account" }); return; }
   res.json(stopped);
 });
 
