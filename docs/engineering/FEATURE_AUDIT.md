@@ -494,3 +494,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Status: IMPLEMENTED ON BRANCH `feat/virtual-assistant-workspace-presence-20261202`; PR/CI and review pending. No production database migration, production records, Render configuration or deployment changed. Do not mark deployed until exact-head CI passes, PR is reviewed/merged, migration 0028 applies in production, and both Render services are live on the resulting main SHA. Authenticated presence UX and real staff/manager workflows still need controlled acceptance.
 
 - Follow-up customer-side correction on this branch: the primary `/customers` page now uses a business-wide `/customers/summary` endpoint for total customers, active customers and completed customer-linked revenue separated by currency. The list is paginated at 20 records with Previous/Next controls; search and status changes reset to page 1. Customer creation refreshes the aggregate summary. PostgreSQL acceptance verifies all-business counts; authenticated UI behavior remains pending.
+
+## Customer detail follow-up — 2 December 2026
+
+- Customer detail editing now rehydrates its form from the latest server-backed customer record whenever the dialog opens or the customer record changes. This avoids stale form values after a save or background refresh.
+- Saving customer changes invalidates the business-wide customer summary cache as well as the customer detail and customer list queries, so status changes immediately update active-customer KPI figures.
+- Customer detail now distinguishes a failed customer fetch from a genuinely missing customer and exposes a retry action. Transaction-history failures have their own retry state instead of appearing as an empty history.
+- Branch fix/customer-detail-refresh-and-errors-20261202; validation and review pending. No production data or deployment changed.
