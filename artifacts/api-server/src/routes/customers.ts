@@ -98,6 +98,7 @@ router.get("/customers/summary", requireUser, async (req, res) => {
   });
 });
 
+// Keep completed customer payment amounts separated by original currency.
 router.get(
   "/customers/:id/spend-summary",
   requireUser,
