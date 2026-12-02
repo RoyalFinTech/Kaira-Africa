@@ -760,3 +760,10 @@ Continue from verified main `786aa4ed5c358174cbefdd85c016c89e24822fe0`. New bran
 Remaining virtual-assistant roadmap after this slice: task-linked timesheets and weekly summaries; manager corrections/approvals and export; scheduled shift availability; optional explicit break states; project/client workspaces and deliverable checklists; client-facing progress reports; calendar/task reminders; integrations with Google Calendar/Drive/Gmail only after explicit connector/product decisions. Any future desktop monitoring must remain opt-in, visible, policy-governed and limited to the minimum necessary metadata; never introduce stealth capture.
 
 - Further customer-page gaps found during review: primary customer directory had no pagination despite the API already supporting page/limit; its Active and Total Revenue cards were computed from only the currently loaded page, and revenue was combined without currency separation. PR #239 now adds `/customers/summary`, returns full business counts and completed customer-linked revenue grouped by currency, and adds 20-row paging. Customer creation invalidates the summary cache. Confirm the generated API client accepts page/limit and test search/filter/page navigation after exact-head CI.
+
+## Inventory product editing — 2 December 2026
+
+- Added a manager-only, tenant-scoped PATCH for editing product name, SKU, category, unit, reorder threshold, buying cost and selling price.
+- Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
+- The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
+- Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
