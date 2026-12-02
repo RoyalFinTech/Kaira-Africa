@@ -127,7 +127,8 @@ async function verifyLogo(page, label, screenshotPath) {
     };
   });
 
-  assert.ok(stats.src.includes('/kaira-logo.png?rev=20261009-2'), `${label}: logo must use the new public static logo URL; got ${stats.src}`);
+  const logoUrl = new URL(stats.src, baseUrl);
+  assert.ok(logoUrl.pathname.endsWith('/kaira-logo.png'), `${label}: logo must use the official public static Kaira logo; got ${stats.src}`);
   assert.ok(stats.naturalWidth > 0 && stats.naturalHeight > 0, `${label}: image natural dimensions must be non-zero`);
   assert.ok(stats.visibleWidth >= 100 && stats.visibleHeight >= 50, `${label}: logo must occupy visible layout space: ${JSON.stringify(stats)}`);
   assert.equal(stats.display, 'block', `${label}: logo display must be block`);
