@@ -3,13 +3,13 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db, workTimeEntries, workTasks, users, teamMembers } from "@workspace/db";
 import { requireBusiness, requireUser, requireRole } from "../middlewares/auth";
+import { isWorkPresenceOnline } from "../lib/work-time-presence";
 
 const router: IRouter = Router();
 const startInput = z.object({
   taskId: z.string().uuid().optional().nullable(),
   note: z.string().trim().max(500).optional(),
 });
-const ONLINE_WINDOW_MS = 90_000;
 
 router.get("/work/time-entries", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
@@ -93,7 +93,7 @@ router.get("/work/time-presence", requireUser, requireRole("owner", "admin", "ma
     return {
       userId: row.userId, firstName: row.firstName, lastName: row.lastName, role: row.role,
       sessionActive: Boolean(row.entryId),
-      online: lastSeen !== null && now - lastSeen <= ONLINE_WINDOW_MS,
+      online: isWorkPresenceOnline(row.lastHeartbeatAt, now),
       startedAt: row.startedAt?.toISOString() ?? null,
       lastSeenAt: row.lastHeartbeatAt?.toISOString() ?? null,
       note: row.note,
