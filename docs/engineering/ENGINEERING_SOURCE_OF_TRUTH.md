@@ -585,3 +585,10 @@ Customer-side review found a KPI correctness issue: `/crm/overview` returned at 
 Current status: branch implementation only; exact-head Backend CI and Work Management checks, review, merge, production migration, and Render deploy verification are pending. No production DB writes/config changes or synthetic user activity were performed.
 
 The customer directory page had two more scale/accuracy gaps: active count and revenue were derived from the current 20-row page, and the page had no pagination controls. Branch #239 adds a business-wide summary endpoint (total/active counts plus completed customer-linked revenue by currency) and 20-row pagination with search/status reset. Revenue is not added across unlike currencies. CI and authenticated browser acceptance remain pending.
+
+## Inventory product editing — 2 December 2026
+
+- Added a manager-only, tenant-scoped PATCH for editing product name, SKU, category, unit, reorder threshold, buying cost and selling price.
+- Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
+- The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
+- Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
