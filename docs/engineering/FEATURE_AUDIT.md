@@ -468,3 +468,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Auth boundary: admin sign-in remains the existing email/password flow backed by the separate admin_users and admin_sessions stores and adm_ tokens. The customer account's phone/PIN is not an admin password and is not copied into code or used for self-promotion. No administrator identity has been provisioned by this frontend-routing change.
 - Required Render release configuration, after code is reviewed and merged: set build-time environment variable VITE_KAIRA_ADMIN_PORTAL=true on the existing kaira-africa-admin static service only; leave it unset on the customer frontend service. Rebuild/deploy the admin static service and verify / loads administrator login, a valid admin session loads /admin/dashboard, protected routes redirect without an admin token, and the customer frontend remains unchanged.
 - No Render environment variables, production DB records, or live services were changed for this branch. Admin portal deployment, direct-route/CDN rewrite behavior, browser/mobile UI acceptance, and first-admin provisioning remain NOT VERIFIED.
+
+
+## Notification badge freshness — 2 December 2026
+
+- Change: unread notifications are refetched every 15 seconds while the tab is active and on tab focus; the bell link announces the unread count for assistive technology. Removed the delayed bell shake that simulated a new arrival without a new event.
+- Scope: in-app unread badge freshness only. This does not implement web-push, SMS/email, top banners, urgent dashboard popups, or admin broadcast messaging.
+- Ported from PR #231 onto current main `6d71efae4ef82694c7e619f9fd4f2ab924516167` to avoid merging a branch based on an older commit. Exact-head CI and browser/device acceptance are required before release.
