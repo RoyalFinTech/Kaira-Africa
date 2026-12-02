@@ -513,3 +513,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Successful customer edits invalidate the business-wide customer summary cache as well as customer detail/list queries, so status changes refresh active-customer KPI figures.
 - Customer fetch failures are distinguished from missing customers, and transaction-history failures have their own retry state instead of appearing as an empty history.
 - Branch fix/customer-detail-refresh-main-20261202; exact-head validation pending. No production data or deployment changed.
+
+## Customer multi-currency spend display — 2 December 2026
+
+- The legacy customer `totalSpend` field summed minor-unit amounts across currencies, which could produce a misleading single-currency number. The customer list no longer displays that mixed-currency total; the customer profile now requests `GET /customers/:id/spend-summary` and displays completed customer payments separately by currency.
+- The endpoint is scoped to the authenticated business and customer, includes only completed payment transactions, and returns currency-specific totals using the correct minor-unit conversion. Pending payments are excluded.
+- Added PostgreSQL acceptance coverage with GMD and USD completed payments plus a pending NGN payment to verify the currencies remain separate and pending amounts are excluded.
+- Branch `fix/customer-spend-currency-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment occurred.
