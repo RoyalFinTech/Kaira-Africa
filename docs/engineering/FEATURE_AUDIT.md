@@ -501,3 +501,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
 - The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
 - Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
+
+## Customer detail follow-up — 2 December 2026
+
+- Customer detail editing rehydrates its form from the latest server-backed customer record whenever the dialog opens or the customer record changes, avoiding stale form values after saves/background refreshes.
+- Successful customer edits invalidate the business-wide customer summary cache as well as customer detail/list queries, so status changes refresh active-customer KPI figures.
+- Customer fetch failures are distinguished from missing customers, and transaction-history failures have their own retry state instead of appearing as an empty history.
+- Branch fix/customer-detail-refresh-current-main-20261202; exact-head validation pending. No production data or deployment changed.
