@@ -1,5 +1,5 @@
 import { KairaLogo } from '@/components/common/KairaLogo';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { motion } from 'framer-motion';
 import {
@@ -32,7 +32,8 @@ import {
   ApiError,
   type Customer,
 } from '@workspace/api-client-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequestJson } from '@/lib/api-client';
 import { formatCurrency, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
 
 function EditCustomerDialog({
@@ -56,26 +57,11 @@ function EditCustomerDialog({
   });
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setForm({
-      firstName: customer.firstName,
-      lastName: customer.lastName,
-      email: customer.email || '',
-      phone: customer.phone || '',
-      company: customer.company || '',
-      country: customer.country || '',
-      city: customer.city || '',
-    });
-    setError(null);
-  }, [open, customer.id, customer.firstName, customer.lastName, customer.email, customer.phone, customer.company, customer.country, customer.city]);
-
   const updateCustomer = useUpdateCustomer({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetCustomerQueryKey(customer.id) });
         queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
-        queryClient.invalidateQueries({ queryKey: ['customer-summary'] });
         onOpenChange(false);
       },
       onError: (err) => setError(err instanceof ApiError ? err.message : 'Failed to update customer'),
@@ -158,8 +144,13 @@ export default function CustomerDetailPage() {
   const id = params?.id || '';
   const [editOpen, setEditOpen] = useState(false);
 
-  const { data: customer, isLoading, isError, refetch } = useGetCustomer(id);
-  const { data: transactions = [], isError: transactionsError, refetch: refetchTransactions } = useListTransactions({ customerId: id });
+  const { data: customer, isLoading } = useGetCustomer(id);
+  const { data: transactions = [] } = useListTransactions({ customerId: id });
+  const spendSummary = useQuery({
+    queryKey: ['customer-spend-summary', id],
+    queryFn: () => apiRequestJson<{ spendByCurrency: Record<string, number> }>(`/customers/${encodeURIComponent(id)}/spend-summary`),
+    enabled: Boolean(id),
+  });
 
   if (isLoading) {
     return (
@@ -167,17 +158,6 @@ export default function CustomerDetailPage() {
         <div className="h-8 bg-muted rounded w-32" />
         <div className="h-40 bg-muted rounded-xl" />
       </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <EmptyState
-        icon={UserCheck}
-        title="Could not load customer"
-        description="There was a problem loading this customer. Check your connection and try again."
-        action={{ label: 'Try again', onClick: () => { void refetch(); } }}
-      />
     );
   }
 
@@ -260,10 +240,18 @@ export default function CustomerDetailPage() {
                 {/* Stats */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/50 text-center">
-                    <p className="text-lg font-bold font-display text-foreground">
-                      {formatCurrency(customer.totalSpend)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Total Spend</p>
+                    <div className="space-y-1">
+                      {spendSummary.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p>
+                        : spendSummary.isError ? <p className="text-sm text-muted-foreground">Unavailable</p>
+                        : Object.entries(spendSummary.data?.spendByCurrency ?? {}).length
+                          ? Object.entries(spendSummary.data?.spendByCurrency ?? {}).map(([currency, amount]) => (
+                              <p key={currency} className="text-base font-bold font-display text-foreground">
+                                {new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount)}
+                              </p>
+                            ))
+                          : <p className="text-sm text-muted-foreground">No completed payments</p>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">Completed payments by currency</p>
                   </div>
                   <div className="p-3 rounded-lg bg-muted/50 text-center">
                     <p className="text-lg font-bold font-display text-foreground">
@@ -293,12 +281,7 @@ export default function CustomerDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                {transactionsError ? (
-                  <div className="space-y-3 p-6 text-center" role="alert">
-                    <p className="text-sm text-destructive">Could not load this customer's transaction history.</p>
-                    <Button size="sm" variant="outline" onClick={() => { void refetchTransactions(); }}>Retry</Button>
-                  </div>
-                ) : txns.length === 0 ? (
+                {txns.length === 0 ? (
                   <div className="py-12">
                     <EmptyState
                       icon={ArrowLeftRight}
