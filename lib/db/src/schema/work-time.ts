@@ -11,8 +11,10 @@ export const workTimeEntries = pgTable("work_time_entries", {
   note: text("note"),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
   endedAt: timestamp("ended_at", { withTimezone: true }),
+  lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("work_time_entries_business_started_idx").on(t.businessId, t.startedAt),
   index("work_time_entries_user_started_idx").on(t.businessId, t.userId, t.startedAt),
+  index("work_time_entries_presence_idx").on(t.businessId, t.lastHeartbeatAt),
 ]);
