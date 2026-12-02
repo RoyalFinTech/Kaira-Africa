@@ -11,6 +11,7 @@ import {
   db,
   pool,
   users,
+  transactions,
 } from "@workspace/db";
 import crmRouter from "../src/routes/crm";
 import customersRouter from "../src/routes/customers";
@@ -427,4 +428,26 @@ test("customer summary returns business-wide active counts and currency-separate
   assert.equal(summary.totalCustomers, 2);
   assert.equal(summary.activeCustomers, 1);
   assert.deepEqual(summary.revenueByCurrency, {});
+});
+
+test("customer spend summary keeps completed payments separate by currency", {
+  skip: !databaseAcceptanceEnabled,
+}, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, businessInput("multi-currency-spend"));
+  const [customer] = await db.insert(customers).values({
+    businessId: business.id, firstName: "Multi", lastName: "Currency",
+    status: "active", profileData: {},
+  }).returning({ id: customers.id });
+  const token = await createSession(owner.id);
+  await db.insert(transactions).values([
+    { businessId: business.id, customerId: customer.id, reference: `CI-GMD-${randomInt(100000,999999)}`, amountMinor: 15000, currency: "GMD", type: "payment", status: "completed" },
+    { businessId: business.id, customerId: customer.id, reference: `CI-USD-${randomInt(100000,999999)}`, amountMinor: 2000, currency: "USD", type: "payment", status: "completed" },
+    { businessId: business.id, customerId: customer.id, reference: `CI-NGN-${randomInt(100000,999999)}`, amountMinor: 50000, currency: "NGN", type: "payment", status: "pending" },
+  ]);
+  await startTestServer();
+  const response = await request("GET", `/api/customers/${customer.id}/spend-summary`, token);
+  assert.equal(response.status, 200);
+  const result = await response.json() as { spendByCurrency: Record<string, number> };
+  assert.deepEqual(result.spendByCurrency, { GMD: 150, USD: 20 });
 });
