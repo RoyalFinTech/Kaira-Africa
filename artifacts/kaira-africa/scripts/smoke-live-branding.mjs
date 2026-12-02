@@ -43,7 +43,9 @@ async function waitForDeployedSplashBundle() {
     try {
       const expectedCommit = process.env.KAIRA_EXPECTED_COMMIT;
       if (expectedCommit) {
-        const buildInfoResponse = await fetch(`${baseUrl}/kaira-build.json?build-smoke=${"1796176407722"}`, { cache: 'no-store' });
+        const buildInfoUrl = new URL('/kaira-build.json', baseUrl);
+        buildInfoUrl.searchParams.set('build-smoke', String(Date.now()));
+        const buildInfoResponse = await fetch(buildInfoUrl, { cache: 'no-store' });
         assert.equal(buildInfoResponse.status, 200, 'Render build marker must return HTTP 200');
         const buildInfo = await buildInfoResponse.json();
         if (buildInfo.commit !== expectedCommit) {
