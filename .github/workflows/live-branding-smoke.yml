@@ -36,6 +36,7 @@ jobs:
           PLAYWRIGHT_MODULE: /tmp/kaira-playwright/node_modules/playwright/index.mjs
           KAIRA_BASE_URL: https://kaira-africa-frontend.onrender.com
           KAIRA_SMOKE_OUTPUT: test-results/kaira-branding
+          KAIRA_EXPECTED_COMMIT: ${{ github.sha }}
         run: node artifacts/kaira-africa/scripts/smoke-live-branding.mjs
 
       - name: Save browser screenshots and pixel inspection output
