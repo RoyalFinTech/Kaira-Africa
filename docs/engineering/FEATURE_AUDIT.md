@@ -506,3 +506,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 
 - The manager presence list now shows elapsed time for each explicitly active work timer alongside the start time, online/away state and last heartbeat. The label is timer elapsed time, not a claim that the user has been continuously productive or at the keyboard.
 - Branch feat/virtual-assistant-session-duration-20261202; CI and review pending. No API, database, production records or Render settings changed.
+
+## Virtual Assistant visible online duration — 2 December 2026
+
+- Extends explicit work sessions with `online_seconds`, accumulated only across short (maximum 20-second) visible-tab heartbeat gaps. The global heartbeat component runs across authenticated Kaira app pages, not only the Work Time page, and pauses when the browser tab becomes hidden.
+- The manager presence panel displays session elapsed time separately from accumulated visible online time. The 90-second freshness window controls Online/Away status; long heartbeat gaps do not add online seconds. Starting/stopping the timer remains user-controlled. No screenshots, keystrokes, camera, microphone, browser history or covert monitoring.
+- Adds migration `0029_work_time_online_seconds.sql`, heartbeat/pause accumulation logic and PostgreSQL route acceptance coverage. Existing sessions start with 0 accumulated online seconds; historical hours are not guessed or backfilled.
+- Branch `feat/virtual-assistant-online-duration-20261202`; exact-head CI/review pending. No production migration or deployment yet.
