@@ -592,3 +592,7 @@ The customer directory page had two more scale/accuracy gaps: active count and r
 - Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
 - The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
 - Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
+
+## 2 December 2026 — Render/live-smoke commit synchronization
+
+The live browser smoke previously started against Render before the auto-deploy for the triggering GitHub commit had finished. It could pass the old splash-copy wait against a previous deployment and then produce stale-asset failures. The branch `fix/live-smoke-wait-for-exact-render-commit-20261202` adds a Vite-generated public `kaira-build.json` containing only Render's built-in `RENDER_GIT_COMMIT` value. The workflow supplies its `github.sha`, and the browser script waits for an exact commit match before testing. This marker is non-secret and contains no environment configuration. Exact-head CI and a post-merge live run are required before declaring the live smoke synchronized.
