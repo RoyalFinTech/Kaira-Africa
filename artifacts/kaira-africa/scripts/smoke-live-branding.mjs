@@ -167,7 +167,7 @@ assert.equal(manifest.display, 'standalone', 'PWA must request standalone app di
 assert.equal(manifest.start_url, '/', 'PWA must launch at the Kaira splash route');
 assert.ok(Array.isArray(manifest.icons) && manifest.icons.some((icon) => icon.src === '/favicon.svg'), 'PWA manifest must include the Kaira vector brand icon');
 assert.ok(manifest.icons.some((icon) => icon.src === '/kaira-icon-512.png' && icon.sizes === '512x512' && icon.type === 'image/png'), 'PWA manifest must include the official 512px Kaira installed-app icon');
-const installedLogoResponse = await fetch(`${baseUrl}/kaira-icon-512.png?pwa-icon-smoke=${"1796175624802"}`, { cache: 'no-store' });
+const installedLogoResponse = await fetch(baseUrl + '/kaira-icon-512.png?pwa-icon-smoke=' + Date.now(), { cache: 'no-store' });
 assert.equal(installedLogoResponse.status, 200, 'Installed-app Kaira icon must return HTTP 200');
 assert.match(installedLogoResponse.headers.get('content-type') || '', /image\/png/i, 'Installed-app Kaira icon must be PNG');
 const pwaIconResponse = await fetch(`${baseUrl}/favicon.svg?pwa-smoke=${Date.now()}`, { cache: 'no-store' });
