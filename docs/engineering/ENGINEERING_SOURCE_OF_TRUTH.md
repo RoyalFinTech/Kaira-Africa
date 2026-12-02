@@ -599,3 +599,8 @@ The customer directory page had two more scale/accuracy gaps: active count and r
 - The manager presence panel displays session elapsed time separately from accumulated visible online time. The 90-second freshness window controls Online/Away status; long heartbeat gaps do not add online seconds. Starting/stopping the timer remains user-controlled. No screenshots, keystrokes, camera, microphone, browser history or covert monitoring.
 - Adds migration `0029_work_time_online_seconds.sql`, heartbeat/pause accumulation logic and PostgreSQL route acceptance coverage. Existing sessions start with 0 accumulated online seconds; historical hours are not guessed or backfilled.
 - Branch `feat/virtual-assistant-online-duration-current-main-20261202`; exact-head CI/review pending. No production migration or deployment yet.
+
+## Work-time history online-hours display — 2 December 2026
+
+- The Work Time history now displays elapsed session duration and accumulated visible online duration as separate values for each time entry. Staff see their own entries; owner/admin/manager views use the existing business-scoped endpoint and can review team entries.
+- This is a presentation-only follow-up to PR #254; no schema or API changes. Branch `feat/work-time-history-online-hours-20261202`; CI/review pending.
