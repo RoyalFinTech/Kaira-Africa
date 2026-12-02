@@ -41,6 +41,20 @@ async function waitForDeployedSplashBundle() {
 
   while (Date.now() < deadline) {
     try {
+      const expectedCommit = process.env.KAIRA_EXPECTED_COMMIT;
+      if (expectedCommit) {
+        const buildInfoUrl = new URL('/kaira-build.json', baseUrl);
+        buildInfoUrl.searchParams.set('build-smoke', String(Date.now()));
+        const buildInfoResponse = await fetch(buildInfoUrl, { cache: 'no-store' });
+        assert.equal(buildInfoResponse.status, 200, 'Render build marker must return HTTP 200');
+        const buildInfo = await buildInfoResponse.json();
+        if (buildInfo.commit !== expectedCommit) {
+          lastProblem = `Render is still serving commit ${buildInfo.commit}; waiting for ${expectedCommit}.`;
+          await sleep(10_000);
+          continue;
+        }
+        console.log('EXACT RENDER COMMIT VERIFIED:', buildInfo.commit);
+      }
       const htmlResponse = await fetch(`${baseUrl}/?branding-smoke=${Date.now()}`, { cache: 'no-store' });
       assert.equal(htmlResponse.status, 200, 'Frontend root must return HTTP 200');
       const html = await htmlResponse.text();

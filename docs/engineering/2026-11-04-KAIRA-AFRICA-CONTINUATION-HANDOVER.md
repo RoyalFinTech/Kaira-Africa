@@ -767,3 +767,7 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
 - The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
 - Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
+
+## Continuation — live smoke synchronization
+
+A live branding smoke run failed while Render was still deploying the triggering commit. The old splash-copy check was not unique to the current deployment. PR #252 adds a public `kaira-build.json` build marker (commit SHA only), passes the expected GitHub SHA into the live browser job, and waits for the exact deployed SHA before running browser checks. After merge, verify the next main-triggered live smoke logs include `EXACT RENDER COMMIT VERIFIED` before treating any browser result as belonging to that commit. No secrets are exposed by this marker.
