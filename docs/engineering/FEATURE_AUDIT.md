@@ -513,3 +513,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Successful customer edits invalidate the business-wide customer summary cache as well as customer detail/list queries, so status changes refresh active-customer KPI figures.
 - Customer fetch failures are distinguished from missing customers, and transaction-history failures have their own retry state instead of appearing as an empty history.
 - Branch fix/customer-detail-refresh-main-20261202; exact-head validation pending. No production data or deployment changed.
+
+## Live deployment smoke synchronization — 2 December 2026
+
+- The real-browser smoke job could start before Render finished the auto-deploy for the same GitHub push. It only checked for an older splash bundle string, so it could accidentally inspect the previous frontend build and report stale asset failures.
+- Added a public, non-secret `kaira-build.json` asset generated at Vite build time from Render's built-in `RENDER_GIT_COMMIT`. The live smoke workflow passes its expected `github.sha` and waits for an exact commit match before browser checks; it then continues checking the splash bundle and user-facing flows.
+- This marker contains only the public source commit SHA. It does not expose secrets or runtime configuration.
+- Branch fix/live-smoke-wait-for-exact-render-commit-20261202; exact-head CI and next live smoke run pending.
