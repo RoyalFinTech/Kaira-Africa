@@ -494,3 +494,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Status: IMPLEMENTED ON BRANCH `feat/virtual-assistant-workspace-presence-20261202`; PR/CI and review pending. No production database migration, production records, Render configuration or deployment changed. Do not mark deployed until exact-head CI passes, PR is reviewed/merged, migration 0028 applies in production, and both Render services are live on the resulting main SHA. Authenticated presence UX and real staff/manager workflows still need controlled acceptance.
 
 - Follow-up customer-side correction on this branch: the primary `/customers` page now uses a business-wide `/customers/summary` endpoint for total customers, active customers and completed customer-linked revenue separated by currency. The list is paginated at 20 records with Previous/Next controls; search and status changes reset to page 1. Customer creation refreshes the aggregate summary. PostgreSQL acceptance verifies all-business counts; authenticated UI behavior remains pending.
+
+## Customer multi-currency spend display — 2 December 2026
+
+- The legacy customer `totalSpend` field summed minor-unit amounts across currencies, which could produce a misleading single-currency number. The customer list no longer displays that mixed-currency total; the customer profile now requests `GET /customers/:id/spend-summary` and displays completed customer payments separately by currency.
+- The endpoint is scoped to the authenticated business and customer, includes only completed payment transactions, and returns currency-specific totals using the correct minor-unit conversion. Pending payments are excluded.
+- Added PostgreSQL acceptance coverage with GMD and USD completed payments plus a pending NGN payment to verify the currencies remain separate and pending amounts are excluded.
+- Branch `fix/customer-multi-currency-spend-20261202`; PR and exact-head CI pending. No production changes or deployment occurred.
