@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from "react";
+import { useGetMe } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, ArrowDown, ArrowUp, AlertTriangle, ImagePlus, Package, Boxes, CircleHelp, X, LoaderCircle, Camera, Upload, Printer } from "lucide-react";
+import { Plus, ArrowDown, ArrowUp, AlertTriangle, ImagePlus, Package, Boxes, CircleHelp, X, LoaderCircle, Camera, Upload, Printer, Pencil } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PageTransition } from "@/components/common/PageTransition";
-import { getInventoryProducts, createInventoryProduct, adjustInventory, uploadInventoryProductImage } from "@/lib/platform-api";
+import { getInventoryProducts, createInventoryProduct, updateInventoryProduct, adjustInventory, uploadInventoryProductImage } from "@/lib/platform-api";
 import type { InventoryProduct } from "@/lib/platform-api";
 import { INVENTORY_CATEGORIES, INVENTORY_UNITS } from "@/lib/inventory-categories";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/utils";
@@ -66,12 +67,15 @@ async function compressProductPhoto(file: File): Promise<string> {
 
 export default function InventoryPage() {
   const qc = useQueryClient();
+  const { data: currentUser } = useGetMe();
+  const canEditProducts = ["owner", "admin", "manager"].includes(currentUser?.role ?? "");
   const { data = [], isLoading, isError, refetch } = useQuery({ queryKey: ["inventory-products"], queryFn: getInventoryProducts });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", sku: "", category: "", unit: "piece", quantity: 0, reorderLevel: 5, unitCost: "0", salePrice: "0", currency: "GMD" as Currency });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [pendingPhotoProductId, setPendingPhotoProductId] = useState<string | null>(null);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [adjustingId, setAdjustingId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -86,7 +90,7 @@ export default function InventoryPage() {
   }, {}), [data]);
   const resetForm = () => {
     setForm({ name: "", sku: "", category: "", unit: "piece", quantity: 0, reorderLevel: 5, unitCost: "0", salePrice: "0", currency: "GMD" });
-    setPhotoFile(null); setPhotoPreview(""); setPendingPhotoProductId(null); setFormError(null);
+    setPhotoFile(null); setPhotoPreview(""); setPendingPhotoProductId(null); setEditingProductId(null); setFormError(null);
     if (fileRef.current) fileRef.current.value = "";
     if (cameraRef.current) cameraRef.current.value = "";
   };
@@ -125,6 +129,18 @@ export default function InventoryPage() {
       setSaving(false);
     }
   };
+  const editProduct = (product: InventoryProduct) => {
+    setEditingProductId(product.id);
+    setForm({
+      name: product.name, sku: product.sku, category: product.category || "", unit: product.unit,
+      quantity: product.quantity, reorderLevel: product.reorderLevel,
+      unitCost: String(product.unitCost), salePrice: String(product.salePrice), currency: productCurrency(product),
+    });
+    setPhotoFile(null); setPhotoPreview(""); setPendingPhotoProductId(null);
+    setFormError(null); setNotice(null); setOpen(true);
+    if (fileRef.current) fileRef.current.value = "";
+    if (cameraRef.current) cameraRef.current.value = "";
+  };
   const add = async () => {
     if (pendingPhotoProductId) {
       await retryPhotoUpload();
@@ -152,15 +168,16 @@ export default function InventoryPage() {
     if (categoryToSave.length > 80) { setFormError("Category must be 80 characters or fewer."); return; }
     setSaving(true); setFormError(null); setNotice(null);
     try {
-      const product = await createInventoryProduct({
-        ...form,
-        unitCost,
-        salePrice,
-        name: form.name.trim(),
-        sku: normalizedSku,
-        unit: normalizedUnit,
-        category: categoryToSave || undefined,
-      });
+      const wasEditing = Boolean(editingProductId);
+      const product = editingProductId
+        ? await updateInventoryProduct(editingProductId, {
+            name: form.name.trim(), sku: normalizedSku, unit: normalizedUnit,
+            category: categoryToSave || null, reorderLevel: form.reorderLevel, unitCost, salePrice,
+          })
+        : await createInventoryProduct({
+            ...form, unitCost, salePrice, name: form.name.trim(), sku: normalizedSku,
+            unit: normalizedUnit, category: categoryToSave || undefined,
+          });
       if (photoPreview) {
         try {
           await uploadInventoryProductImage(product.id, photoPreview);
@@ -177,7 +194,7 @@ export default function InventoryPage() {
         }
       }
       resetForm(); setOpen(false);
-      setNotice("Product saved. Opening stock has been recorded in your inventory.");
+      setNotice(wasEditing ? "Product details updated. Stock quantity and movement history were left unchanged." : "Product saved. Opening stock has been recorded in your inventory.");
       // Creation is committed before refreshing the product list. Keep the success
       // state if the refresh fails so the user does not create a duplicate SKU.
       void qc.invalidateQueries({ queryKey: ["inventory-products"] }).catch(() => {
@@ -226,15 +243,15 @@ export default function InventoryPage() {
     {formError && <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">{formError}</div>}
     {isError && <Card><CardContent className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-destructive">Inventory data could not be loaded. Your saved products have not been changed.</p><Button variant="outline" onClick={() => void refetch()}>Try again</Button></CardContent></Card>}
 
-    {open && <Card className="overflow-hidden"><CardHeader className="border-b bg-muted/30"><CardTitle className="text-lg">Add a product to your stock book</CardTitle><p className="text-sm leading-5 text-muted-foreground">Enter what you know. You can use a simple name and code, then update quantities as goods arrive or sell.</p></CardHeader><CardContent className="space-y-5 p-4 sm:p-6">
+    {open && <Card className="overflow-hidden"><CardHeader className="border-b bg-muted/30"><CardTitle className="text-lg">{editingProductId ? "Edit product details" : "Add a product to your stock book"}</CardTitle><p className="text-sm leading-5 text-muted-foreground">{editingProductId ? "Update the product name, item code, category, unit, prices or low-stock alert. Use stock movements to change quantity; currency is fixed after creation." : "Enter what you know. You can use a simple name and code, then update quantities as goods arrive or sell."}</p></CardHeader><CardContent className="space-y-5 p-4 sm:p-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="space-y-1.5 text-sm font-medium">Product name <span className="text-destructive">*</span><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. 25 kg bag of rice" autoComplete="off" maxLength={160} required /><span className="block text-xs font-normal text-muted-foreground">Use the name your staff and customers recognise.</span></label>
         <label className="space-y-1.5 text-sm font-medium">Item code (SKU) <span className="text-destructive">*</span><Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value.toUpperCase().replace(/[^A-Z0-9._-]/g, "").slice(0,80) })} placeholder="e.g. RICE-25KG" autoComplete="off" maxLength={80} required /><span className="block text-xs font-normal text-muted-foreground">Your own short, unique code. No two items in this business can share a code.</span></label>
         <label className="space-y-1.5 text-sm font-medium">Category (optional)<Input list="kaira-inventory-category-options" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Search eggs, pancakes, phone accessories…" maxLength={80} autoComplete="off" aria-label="Search or enter inventory category" /><datalist id="kaira-inventory-category-options">{INVENTORY_CATEGORIES.map((item) => <option key={item} value={item} />)}</datalist><span className="block text-xs font-normal leading-5 text-muted-foreground">Start typing a product type to find a suggestion, or enter your own category. Examples include eggs by crate or tray, pancakes, grilled sausage, and phone accessories.</span></label>
         <label className="space-y-1.5 text-sm font-medium">Unit name<select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={INVENTORY_UNITS.includes(form.unit) ? form.unit : "Other"} onChange={(e) => setForm({ ...form, unit: e.target.value === "Other" ? "" : e.target.value })} required><option value="" disabled>Choose a unit</option>{INVENTORY_UNITS.map((unit) => <option key={unit} value={unit}>{unit === "Other" ? "Other (type your own)" : unit}</option>)}</select>{(!form.unit || !INVENTORY_UNITS.includes(form.unit)) && <Input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="Enter unit name" maxLength={30} required aria-label="Custom unit name" />}<span className="block text-xs font-normal text-muted-foreground">Choose a common unit or enter a custom one.</span></label>
-        <label className="space-y-1.5 text-sm font-medium">Opening quantity<Input type="number" min={0} step={1} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: Math.max(0, Number(e.target.value)) })} required /><span className="block text-xs font-normal text-muted-foreground">How many you have right now.</span></label>
+        <label className="space-y-1.5 text-sm font-medium">{editingProductId ? "Current quantity (read-only)" : "Opening quantity"}<Input type="number" min={0} step={1} value={form.quantity} disabled={Boolean(editingProductId)} onChange={(e) => setForm({ ...form, quantity: Math.max(0, Number(e.target.value)) })} required /><span className="block text-xs font-normal text-muted-foreground">{editingProductId ? "Use the stock movement controls below to change quantity and preserve the stock ledger." : "How many you have right now."}</span></label>
         <label className="space-y-1.5 text-sm font-medium">Alert me when stock reaches<Input type="number" min={0} step={1} value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: Math.max(0, Number(e.target.value)) })} required /><span className="block text-xs font-normal text-muted-foreground">We flag the item when stock is at or below this number.</span></label>
-        <label className="space-y-1.5 text-sm font-medium">Currency for this item<CurrencyPicker value={form.currency} onValueChange={(value) => setForm({ ...form, currency: value as Currency })} options={COMMON_CURRENCIES} ariaLabel="Currency for this item" className="w-full" /><span className="block text-xs font-normal text-muted-foreground">Prices and stock value use this currency; totals are kept separate.</span></label>
+        <label className="space-y-1.5 text-sm font-medium">Currency for this item<CurrencyPicker value={form.currency} onValueChange={(value) => setForm({ ...form, currency: value as Currency })} options={COMMON_CURRENCIES} ariaLabel="Currency for this item" className="w-full" disabled={Boolean(editingProductId)} /><span className="block text-xs font-normal text-muted-foreground">{editingProductId ? "Currency is fixed after product creation to protect historical stock valuation." : "Prices and stock value use this currency; totals are kept separate."}</span></label>
         <label className="space-y-1.5 text-sm font-medium">Buying cost per unit<Input type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 100,000.00" value={form.unitCost} onChange={(e) => setForm({ ...form, unitCost: formatMoneyInput(e.target.value) })} required /><span className="block text-xs font-normal text-muted-foreground">What one unit costs your business.</span></label>
         <label className="space-y-1.5 text-sm font-medium">Selling price per unit<Input type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 150,000.00" value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: formatMoneyInput(e.target.value) })} required /><span className="block text-xs font-normal text-muted-foreground">The normal price you charge a customer.</span></label>
       </div>
@@ -247,11 +264,11 @@ export default function InventoryPage() {
           <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => { void choosePhoto(e.target.files?.[0]); e.currentTarget.value = ""; }} />
         </div>
       </div>
-      <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={() => { if (pendingPhotoProductId) setOpen(false); else { resetForm(); setOpen(false); } }}>{pendingPhotoProductId ? "Close for now" : "Cancel"}</Button><Button type="button" disabled={saving || (!pendingPhotoProductId && (!form.name.trim() || !form.sku.trim() || !form.unit.trim())) || (Boolean(pendingPhotoProductId) && !photoPreview)} onClick={() => void add()} className="gap-2">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{saving ? (pendingPhotoProductId ? "Retrying photo…" : "Saving product…") : pendingPhotoProductId ? "Retry photo upload" : "Save product"}</Button></div>
+      <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={() => { if (pendingPhotoProductId) setOpen(false); else { resetForm(); setOpen(false); } }}>{pendingPhotoProductId ? "Close for now" : "Cancel"}</Button><Button type="button" disabled={saving || (!pendingPhotoProductId && (!form.name.trim() || !form.sku.trim() || !form.unit.trim())) || (Boolean(pendingPhotoProductId) && !photoPreview)} onClick={() => void add()} className="gap-2">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{saving ? (pendingPhotoProductId ? "Retrying photo…" : "Saving product…") : pendingPhotoProductId ? "Retry photo upload" : editingProductId ? "Save changes" : "Save product"}</Button></div>
     </CardContent></Card>}
 
     <Card className="inventory-print-area"><CardHeader className="pb-3"><CardTitle className="text-lg">Your stock ledger</CardTitle><p className="inventory-print-heading hidden text-xs text-muted-foreground">Kaira Africa · Inventory and stock report</p><p className="text-sm text-muted-foreground">Each row is an item you keep in stock. Use the plus button to record stock received and the minus button to correct/remove stock. To record a real sale and revenue, use Daily Sales & Expense Book and select a GMD-priced inventory product.</p></CardHeader><CardContent className="p-0 sm:px-6 sm:pb-5">
-      {isLoading ? <div className="m-5 h-48 animate-pulse rounded-xl bg-muted" /> : data.length === 0 ? <div className="px-5 py-10 text-center sm:py-14"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Package className="h-7 w-7" /></div><h3 className="mt-4 font-semibold">Your stock book is ready</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Add your first product to start tracking how many you have, what it costs, and when it is time to restock.</p><Button className="mt-4 gap-2" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add your first product</Button></div> : <><div className="inventory-mobile-list space-y-3 p-4 sm:hidden">{data.map((p) => <div key={p.id} className="rounded-xl border p-3"><div className="flex items-start gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-lg border object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-5 w-5" /></div>}<div className="min-w-0 flex-1"><p className="break-words font-semibold">{p.name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">Item code: {p.sku}</p><p className="mt-1 text-xs text-muted-foreground">{p.category || "No category"} · {money(p.salePrice, productCurrency(p))} selling price</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : ""}>{p.quantity} {p.unit}{p.quantity <= p.reorderLevel ? " · Restock soon" : ""}</Badge><div className="flex gap-2"><Button size="icon" variant="outline" title={`Receive one ${p.unit}`} aria-label={`Receive one ${p.unit} of ${p.name}`} disabled={adjustingId === p.id} onClick={() => void adjust(p, 1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Remove one ${p.unit} from stock without recording a sale`} aria-label={`Remove one ${p.unit} of ${p.name} from stock; this does not record revenue`} disabled={!p.quantity || adjustingId === p.id} onClick={() => void adjust(p, -1)}><ArrowDown className="h-4 w-4" /></Button></div></div></div>)}</div><div className="inventory-print-table-wrap hidden overflow-x-auto sm:block"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-3 pr-3 font-medium">Photo / product / item code</th><th className="py-3 px-3 font-medium">In stock</th><th className="py-3 px-3 font-medium">Buying cost</th><th className="py-3 px-3 font-medium">Selling price</th><th className="py-3 px-3 font-medium">Stock status</th><th className="inventory-movement-actions py-3 pl-3 font-medium">Record movement</th></tr></thead><tbody>{data.map((p) => <tr key={p.id} className="border-b last:border-0"><td className="py-3 pr-3"><div className="flex items-center gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} className="h-11 w-11 rounded-lg border object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-4 w-4" /></div>}<div className="min-w-0"><p className="font-semibold">{p.name}</p><p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">{p.sku} · {p.category || "No category"}</p></div></div></td><td className="px-3 py-3 font-semibold">{p.quantity} {p.unit}</td><td className="px-3 py-3">{money(p.unitCost, productCurrency(p))}</td><td className="px-3 py-3">{money(p.salePrice, productCurrency(p))}</td><td className="px-3 py-3"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : "border-emerald-300 text-emerald-700"}>{p.quantity <= p.reorderLevel ? "Restock soon" : "In stock"}</Badge><p className="mt-1 text-xs text-muted-foreground">Alert at {p.reorderLevel}</p></td><td className="inventory-movement-actions pl-3 py-3"><div className="flex gap-2"><Button size="icon" variant="outline" title={`Receive one ${p.unit}`} aria-label={`Receive one ${p.unit} of ${p.name}`} disabled={adjustingId === p.id} onClick={() => void adjust(p, 1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Remove one ${p.unit} from stock without recording a sale`} aria-label={`Remove one ${p.unit} of ${p.name} from stock; this does not record revenue`} disabled={!p.quantity || adjustingId === p.id} onClick={() => void adjust(p, -1)}><ArrowDown className="h-4 w-4" /></Button></div></td></tr>)}</tbody></table></div></>}
+      {isLoading ? <div className="m-5 h-48 animate-pulse rounded-xl bg-muted" /> : data.length === 0 ? <div className="px-5 py-10 text-center sm:py-14"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Package className="h-7 w-7" /></div><h3 className="mt-4 font-semibold">Your stock book is ready</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Add your first product to start tracking how many you have, what it costs, and when it is time to restock.</p><Button className="mt-4 gap-2" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add your first product</Button></div> : <><div className="inventory-mobile-list space-y-3 p-4 sm:hidden">{data.map((p) => <div key={p.id} className="rounded-xl border p-3"><div className="flex items-start gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-lg border object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-5 w-5" /></div>}<div className="min-w-0 flex-1"><p className="break-words font-semibold">{p.name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">Item code: {p.sku}</p><p className="mt-1 text-xs text-muted-foreground">{p.category || "No category"} · {money(p.salePrice, productCurrency(p))} selling price</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : ""}>{p.quantity} {p.unit}{p.quantity <= p.reorderLevel ? " · Restock soon" : ""}</Badge><div className="flex gap-2">{canEditProducts && <Button size="icon" variant="outline" title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`} onClick={() => editProduct(p)}><Pencil className="h-4 w-4" /></Button>}<Button size="icon" variant="outline" title={`Receive one ${p.unit}`} aria-label={`Receive one ${p.unit} of ${p.name}`} disabled={adjustingId === p.id} onClick={() => void adjust(p, 1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Remove one ${p.unit} from stock without recording a sale`} aria-label={`Remove one ${p.unit} of ${p.name} from stock; this does not record revenue`} disabled={!p.quantity || adjustingId === p.id} onClick={() => void adjust(p, -1)}><ArrowDown className="h-4 w-4" /></Button></div></div></div>)}</div><div className="inventory-print-table-wrap hidden overflow-x-auto sm:block"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-3 pr-3 font-medium">Photo / product / item code</th><th className="py-3 px-3 font-medium">In stock</th><th className="py-3 px-3 font-medium">Buying cost</th><th className="py-3 px-3 font-medium">Selling price</th><th className="py-3 px-3 font-medium">Stock status</th><th className="inventory-movement-actions py-3 pl-3 font-medium">Record movement</th></tr></thead><tbody>{data.map((p) => <tr key={p.id} className="border-b last:border-0"><td className="py-3 pr-3"><div className="flex items-center gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} className="h-11 w-11 rounded-lg border object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-4 w-4" /></div>}<div className="min-w-0"><p className="font-semibold">{p.name}</p><p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">{p.sku} · {p.category || "No category"}</p></div></div></td><td className="px-3 py-3 font-semibold">{p.quantity} {p.unit}</td><td className="px-3 py-3">{money(p.unitCost, productCurrency(p))}</td><td className="px-3 py-3">{money(p.salePrice, productCurrency(p))}</td><td className="px-3 py-3"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : "border-emerald-300 text-emerald-700"}>{p.quantity <= p.reorderLevel ? "Restock soon" : "In stock"}</Badge><p className="mt-1 text-xs text-muted-foreground">Alert at {p.reorderLevel}</p></td><td className="inventory-movement-actions pl-3 py-3"><div className="flex gap-2"><Button size="icon" variant="outline" title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`} onClick={() => editProduct(p)}><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Receive one ${p.unit}`} aria-label={`Receive one ${p.unit} of ${p.name}`} disabled={adjustingId === p.id} onClick={() => void adjust(p, 1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Remove one ${p.unit} from stock without recording a sale`} aria-label={`Remove one ${p.unit} of ${p.name} from stock; this does not record revenue`} disabled={!p.quantity || adjustingId === p.id} onClick={() => void adjust(p, -1)}><ArrowDown className="h-4 w-4" /></Button></div></td></tr>)}</tbody></table></div></>}
     </CardContent></Card>
     <p className="text-xs leading-5 text-muted-foreground">Tip: use the same item code every time you refer to a product. Stock changes are saved to your business account, not just this screen. Currency totals are shown separately and are not converted using guessed exchange rates.</p>
   </div></PageTransition>;

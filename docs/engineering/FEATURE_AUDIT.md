@@ -494,3 +494,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Status: IMPLEMENTED ON BRANCH `feat/virtual-assistant-workspace-presence-20261202`; PR/CI and review pending. No production database migration, production records, Render configuration or deployment changed. Do not mark deployed until exact-head CI passes, PR is reviewed/merged, migration 0028 applies in production, and both Render services are live on the resulting main SHA. Authenticated presence UX and real staff/manager workflows still need controlled acceptance.
 
 - Follow-up customer-side correction on this branch: the primary `/customers` page now uses a business-wide `/customers/summary` endpoint for total customers, active customers and completed customer-linked revenue separated by currency. The list is paginated at 20 records with Previous/Next controls; search and status changes reset to page 1. Customer creation refreshes the aggregate summary. PostgreSQL acceptance verifies all-business counts; authenticated UI behavior remains pending.
+
+## Inventory product editing — 2 December 2026
+
+- Added a manager-only, tenant-scoped PATCH for editing product name, SKU, category, unit, reorder threshold, buying cost and selling price.
+- Quantity is intentionally excluded from the update payload and must continue through stock movement adjustments, preserving the movement ledger. Currency is immutable after product creation so historic stock value is not silently reinterpreted.
+- The inventory screen exposes edit controls on mobile and desktop. Duplicate SKU conflicts and two-decimal monetary precision are validated. PostgreSQL acceptance covers quantity preservation, role restrictions and cross-business isolation.
+- Implementation branch: `feat/inventory-product-editing-current-main-20261202`; PR and exact-head CI pending. No production changes or deployment have occurred.
