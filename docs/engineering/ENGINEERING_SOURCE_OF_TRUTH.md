@@ -558,3 +558,10 @@ A shared responsive admin layout now wraps Overview, Platform Records, Analytics
 **Authentication must remain separate:** the admin system currently authenticates using email/password against admin_users, returning adm_ sessions in admin_sessions. The customer's phone/PIN belongs to customer authentication and is not a valid admin credential. Do not add frontend self-elevation, copy a PIN into an admin password, or issue super_admin access merely from a browser-held customer token. Provision the first admin through a controlled operations/bootstrap procedure with a dedicated admin credential and audit trail.
 
 Release requirement after review/merge: configure VITE_KAIRA_ADMIN_PORTAL=true on Render static service srv-dbg86rmk1f9s73bkkev0 (kaira-africa-admin) only; keep it unset on srv-db257gjbc2fs73f9nsj0 (kaira-africa-frontend). Then deploy and verify both origins and direct-route refreshes. No production environment, DB, or live service changes are included in the branch; PR CI and production browser acceptance remain pending.
+
+
+## Notification badge freshness — 2 December 2026
+
+- Change: unread notifications are refetched every 15 seconds while the tab is active and on tab focus; the bell link announces the unread count for assistive technology. Removed the delayed bell shake that simulated a new arrival without a new event.
+- Scope: in-app unread badge freshness only. This does not implement web-push, SMS/email, top banners, urgent dashboard popups, or admin broadcast messaging.
+- Ported from PR #231 onto current main `6d71efae4ef82694c7e619f9fd4f2ab924516167` to avoid merging a branch based on an older commit. Exact-head CI and browser/device acceptance are required before release.
