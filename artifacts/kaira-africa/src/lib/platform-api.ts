@@ -138,6 +138,9 @@ export const createInventoryProduct = (input: {
   name: string; sku: string; category?: string; unit?: string; quantity?: number;
   reorderLevel?: number; unitCost?: number; salePrice?: number; currency?: "GMD" | "NGN" | "USD";
 }) => request<InventoryProduct>("/api/inventory/products", { method: "POST", body: JSON.stringify(input) });
+export const updateInventoryProduct = (id: string, input: {
+  name?: string; sku?: string; category?: string | null; unit?: string; reorderLevel?: number; unitCost?: number; salePrice?: number;
+}) => request<InventoryProduct>("/api/inventory/products/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(input) });
 export const uploadInventoryProductImage = (id: string, dataUrl: string) =>
   request<InventoryProduct>("/api/inventory/products/" + encodeURIComponent(id) + "/image", { method: "POST", body: JSON.stringify({ dataUrl }) });
 export const adjustInventory = (id: string, input: { quantityDelta: number; type: string; reason?: string }) =>
