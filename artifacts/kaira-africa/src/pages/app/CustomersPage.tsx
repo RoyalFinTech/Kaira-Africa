@@ -186,7 +186,7 @@ export default function CustomersPage() {
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Customer Payments</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="space-y-1">{summary.isError ? <p className="text-sm text-muted-foreground">Unavailable</p> : summary.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : revenueEntries.length ? revenueEntries.map(([currency, amount]) => <p key={currency} className="font-display text-lg font-bold">{new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount)}</p>) : <p className="text-sm text-muted-foreground">No completed customer payments</p>}</div>
