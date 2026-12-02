@@ -380,3 +380,28 @@ test("CRM customer partial profile updates preserve omitted fields and clear exp
   assert.equal(stored.maritalStatus, "married");
   assert.equal("occupation" in stored, false);
 });
+
+test("CRM overview counts all customers even though its recent-customer preview is capped", {
+  skip: !databaseAcceptanceEnabled,
+}, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, businessInput("overview-count"));
+  const token = await createSession(owner.id);
+  await db.insert(customers).values(Array.from({ length: 101 }, (_, index) => ({
+    businessId: business.id,
+    firstName: "Customer",
+    lastName: String(index + 1),
+    status: index === 100 ? "inactive" as const : "active" as const,
+    profileData: {},
+  })));
+  await startTestServer();
+  const response = await request("GET", "/api/crm/overview", token);
+  assert.equal(response.status, 200);
+  const result = await response.json() as {
+    customers: unknown[];
+    metrics: { totalCustomers: number; activeCustomers: number; openFollowUps: number };
+  };
+  assert.equal(result.customers.length, 100, "the preview remains intentionally capped");
+  assert.equal(result.metrics.totalCustomers, 101, "the metric must count every business customer");
+  assert.equal(result.metrics.activeCustomers, 100, "active count must not be limited to the preview");
+});
