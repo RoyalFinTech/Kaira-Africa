@@ -531,6 +531,10 @@ try {
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify([]) });
       return;
     }
+    if (pathname.endsWith('/api/analytics/revenue-by-currency') && method === 'GET') {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify([{ currency: 'GMD', total: 1250 }]) });
+      return;
+    }
     if (pathname.endsWith('/api/analytics/revenue') && method === 'GET') {
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({
         total: 1250, change: 0, changePercent: 0, data: [{ label: 'Today', value: 1250, previousValue: 0 }], topCustomers: [],
@@ -1126,7 +1130,7 @@ try {
     }
 
     if (routePath === '/investments') {
-      await pinPage.getByRole('button', { name: 'Create your first plan' }).click();
+      await pinPage.getByRole('button', { name: /create investment plan|create your first plan/i }).click();
       const investmentCurrency = pinPage.getByLabel('Investment currency');
       await investmentCurrency.waitFor({ state: 'visible', timeout: 10_000 });
       await investmentCurrency.click();
@@ -1770,6 +1774,7 @@ try {
   assert.equal(await pinPage.getByLabel('Six-digit sign-in PIN').count(), 1, 'Returning-user refresh must expose the six-digit PIN field');
   console.log('RETURNING-USER RELOAD LOCK VERIFIED: dashboard refresh returned to PIN sign-in.');
 
+  assert.deepEqual(unhandledApiRequests, [], `Smoke fixture left API requests unhandled: ${JSON.stringify(unhandledApiRequests)}`);
   assert.deepEqual(pageErrors, [], `Browser runtime reported errors: ${pageErrors.join(' | ')}`);
   console.log('LIVE BRANDING SMOKE TEST PASSED: splash logo, splash timing, onboarding logo, desktop login hero, flag, mobile branded banner, and direct-entry splash gate.');
   await context.close();
