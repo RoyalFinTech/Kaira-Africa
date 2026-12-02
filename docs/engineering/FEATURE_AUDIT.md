@@ -513,3 +513,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Successful customer edits invalidate the business-wide customer summary cache as well as customer detail/list queries, so status changes refresh active-customer KPI figures.
 - Customer fetch failures are distinguished from missing customers, and transaction-history failures have their own retry state instead of appearing as an empty history.
 - Branch fix/customer-detail-refresh-main-20261202; exact-head validation pending. No production data or deployment changed.
+
+## Virtual Assistant visible online duration — 2 December 2026
+
+- Extends explicit work sessions with `online_seconds`, accumulated only across short (maximum 20-second) visible-tab heartbeat gaps. The global heartbeat component runs across authenticated Kaira app pages, not only the Work Time page, and pauses when the browser tab becomes hidden.
+- The manager presence panel displays session elapsed time separately from accumulated visible online time. The 90-second freshness window controls Online/Away status; long heartbeat gaps do not add online seconds. Starting/stopping the timer remains user-controlled. No screenshots, keystrokes, camera, microphone, browser history or covert monitoring.
+- Adds migration `0029_work_time_online_seconds.sql`, heartbeat/pause accumulation logic and PostgreSQL route acceptance coverage. Existing sessions start with 0 accumulated online seconds; historical hours are not guessed or backfilled.
+- Branch `feat/virtual-assistant-online-duration-current-main-20261202`; exact-head CI/review pending. No production migration or deployment yet.
