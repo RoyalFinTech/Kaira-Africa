@@ -136,7 +136,7 @@ export default function CustomersPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data, isLoading } = useListCustomers({
+  const { data, isLoading, isError } = useListCustomers({
     search: debouncedSearch || undefined,
     // "all" is a UI-only sentinel value — the backend only accepts
     // active/inactive and would 400 on a literal "all".
@@ -173,7 +173,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Customers</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="font-display text-2xl font-bold">{summary.isLoading ? "—" : summary.data?.totalCustomers ?? 0}</div>
+              <div className="font-display text-2xl font-bold">{summary.isLoading || summary.isError ? "—" : summary.data?.totalCustomers ?? 0}</div>
             </CardContent>
           </Card>
           <Card>
@@ -181,7 +181,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Active</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="font-display text-2xl font-bold text-primary">{summary.isLoading ? "—" : activeCount}</div>
+              <div className="font-display text-2xl font-bold text-primary">{summary.isLoading || summary.isError ? "—" : activeCount}</div>
             </CardContent>
           </Card>
           <Card>
@@ -189,7 +189,7 @@ export default function CustomersPage() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Revenue</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-1">{summary.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : revenueEntries.length ? revenueEntries.map(([currency, amount]) => <p key={currency} className="font-display text-lg font-bold">{new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount)}</p>) : <p className="text-sm text-muted-foreground">No completed customer payments</p>}</div>
+              <div className="space-y-1">{summary.isError ? <p className="text-sm text-muted-foreground">Unavailable</p> : summary.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : revenueEntries.length ? revenueEntries.map(([currency, amount]) => <p key={currency} className="font-display text-lg font-bold">{new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount)}</p>) : <p className="text-sm text-muted-foreground">No completed customer payments</p>}</div>
             </CardContent>
           </Card>
         </div>
@@ -228,6 +228,8 @@ export default function CustomersPage() {
               <div className="p-4 space-y-3 animate-pulse">
                 {[...Array(5)].map((_, i) => <div key={i} className="h-16 bg-muted rounded-lg" />)}
               </div>
+            ) : isError ? (
+              <div className="p-8 text-center text-sm text-destructive" role="alert">Could not load customers. Check your connection and try again.</div>
             ) : customers.length > 0 ? (
               <div className="divide-y divide-border">
                 {customers.map((customer, idx) => (
