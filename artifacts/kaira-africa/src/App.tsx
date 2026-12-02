@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@ta
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Route, Switch, Router as WouterRouter, Redirect, useLocation } from 'wouter';
+import { WorkPresenceHeartbeat } from '@/components/layout/WorkPresenceHeartbeat';
 import { AppShell } from '@/components/layout/AppShell';
 const AdminPortalRouter = lazy(() => import('@/components/layout/AdminPortalRouter'));
 import { LoadingSpinner } from '@/components/common/LoadingSpinner';
@@ -194,6 +195,7 @@ function ProtectedRoute({ component: Component, redirectTo = '/login' }: {
   }
   return (
     <AppShell>
+      <WorkPresenceHeartbeat />
       <Component />
     </AppShell>
   );
