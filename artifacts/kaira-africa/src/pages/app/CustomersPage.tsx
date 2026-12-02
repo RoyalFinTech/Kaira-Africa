@@ -33,7 +33,7 @@ import {
 } from '@workspace/api-client-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequestJson } from '@/lib/api-client';
-import { formatCurrency, formatRelativeTime, getInitials } from '@/lib/utils';
+import { formatRelativeTime, getInitials } from '@/lib/utils';
 
 function AddCustomerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const queryClient = useQueryClient();
@@ -258,11 +258,9 @@ export default function CustomersPage() {
                       </div>
                       <div className="hidden lg:block">
                         <p className="font-display font-semibold text-foreground">
-                          {formatCurrency(customer.totalSpend)}
+                          {customer.transactionCount}
                         </p>
-                        <p className="text-xs text-muted-foreground">
-                          {customer.transactionCount} transactions
-                        </p>
+                        <p className="text-xs text-muted-foreground">completed transactions</p>
                       </div>
                       <div className="hidden md:block text-sm text-muted-foreground">
                         {customer.lastTransactionAt ? formatRelativeTime(customer.lastTransactionAt) : 'No activity'}
