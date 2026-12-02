@@ -506,3 +506,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 
 - The manager presence list now shows elapsed time for each explicitly active work timer alongside the start time, online/away state and last heartbeat. The label is timer elapsed time, not a claim that the user has been continuously productive or at the keyboard.
 - Branch feat/virtual-assistant-session-duration-20261202; CI and review pending. No API, database, production records or Render settings changed.
+
+## Customer multi-currency spend display — 2 December 2026
+
+- The legacy customer `totalSpend` field summed minor-unit amounts across currencies, which could produce a misleading single-currency number. The customer list no longer displays that mixed-currency total; the customer profile now requests `GET /customers/:id/spend-summary` and displays completed customer payments separately by currency.
+- The endpoint is scoped to the authenticated business and customer, includes only completed payment transactions, and returns currency-specific totals using the correct minor-unit conversion. Pending payments are excluded.
+- Added PostgreSQL acceptance coverage with GMD and USD completed payments plus a pending NGN payment to verify the currencies remain separate and pending amounts are excluded.
+- Branch `fix/customer-multi-currency-spend-latest-main-20261202`; PR and exact-head CI pending. No production changes or deployment occurred.
