@@ -1,5 +1,5 @@
 import { KairaLogo } from '@/components/common/KairaLogo';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { motion } from 'framer-motion';
 import {
@@ -56,11 +56,26 @@ function EditCustomerDialog({
   });
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    setForm({
+      firstName: customer.firstName,
+      lastName: customer.lastName,
+      email: customer.email || '',
+      phone: customer.phone || '',
+      company: customer.company || '',
+      country: customer.country || '',
+      city: customer.city || '',
+    });
+    setError(null);
+  }, [open, customer.id, customer.firstName, customer.lastName, customer.email, customer.phone, customer.company, customer.country, customer.city]);
+
   const updateCustomer = useUpdateCustomer({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getGetCustomerQueryKey(customer.id) });
         queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
+        queryClient.invalidateQueries({ queryKey: ['customer-summary'] });
         onOpenChange(false);
       },
       onError: (err) => setError(err instanceof ApiError ? err.message : 'Failed to update customer'),
@@ -143,8 +158,8 @@ export default function CustomerDetailPage() {
   const id = params?.id || '';
   const [editOpen, setEditOpen] = useState(false);
 
-  const { data: customer, isLoading } = useGetCustomer(id);
-  const { data: transactions = [] } = useListTransactions({ customerId: id });
+  const { data: customer, isLoading, isError, refetch } = useGetCustomer(id);
+  const { data: transactions = [], isError: transactionsError, refetch: refetchTransactions } = useListTransactions({ customerId: id });
 
   if (isLoading) {
     return (
@@ -152,6 +167,17 @@ export default function CustomerDetailPage() {
         <div className="h-8 bg-muted rounded w-32" />
         <div className="h-40 bg-muted rounded-xl" />
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <EmptyState
+        icon={UserCheck}
+        title="Could not load customer"
+        description="There was a problem loading this customer. Check your connection and try again."
+        action={{ label: 'Try again', onClick: () => { void refetch(); } }}
+      />
     );
   }
 
@@ -267,7 +293,12 @@ export default function CustomerDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
-                {txns.length === 0 ? (
+                {transactionsError ? (
+                  <div className="space-y-3 p-6 text-center" role="alert">
+                    <p className="text-sm text-destructive">Could not load this customer's transaction history.</p>
+                    <Button size="sm" variant="outline" onClick={() => { void refetchTransactions(); }}>Retry</Button>
+                  </div>
+                ) : txns.length === 0 ? (
                   <div className="py-12">
                     <EmptyState
                       icon={ArrowLeftRight}
