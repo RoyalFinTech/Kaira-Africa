@@ -781,3 +781,11 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - The endpoint is scoped to the authenticated business and customer, includes only completed payment transactions, and returns currency-specific totals using the correct minor-unit conversion. Pending payments are excluded.
 - Added PostgreSQL acceptance coverage with GMD and USD completed payments plus a pending NGN payment to verify the currencies remain separate and pending amounts are excluded.
 - Branch `fix/customer-spend-currency-latest-main-20261202`; exact-head CI/review pending. No production changes or deployment occurred.
+
+## Production verification — Virtual Assistant and inventory releases (2 December 2026)
+
+- PR #239 (Virtual Assistant workspace, transparent presence, CRM summary KPIs and customer-list pagination) and PR #241 (safe inventory product editing) are merged on main. Their changes are included in the currently deployed release.
+- PR #254 (visible online duration across authenticated Kaira pages) merged as `d6e7b421f0b95c2df605465ed135b0a27ca9d6bf`.
+- Render frontend deploy `dep-dc7nn7bbc2fs7385nb70` and API deploy `dep-dc7nn7bbc2fs7385naug` are both `live` on `d6e7b421f0b95c2df605465ed135b0a27ca9d6bf`. API `/ready` returned HTTP 200 on the new instance.
+- Supabase schema inspection confirmed `public.work_time_entries.last_heartbeat_at` and `public.work_time_entries.online_seconds` exist in production. The work-time table had zero rows during this verification; no synthetic production sessions were created. Signed-in desktop/mobile acceptance remains outstanding.
+- PR #255 contains the customer multi-currency display correction; exact-head CI and merge are pending.
