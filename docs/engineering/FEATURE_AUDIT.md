@@ -475,3 +475,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Change: unread notifications are refetched every 15 seconds while the tab is active and on tab focus; the bell link announces the unread count for assistive technology. Removed the delayed bell shake that simulated a new arrival without a new event.
 - Scope: in-app unread badge freshness only. This does not implement web-push, SMS/email, top banners, urgent dashboard popups, or admin broadcast messaging.
 - Ported from PR #231 onto current main `6d71efae4ef82694c7e619f9fd4f2ab924516167` to avoid merging a branch based on an older commit. Exact-head CI and browser/device acceptance are required before release.
+
+## Hosted authentication and PWA install identity — 2 December 2026
+- Finding: Render API startup logs through 2 December continue to report `env: development`; authentication guards selected from `NODE_ENV` could therefore leave hosted services using development OTP/reset-token behavior.
+- Change proposed on branch `fix/hosted-auth-runtime-guards-main-20261202`: detect Render-hosted runtime independently of `NODE_ENV`; require `OTP_SECRET` for hosted OTP hashing; fail mock SMS closed in hosted/production runtime; make missing SMTP fail explicitly at send time without crashing API startup; invalidate OTP and password-reset records when delivery fails; log configuration-presence booleans only, never secret values.
+- PWA test correction: validate the existing optimized `/kaira-icon-512.png` installed-app icon rather than incorrectly requiring the larger website logo in the manifest.
+- Release gate: do not merge/deploy until Twilio provider credentials and SMTP configuration are verified in Render using presence checks only. With SMS still in mock mode, OTP login intentionally fails closed after release.
+- Verification: exact-head CI and review pending. No production database/schema changes, user records, Render configuration changes, real SMS/email, or deployment.
