@@ -774,3 +774,8 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - The manager presence panel displays session elapsed time separately from accumulated visible online time. The 90-second freshness window controls Online/Away status; long heartbeat gaps do not add online seconds. Starting/stopping the timer remains user-controlled. No screenshots, keystrokes, camera, microphone, browser history or covert monitoring.
 - Adds migration `0029_work_time_online_seconds.sql`, heartbeat/pause accumulation logic and PostgreSQL route acceptance coverage. Existing sessions start with 0 accumulated online seconds; historical hours are not guessed or backfilled.
 - Branch `feat/virtual-assistant-online-duration-current-main-20261202`; exact-head CI/review pending. No production migration or deployment yet.
+## Live branding smoke URL assertion — 2 December 2026
+
+- The 2 December live browser smoke reached the deployed splash and confirmed the official PNG asset, PWA manifest, service worker and generated hero assets, but failed because it required the stale `?rev=20261009-2` query string on `img.currentSrc`.
+- The browser may expose the resolved asset URL without that cache token; the stable contract is the `/kaira-logo.png` pathname. The public asset is independently fetched with a cache-busting query and validated as a real PNG, and browser pixel/layout checks remain enabled.
+- Branch `fix/live-branding-logo-url-assertion-20261202`; exact-head CI and a fresh live smoke are pending. No production data, schema, environment settings or deployment changed.
