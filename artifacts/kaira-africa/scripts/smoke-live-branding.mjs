@@ -531,6 +531,10 @@ try {
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify([]) });
       return;
     }
+    if (pathname.endsWith('/api/analytics/revenue-by-currency') && method === 'GET') {
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify([{ currency: 'GMD', total: 1250 }]) });
+      return;
+    }
     if (pathname.endsWith('/api/analytics/revenue') && method === 'GET') {
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({
         total: 1250, change: 0, changePercent: 0, data: [{ label: 'Today', value: 1250, previousValue: 0 }], topCustomers: [],
