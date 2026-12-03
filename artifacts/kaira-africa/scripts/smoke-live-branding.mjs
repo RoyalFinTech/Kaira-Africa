@@ -1180,7 +1180,7 @@ try {
     }
 
     if (routePath === '/investments') {
-      await pinPage.getByRole('button', { name: /create investment plan|create your first plan/i }).click();
+      await pinPage.getByRole('button', { name: 'Create investment plan', exact: true }).click();
       const investmentCurrency = pinPage.getByLabel('Investment currency');
       await investmentCurrency.waitFor({ state: 'visible', timeout: 10_000 });
       await investmentCurrency.click();
