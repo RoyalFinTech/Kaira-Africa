@@ -1,3 +1,10 @@
+## Latest continuation update — 2026-12-03
+
+- Current main remains `be33d2d123357f5f5c2f43756e505cc96434471c`; both Render frontend and API were last verified live on that exact commit.
+- PR #266 hosted-auth hardening remains draft and unmerged pending production secret/Twilio/SMTP readiness; do not deploy while hosted mock SMS would interrupt OTP login.
+- New branch `fix/dashboard-business-calendar-timezone-20261203` corrects dashboard date boundaries to use the saved business IANA time zone via `/api/businesses/me/preferences`. Exact-head checks and release verification remain pending.
+- No production environment variables, customer/financial records, or storage objects were changed.
+
 # KAIRA AFRICA — FULL ENGINEERING CONTINUATION HANDOVER
 
 Date: 4 November 2026
