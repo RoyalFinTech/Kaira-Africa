@@ -1,11 +1,18 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { env } from "../config/env";
+import { env, isProd } from "../config/env";
+import { resolveTokenPepper } from "./runtime-secrets";
 
 export type SessionKind = "usr" | "adm";
 
-// In production, env.ts refuses to boot without SESSION_SECRET, so
-// this fallback only ever runs in development/test.
-const SESSION_PEPPER = env.SESSION_SECRET ?? "dev-insecure-session-pepper";
+// Local development/test may use an explicitly insecure fallback. Render
+// and production-like runtimes must fail closed rather than hash tokens
+// with a predictable pepper if a secret was omitted from service config.
+const SESSION_PEPPER = resolveTokenPepper(
+  env.SESSION_SECRET,
+  "dev-insecure-session-pepper",
+  isProd,
+  "SESSION_SECRET",
+);
 
 /**
  * Opaque bearer tokens are prefixed by session type ("usr_"/"adm_") so
@@ -27,7 +34,13 @@ export function hashToken(rawToken: string): string {
   return createHmac("sha256", SESSION_PEPPER).update(rawToken).digest("hex");
 }
 
-const RESET_PEPPER = env.PASSWORD_RESET_SECRET ?? "dev-insecure-reset-pepper";
+// Keep password-reset token peppering independent from session tokens.
+const RESET_PEPPER = resolveTokenPepper(
+  env.PASSWORD_RESET_SECRET,
+  "dev-insecure-reset-pepper",
+  isProd,
+  "PASSWORD_RESET_SECRET",
+);
 
 /** Separate from hashToken/SESSION_PEPPER — password reset tokens are
  * a distinct secret class from session tokens, peppered independently
