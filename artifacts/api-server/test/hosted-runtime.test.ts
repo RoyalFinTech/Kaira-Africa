@@ -4,17 +4,23 @@ import { isProductionRuntime } from "../src/config/env";
 import { resolveTokenPepper } from "../src/lib/runtime-secrets";
 
 test("Render hosted service ID activates production safeguards when NODE_ENV defaults to development", () => {
-  assert.equal(isProductionRuntime({
-    NODE_ENV: "development",
-    RENDER_SERVICE_ID: "srv-kaira-api",
-  }), true);
+  assert.equal(
+    isProductionRuntime({
+      NODE_ENV: "development",
+      RENDER_SERVICE_ID: "srv-kaira-api",
+    }),
+    true,
+  );
 });
 
 test("Render flag activates production safeguards when NODE_ENV defaults to development", () => {
-  assert.equal(isProductionRuntime({
-    NODE_ENV: "development",
-    RENDER: "true",
-  }), true);
+  assert.equal(
+    isProductionRuntime({
+      NODE_ENV: "development",
+      RENDER: "true",
+    }),
+    true,
+  );
 });
 
 test("local development and CI test runtimes remain non-production", () => {
@@ -27,7 +33,10 @@ test("explicit production NODE_ENV remains production without Render metadata", 
 });
 
 test("configured token pepper is used in production-like runtimes", () => {
-  assert.equal(resolveTokenPepper("configured-secret", "unsafe-fallback", true, "SESSION_SECRET"), "configured-secret");
+  assert.equal(
+    resolveTokenPepper("configured-secret", "unsafe-fallback", true, "SESSION_SECRET"),
+    "configured-secret",
+  );
 });
 
 test("missing token pepper fails closed in hosted/production runtimes", () => {
@@ -38,5 +47,8 @@ test("missing token pepper fails closed in hosted/production runtimes", () => {
 });
 
 test("development/test can still use the local fallback pepper", () => {
-  assert.equal(resolveTokenPepper(undefined, "local-only-fallback", false, "SESSION_SECRET"), "local-only-fallback");
+  assert.equal(
+    resolveTokenPepper(undefined, "local-only-fallback", false, "SESSION_SECRET"),
+    "local-only-fallback",
+  );
 });
