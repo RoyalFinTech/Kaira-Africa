@@ -820,6 +820,41 @@ try {
       return;
     }
 
+    // The authenticated shell mounts several read-only widgets on every route.
+    // Give these unrelated queries deterministic empty fixtures so they do not
+    // generate false smoke failures or error toasts during navigation/reload.
+    if (method === 'GET') {
+      const readOnlyFixtures = [
+        ['/api/work/time-entries/current', null],
+        ['/api/team/invitations', []],
+        ['/api/team', []],
+        ['/api/customers/summary', {
+          total: 0, totalCustomers: 0, active: 0, activeCustomers: 0,
+          revenueByCurrency: [],
+        }],
+        ['/api/investment-plans', []],
+        ['/api/businesses/me/preferences', {}],
+        ['/api/savings/overview', {
+          totalSaved: 0, totalInvested: 0, activePlans: 0, transactions: [],
+        }],
+        ['/api/reports', []],
+        ['/api/activity', []],
+        ['/api/ai/insights', { insights: [] }],
+        ['/api/notifications/preferences', {
+          inAppEnabled: false, emailEnabled: false, smsEnabled: false,
+        }],
+      ];
+      const fixture = readOnlyFixtures.find(([path]) => pathname.endsWith(path));
+      if (fixture) {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders,
+          body: JSON.stringify(fixture[1]),
+        });
+        return;
+      }
+    }
+
     unhandledApiRequests.push({ method, pathname });
     await route.fulfill({
       status: 503,
