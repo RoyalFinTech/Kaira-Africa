@@ -1765,10 +1765,14 @@ try {
   assert.deepEqual(mobileErrors, [], `Authenticated mobile app generated runtime errors: ${mobileErrors.join(' | ')}`);
   await mobileContext.close();
 
-  // Re-open the protected dashboard and perform a true full-page reload after
-  // the dashboard/profile/CRM checks. The app must return to PIN, not render data.
-  await pinPage.locator('a[href="/dashboard"]').first().click();
-  await pinPage.waitForURL((url) => url.pathname === '/dashboard', { timeout: 10_000 });
+  // Re-establish a fresh authenticated dashboard session after the registration
+  // flow above. Registration can correctly finish on /business-onboarding, so
+  // assuming a dashboard link exists on that page makes this smoke brittle.
+  // The login API remains intercepted by this context; no production account is used.
+  await pinPage.goto(baseUrl + '/login/pin?reload-lock-smoke=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await pinPage.getByRole('heading', { name: 'Your business is waiting.', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+  await pinPage.getByLabel('Six-digit sign-in PIN').fill('482951');
+  await pinPage.waitForURL((url) => url.pathname === '/dashboard', { timeout: 15_000 });
   await pinPage.locator('a[href="/profile"]').first().waitFor({ state: 'visible', timeout: 15_000 });
   await pinPage.reload({ waitUntil: 'domcontentloaded' });
   await pinPage.getByRole('heading', { name: 'Your business is waiting.', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
