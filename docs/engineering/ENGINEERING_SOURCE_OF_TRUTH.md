@@ -639,3 +639,8 @@ The customer directory page had two more scale/accuracy gaps: active count and r
 - Rebased the useful behavior from stale PR #252 onto current main after merge of PR #262. The workflow now supplies the exact triggering `github.sha` to the live smoke as `KAIRA_EXPECTED_COMMIT`.
 - Vite emits `kaira-build.json` from Render's built-in `RENDER_GIT_COMMIT` value. The smoke polls that non-secret public marker and does not proceed to browser checks until the deployed frontend reports the expected commit; timeout is ten minutes.
 - The marker publishes only the source commit identifier, not environment variables or secrets. No production records, migrations, authentication configuration or Render service settings are changed. Exact-head CI and a new main-triggered smoke must prove the gate before merge.
+
+
+## 3 December 2026 — live smoke read-only shell fixture gap
+
+The main-triggered smoke after PR #262 passed the registration/PIN reauthentication and protected-dashboard reload assertion, plus CRM, inventory, mobile navigation/layout, analytics-period and CSV checks. It failed only at the final strict fixture assertion because the authenticated app shell now mounts additional read-only queries (work-time entries, team/invitations, customer summary, investment/savings, reports, activity, AI insights and notification preferences). PR #263 adds deterministic empty responses for this known read-only query set. Unknown endpoints and all unhandled mutations remain failures. The test remains isolated from production data.
