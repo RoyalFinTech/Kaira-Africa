@@ -439,10 +439,10 @@ test("customer spend summary preserves PostgreSQL BIGINT precision", {
     businessId: business.id, firstName: "Exact", lastName: "Amount", status: "active", profileData: {},
   }).returning({ id: customers.id });
   const token = await createSession(owner.id);
-  await db.execute(sql\`INSERT INTO transactions
+  await db.execute(sql`INSERT INTO transactions
     (business_id, customer_id, reference, amount_minor, currency, type, status)
     VALUES (${business.id}::uuid, ${customer.id}::uuid, ${"CI-BIGINT-" + randomInt(100000,999999)},
-      ${"9007199254740993123"}::bigint, 'GMD', 'payment', 'completed')\`);
+      ${"9007199254740993123"}::bigint, 'GMD', 'payment', 'completed')`);
   await startTestServer();
   const response = await request("GET", `/api/customers/${customer.id}/spend-summary`, token);
   assert.equal(response.status, 200);
