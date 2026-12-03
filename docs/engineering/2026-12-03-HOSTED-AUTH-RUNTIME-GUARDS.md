@@ -15,3 +15,11 @@ The hosted API has previously reported `NODE_ENV=development`. In current main, 
 
 ## Release gate
 Keep this PR in draft. Do not merge or deploy until Twilio credentials, `OTP_SECRET`, and SMTP configuration have been verified in Render without revealing their values. OTP requests intentionally fail closed while mock SMS is selected. No production database, user records, secrets, Render settings, or deployments were changed by this branch.
+
+
+### Additional fail-closed token-pepper correction (2026-12-03)
+
+- Review found that session and password-reset token hashing still had predictable development fallback peppers. The earlier `NODE_ENV`-only production schema check did not guarantee those fallbacks were disabled on Render when `NODE_ENV=development`.
+- The current PR now resolves session and password-reset peppers through a shared runtime-secret guard. A configured secret is used as normal; missing secrets throw before token hashing in hosted/production-like runtimes. Local development/test may still use the explicitly named local fallback.
+- Regression coverage verifies configured-secret use, hosted missing-secret rejection, and local fallback behavior. This is separate from the OTP secret guard.
+- This correction is still draft and requires exact-head CI. Do not merge/deploy until required hosted auth/SMS/email configuration is verified; do not expose secret values.
