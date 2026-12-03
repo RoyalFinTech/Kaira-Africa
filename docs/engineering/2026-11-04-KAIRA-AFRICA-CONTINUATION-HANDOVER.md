@@ -814,3 +814,10 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - PR #252 was not merged because its base was stale and GitHub marked it unmergeable. Its useful deployment-synchronization change has been ported to branch `fix/live-smoke-exact-render-commit-current-main-20261203`, based on current main `2982c6711ebc918f20304b9c284953eeef4376e0`.
 - The live smoke workflow passes `github.sha` as `KAIRA_EXPECTED_COMMIT`. Vite emits `/kaira-build.json` with only Render's `RENDER_GIT_COMMIT`; the browser smoke waits up to ten minutes for an exact SHA match before any visual checks and logs `EXACT RENDER COMMIT VERIFIED` on success.
 - This is a public commit marker, not runtime configuration or a secret. No production data, schema, auth or Render settings are changed. Keep the PR open until exact-head CI passes; after merge, require the live log marker before treating browser checks as evidence for that commit.
+
+
+## Continuation — live smoke fixture follow-up, 3 December 2026
+
+- PR #262 is merged and both Render services are live on `2982c6711ebc918f20304b9c284953eeef4376e0`. The post-merge browser run verified the returning-user PIN reauthentication and protected-dashboard reload, as well as CRM, inventory, mobile navigation/layout, dashboard analytics-period and CSV flows.
+- The final strict fixture assertion exposed newly mounted read-only app-shell requests (work-time entries, team/invitations, customer summary, investment/savings, reports, activity, AI insights and notification preferences). PR #263 now supplies deterministic empty responses for these known GET-only endpoints. Unknown endpoints and unhandled mutations remain test failures.
+- PR #263 also ports exact Render commit synchronization from stale PR #252. Keep PR #263 open until its exact-head CI passes; require the next main-triggered live smoke to log `EXACT RENDER COMMIT VERIFIED` and complete all browser checks.
