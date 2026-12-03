@@ -80,6 +80,7 @@ export default function SplashScreen() {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.7, ease: 'easeOut' }}
         className="relative z-10"
+        data-kaira-branding="splash"
       >
         <div className="relative rounded-2xl bg-white p-3 shadow-[0_0_70px_rgba(216,180,90,0.22)] ring-1 ring-white/30">
           <KairaLogo width={220} height={220} className="relative" />
