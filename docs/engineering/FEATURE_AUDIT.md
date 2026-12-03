@@ -553,3 +553,10 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - It then failed only in the final protected-dashboard reload assertion because the test reused a page that had intentionally completed the registration flow on `/business-onboarding`; that page correctly had no `/dashboard` anchor. The failure was in test navigation, not an application runtime assertion.
 - The smoke now explicitly opens the intercepted PIN login route again, signs in with the visual fixture, confirms the protected dashboard/profile link, and only then performs the full-page reload-to-PIN assertion. It does not use a production account or write production data.
 - This is test-only plus documentation. Require exact-head Backend CI, Work Management Build Checks and a fresh main-triggered live browser run before considering the smoke green.
+
+
+## Exact Render commit synchronization — 3 December 2026
+
+- Ported the stale PR #252 synchronization concept onto current main after PR #262 deployed. The live browser workflow passes its triggering `github.sha` as `KAIRA_EXPECTED_COMMIT`.
+- Vite emits a public `/kaira-build.json` containing only Render's source commit SHA from `RENDER_GIT_COMMIT`; the smoke waits up to ten minutes for an exact match before checking splash assets and browser flows. It logs `EXACT RENDER COMMIT VERIFIED` when matched.
+- The marker contains no credentials or runtime configuration. No production data, schema, auth settings or Render service configuration is changed. Verify the build marker in the next deployment and require exact-head CI plus a fresh main-triggered live run before release.
