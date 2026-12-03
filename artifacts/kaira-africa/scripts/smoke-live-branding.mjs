@@ -77,8 +77,8 @@ async function waitForDeployedSplashBundle() {
   throw new Error(`Timed out waiting for the new Render build: ${lastProblem}`);
 }
 
-async function verifyLogo(page, label, screenshotPath) {
-  const logo = page.locator('img[alt="Kaira Africa"]').first();
+async function verifyLogo(page, label, screenshotPath, surface) {
+  const logo = page.locator(`[data-kaira-branding="${surface}"] img[alt="Kaira Africa"]`).first();
   await logo.waitFor({ state: 'visible', timeout: 15_000 });
   await logo.evaluate(async (img) => {
     if (!img.complete || img.naturalWidth === 0) {
@@ -207,7 +207,7 @@ try {
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
   await page.goto(`${baseUrl}/?splash-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-  await verifyLogo(page, 'SPLASH SCREEN', resolve(outputDir, 'splash-screen.png'));
+  await verifyLogo(page, 'SPLASH SCREEN', resolve(outputDir, 'splash-screen.png'), 'splash');
 
   const progressBar = page.locator('[role="progressbar"][data-splash-started-at]');
   const startedAtText = await progressBar.getAttribute('data-splash-started-at');
@@ -221,7 +221,7 @@ try {
   assert.ok(totalSplashMs >= 1_200 && totalSplashMs <= 5_000, `Splash timing must be around 1.5–2 seconds; observed ${totalSplashMs}ms`);
   console.log('SPLASH TIMING VERIFIED:', `${totalSplashMs}ms before onboarding`);
 
-  await verifyLogo(page, 'FIRST ONBOARDING SCREEN', resolve(outputDir, 'onboarding-screen.png'));
+  await verifyLogo(page, 'FIRST ONBOARDING SCREEN', resolve(outputDir, 'onboarding-screen.png'), 'onboarding');
 
   // A browser that remembers a user must go to the PIN screen after splash,
   // even if its onboarding marker is missing. The phone is shown masked.
