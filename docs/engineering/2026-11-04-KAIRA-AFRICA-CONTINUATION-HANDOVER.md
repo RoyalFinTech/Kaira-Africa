@@ -779,3 +779,10 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 
 - The Work Time history now displays elapsed session duration and accumulated visible online duration as separate values for each time entry. Staff see their own entries; owner/admin/manager views use the existing business-scoped endpoint and can review team entries.
 - This is a presentation-only follow-up to PR #254; no schema or API changes. Branch `feat/work-time-history-online-hours-20261202`; CI/review pending.
+
+
+## Live branding browser-smoke correction — 2 December 2026
+
+- The post-merge live browser run against main `49d8e2d076ecfc0c16c5f815dd88f549a1a92b94` verified the deployed official PNG asset, splash bundle, PWA manifest/service worker and generated hero assets, then exposed a brittle assertion: Chromium resolved `img.currentSrc` to `/kaira-logo.png` without the historical cache-busting query string.
+- Corrected the smoke to assert the stable `/kaira-logo.png` pathname. The independent cache-busted public-asset fetch, PNG signature/dimension checks, browser pixel/layout checks, splash/onboarding checks and runtime-error checks remain intact.
+- This is test-only plus documentation; no application runtime, production schema/data, secrets or Render configuration changed. A fresh exact-head CI run and live browser smoke are required before merge/production verification.
