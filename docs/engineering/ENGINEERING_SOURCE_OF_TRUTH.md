@@ -656,3 +656,26 @@ The main-triggered smoke after PR #262 passed the registration/PIN reauthenticat
 - PR #238 intentionally makes hosted OTP requests fail closed while SMS remains mock. Do not deploy that behavior until real Twilio credentials/provider configuration and required OTP secret are verified in Render, and SMTP is verified before relying on email flows. Never log or copy secret values. Keep this release blocker visible; do not claim SMS/email are live.
 - Do not probe OTP by creating production OTP rows or sending test messages without an authorized controlled test account. No production records or environment variables were changed during this audit.
 - Next engineering sequence: (1) rebase and review hosted-auth safeguards against current main, preserving meeting/task reminder schedulers; (2) coordinate real SMS/OTP and SMTP configuration before release; (3) add exact-current-main regression tests proving hosted runtime never returns development tokens and mock delivery fails closed; (4) continue authenticated CRM/inventory/finance verification with a controlled account or isolated test environment; (5) maintain mobile and desktop responsive QA.
+
+
+## Hosted authentication safeguards — current-main port (2026-12-03)
+
+This branch ports the hosted-runtime safeguards from the earlier draft onto current main `be33d2d123357f5f5c2f43756e505cc96434471c`, without overwriting intervening customer, inventory, Work Management, branding, or smoke-test work.
+
+- Render-hosted processes are treated as production-like even when `NODE_ENV` is accidentally left at `development`; local development and test behavior remain unchanged.
+- Hosted OTP hashing requires `OTP_SECRET`; the insecure development pepper fallback is not used in a hosted runtime.
+- Hosted responses suppress `devOtp` and development password-reset tokens.
+- Mock SMS fails closed in a hosted runtime. Failed SMS delivery consumes the pending OTP so an undelivered code cannot be used later.
+- SMTP remains optional at API startup, but hosted email sends fail explicitly when SMTP is not configured. Failed password-reset delivery consumes the unsent reset token and preserves the generic anti-enumeration response.
+- Startup diagnostics report configuration-presence booleans only; secret values are never logged.
+- Existing task and meeting reminder schedulers are preserved.
+
+**Release gate:** keep this PR in draft and do not merge/deploy until a real Twilio provider, `OTP_SECRET`, and SMTP configuration are present and verified in Render without exposing values. With mock SMS configured, OTP requests will intentionally fail closed. No production records, schema, secrets, Render settings, or deployments are changed by this branch.
+
+
+### Additional fail-closed token-pepper correction (2026-12-03)
+
+- Review found that session and password-reset token hashing still had predictable development fallback peppers. The earlier `NODE_ENV`-only production schema check did not guarantee those fallbacks were disabled on Render when `NODE_ENV=development`.
+- The current PR now resolves session and password-reset peppers through a shared runtime-secret guard. A configured secret is used as normal; missing secrets throw before token hashing in hosted/production-like runtimes. Local development/test may still use the explicitly named local fallback.
+- Regression coverage verifies configured-secret use, hosted missing-secret rejection, and local fallback behavior. This is separate from the OTP secret guard.
+- This correction is still draft and requires exact-head CI. Do not merge/deploy until required hosted auth/SMS/email configuration is verified; do not expose secret values.
