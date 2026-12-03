@@ -611,3 +611,10 @@ The customer directory page had two more scale/accuracy gaps: active count and r
 - The post-merge live browser run against main `49d8e2d076ecfc0c16c5f815dd88f549a1a92b94` verified the deployed official PNG asset, splash bundle, PWA manifest/service worker and generated hero assets, then exposed a brittle assertion: Chromium resolved `img.currentSrc` to `/kaira-logo.png` without the historical cache-busting query string.
 - Corrected the smoke to assert the stable `/kaira-logo.png` pathname. The independent cache-busted public-asset fetch, PNG signature/dimension checks, browser pixel/layout checks, splash/onboarding checks and runtime-error checks remain intact.
 - This is test-only plus documentation; no application runtime, production schema/data, secrets or Render configuration changed. A fresh exact-head CI run and live browser smoke are required before merge/production verification.
+
+
+## Live branding smoke primary-logo selector correction — 3 December 2026
+
+- After the cache-safe URL correction merged as `4d4adfdf96dab00e116c76bd8cdfee4aa4287e47`, the live browser test reached the current splash bundle and verified the official PNG, PWA contract and hero assets. It then selected the first visible `img[alt="Kaira Africa"]` in the document, which measured 36×36 rather than the intended 220×220 primary splash logo.
+- Added explicit `data-kaira-branding="splash"` and `data-kaira-branding="onboarding"` hooks to the primary logo containers and scoped browser assertions to those elements. The 100×50 minimum remains unchanged; the test measures the intended primary logos rather than an unrelated compact logo.
+- Test selectors and stable DOM hooks only; no production data/schema changes. Exact-head CI and a fresh live browser smoke are required before merge.
