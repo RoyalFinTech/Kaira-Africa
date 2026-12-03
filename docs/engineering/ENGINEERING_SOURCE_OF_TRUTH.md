@@ -656,3 +656,11 @@ The main-triggered smoke after PR #262 passed the registration/PIN reauthenticat
 - PR #238 intentionally makes hosted OTP requests fail closed while SMS remains mock. Do not deploy that behavior until real Twilio credentials/provider configuration and required OTP secret are verified in Render, and SMTP is verified before relying on email flows. Never log or copy secret values. Keep this release blocker visible; do not claim SMS/email are live.
 - Do not probe OTP by creating production OTP rows or sending test messages without an authorized controlled test account. No production records or environment variables were changed during this audit.
 - Next engineering sequence: (1) rebase and review hosted-auth safeguards against current main, preserving meeting/task reminder schedulers; (2) coordinate real SMS/OTP and SMTP configuration before release; (3) add exact-current-main regression tests proving hosted runtime never returns development tokens and mock delivery fails closed; (4) continue authenticated CRM/inventory/finance verification with a controlled account or isolated test environment; (5) maintain mobile and desktop responsive QA.
+
+
+## CRM customer spend currency safety — 3 December 2026
+
+- The customer directory previously rendered the legacy `totalSpend` aggregate as one currency even though the backend groups transaction minor units by currency. That display could misrepresent a customer with payments in more than one currency.
+- The current-main customer profile already uses the tenant-scoped `GET /customers/:id/spend-summary` endpoint and displays minor-unit totals separately by currency. The directory now shows the completed transaction count instead of a misleading mixed-currency sum.
+- Added PostgreSQL-backed acceptance coverage for completed GMD and USD payments and a pending NGN payment; expected response keeps GMD/USD separate and excludes pending NGN.
+- This is a focused current-main reimplementation of the safe CRM portion of stale PR #255; no old branch is merged. Exact-head CI and authenticated desktop/mobile acceptance remain pending. No production data or deployment changed.
