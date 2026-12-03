@@ -15,6 +15,22 @@ export function formatCurrency(amount: number, currency: string = 'GMD'): string
   }).format(amount);
 }
 
+
+/** Format an exact integer minor-unit amount without converting to Number. */
+export function formatMinorUnits(minorUnits: string, currency: string = 'GMD'): string {
+  if (!/^-?\\d+$/.test(minorUnits)) throw new Error('Invalid minor-unit amount');
+  const amount = BigInt(minorUnits);
+  const negative = amount < 0n;
+  const absolute = negative ? -amount : amount;
+  const whole = absolute / 100n;
+  const fraction = (absolute % 100n).toString().padStart(2, '0');
+  const locale = currency === 'GMD' ? 'en-GM' : 'en-US';
+  const formatter = new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const parts = formatter.formatToParts(whole);
+  const formatted = parts.map((part) => part.type === 'fraction' ? fraction : part.value).join('');
+  return negative ? formatted.replace(/^([^0-9]*)(.*)$/, '$1-$2') : formatted;
+}
+
 export function formatDate(date: string | Date, formatStr: string = 'MMM dd, yyyy'): string {
   return format(new Date(date), formatStr);
 }
