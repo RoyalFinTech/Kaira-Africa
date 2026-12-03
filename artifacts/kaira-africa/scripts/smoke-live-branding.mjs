@@ -36,11 +36,25 @@ async function assertPrintDocumentReady(page, id) {
 }
 
 async function waitForDeployedSplashBundle() {
-  const deadline = Date.now() + 5 * 60 * 1000;
+  const deadline = Date.now() + 10 * 60 * 1000;
+  const expectedCommit = process.env.KAIRA_EXPECTED_COMMIT;
   let lastProblem = 'The new splash bundle has not been published yet.';
 
   while (Date.now() < deadline) {
     try {
+      if (expectedCommit) {
+        const buildInfoUrl = new URL('/kaira-build.json', baseUrl);
+        buildInfoUrl.searchParams.set('build-smoke', String(Date.now()));
+        const buildInfoResponse = await fetch(buildInfoUrl, { cache: 'no-store' });
+        assert.equal(buildInfoResponse.status, 200, 'Render build marker must return HTTP 200');
+        const buildInfo = await buildInfoResponse.json();
+        if (buildInfo.commit !== expectedCommit) {
+          lastProblem = `Render is still serving commit ${buildInfo.commit}; waiting for ${expectedCommit}.`;
+          await sleep(10_000);
+          continue;
+        }
+        console.log('EXACT RENDER COMMIT VERIFIED:', buildInfo.commit);
+      }
       const htmlResponse = await fetch(`${baseUrl}/?branding-smoke=${Date.now()}`, { cache: 'no-store' });
       assert.equal(htmlResponse.status, 200, 'Frontend root must return HTTP 200');
       const html = await htmlResponse.text();
@@ -804,6 +818,41 @@ try {
       inventoryFixtureProducts.splice(inventoryFixtureProducts.indexOf(product), 1, updated);
       await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(updated) });
       return;
+    }
+
+    // The authenticated shell mounts several read-only widgets on every route.
+    // Give these unrelated queries deterministic empty fixtures so they do not
+    // generate false smoke failures or error toasts during navigation/reload.
+    if (method === 'GET') {
+      const readOnlyFixtures = [
+        ['/api/work/time-entries/current', null],
+        ['/api/team/invitations', []],
+        ['/api/team', []],
+        ['/api/customers/summary', {
+          total: 0, totalCustomers: 0, active: 0, activeCustomers: 0,
+          revenueByCurrency: [],
+        }],
+        ['/api/investment-plans', []],
+        ['/api/businesses/me/preferences', {}],
+        ['/api/savings/overview', {
+          totalSaved: 0, totalInvested: 0, activePlans: 0, transactions: [],
+        }],
+        ['/api/reports', []],
+        ['/api/activity', []],
+        ['/api/ai/insights', { insights: [] }],
+        ['/api/notifications/preferences', {
+          inAppEnabled: false, emailEnabled: false, smsEnabled: false,
+        }],
+      ];
+      const fixture = readOnlyFixtures.find(([path]) => pathname.endsWith(path));
+      if (fixture) {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders,
+          body: JSON.stringify(fixture[1]),
+        });
+        return;
+      }
     }
 
     unhandledApiRequests.push({ method, pathname });

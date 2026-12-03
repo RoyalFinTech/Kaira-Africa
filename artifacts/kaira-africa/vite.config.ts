@@ -1,7 +1,7 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 
 import runtimeErrorOverlay from '@replit/vite-plugin-runtime-error-modal';
 
@@ -21,6 +21,17 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH;
 
+const renderBuildInfoPlugin: Plugin = {
+  name: 'kaira-render-build-info',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'kaira-build.json',
+      source: JSON.stringify({ commit: process.env.RENDER_GIT_COMMIT ?? 'local' }),
+    });
+  },
+};
+
 if (!basePath) {
   throw new Error(
     'BASE_PATH environment variable is required but was not provided.',
@@ -30,6 +41,7 @@ if (!basePath) {
 export default defineConfig({
   base: basePath,
   plugins: [
+    renderBuildInfoPlugin,
     react(),
     tailwindcss(),
     runtimeErrorOverlay(),
