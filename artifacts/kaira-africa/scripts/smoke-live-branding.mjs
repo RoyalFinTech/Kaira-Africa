@@ -1534,7 +1534,8 @@ try {
     mobilePin: pinMobileLayout,
     mobileDashboard: dashboardMobileLayout,
   }));
-  await pinContext.close();
+  // Keep pinContext alive until the final protected-dashboard reload assertion.
+
 
   // Explicit regression case for the reported white /profile screen:
   // the current-user API fails, so the page must show a useful recovery state.
@@ -1774,6 +1775,7 @@ try {
   assert.equal(new URL(pinPage.url()).pathname, '/login/pin', 'Refreshing a protected dashboard must return to the PIN gate');
   assert.equal(await pinPage.getByLabel('Six-digit sign-in PIN').count(), 1, 'Returning-user refresh must expose the six-digit PIN field');
   console.log('RETURNING-USER RELOAD LOCK VERIFIED: dashboard refresh returned to PIN sign-in.');
+  await pinContext.close();
 
   assert.deepEqual(unhandledApiRequests, [], `Smoke fixture left API requests unhandled: ${JSON.stringify(unhandledApiRequests)}`);
   assert.deepEqual(pageErrors, [], `Browser runtime reported errors: ${pageErrors.join(' | ')}`);
