@@ -545,3 +545,11 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Customer profile spend is returned as exact PostgreSQL BIGINT minor-unit decimal strings, grouped by currency and limited to completed payment transactions for the authenticated business/customer. The browser formats the integer minor units with BigInt rather than converting monetary totals to JavaScript Number.
 - Added a PostgreSQL-backed acceptance test using a value larger than Number.MAX_SAFE_INTEGER to guard against silent rounding. No schema migration or production data change is required.
 - Follow-up branch `fix/customer-spend-bigint-precision-20261203`; validation and review pending. The earlier PR #255 is not merged; this is a fresh implementation based on current main.
+
+
+## Live browser smoke navigation correction — 3 December 2026
+
+- The post-merge run on `9385dd60323dadc863e48347d1b41c4b8809782d` passed splash/onboarding branding, PWA assets, PIN setup/update, CRM customer/profile/photo/activity/CSV flows, inventory create/photo/stock movement/currency, mobile navigation/layout, and dashboard analytics-period checks.
+- It then failed only in the final protected-dashboard reload assertion because the test reused a page that had intentionally completed the registration flow on `/business-onboarding`; that page correctly had no `/dashboard` anchor. The failure was in test navigation, not an application runtime assertion.
+- The smoke now explicitly opens the intercepted PIN login route again, signs in with the visual fixture, confirms the protected dashboard/profile link, and only then performs the full-page reload-to-PIN assertion. It does not use a production account or write production data.
+- This is test-only plus documentation. Require exact-head Backend CI, Work Management Build Checks and a fresh main-triggered live browser run before considering the smoke green.
