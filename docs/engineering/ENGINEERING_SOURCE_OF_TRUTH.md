@@ -632,3 +632,10 @@ The customer directory page had two more scale/accuracy gaps: active count and r
 - It then failed only in the final protected-dashboard reload assertion because the test reused a page that had intentionally completed the registration flow on `/business-onboarding`; that page correctly had no `/dashboard` anchor. The failure was in test navigation, not an application runtime assertion.
 - The smoke now explicitly opens the intercepted PIN login route again, signs in with the visual fixture, confirms the protected dashboard/profile link, and only then performs the full-page reload-to-PIN assertion. It does not use a production account or write production data.
 - This is test-only plus documentation. Require exact-head Backend CI, Work Management Build Checks and a fresh main-triggered live browser run before considering the smoke green.
+
+
+## 3 December 2026 — exact Render commit gate for live browser smoke
+
+- Rebased the useful behavior from stale PR #252 onto current main after merge of PR #262. The workflow now supplies the exact triggering `github.sha` to the live smoke as `KAIRA_EXPECTED_COMMIT`.
+- Vite emits `kaira-build.json` from Render's built-in `RENDER_GIT_COMMIT` value. The smoke polls that non-secret public marker and does not proceed to browser checks until the deployed frontend reports the expected commit; timeout is ten minutes.
+- The marker publishes only the source commit identifier, not environment variables or secrets. No production records, migrations, authentication configuration or Render service settings are changed. Exact-head CI and a new main-triggered smoke must prove the gate before merge.
