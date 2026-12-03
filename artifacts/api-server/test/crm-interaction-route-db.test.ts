@@ -449,3 +449,27 @@ test("customer spend summary preserves PostgreSQL BIGINT precision", {
   const result = await response.json() as { spendByCurrency: Record<string, string> };
   assert.equal(result.spendByCurrency.GMD, "9007199254740993123");
 });
+
+
+test("customer spend summary keeps completed payment totals separate by currency", {
+  skip: !databaseAcceptanceEnabled,
+}, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, businessInput("currency-safe-spend"));
+  const [customer] = await db.insert(customers).values({
+    businessId: business.id, firstName: "Currency", lastName: "Safe",
+    status: "active", profileData: {},
+  }).returning({ id: customers.id });
+  const token = await createSession(owner.id);
+  await db.execute(sql`INSERT INTO transactions
+    (business_id, customer_id, reference, amount_minor, currency, type, status)
+    VALUES
+      (${business.id}::uuid, ${customer.id}::uuid, ${"CI-GMD-" + randomInt(100000,999999)}, 15000, 'GMD', 'payment', 'completed'),
+      (${business.id}::uuid, ${customer.id}::uuid, ${"CI-USD-" + randomInt(100000,999999)}, 2000, 'USD', 'payment', 'completed'),
+      (${business.id}::uuid, ${customer.id}::uuid, ${"CI-NGN-" + randomInt(100000,999999)}, 50000, 'NGN', 'payment', 'pending')`);
+  await startTestServer();
+  const response = await request("GET", `/api/customers/${customer.id}/spend-summary`, token);
+  assert.equal(response.status, 200);
+  const result = await response.json() as { spendByCurrency: Record<string, string> };
+  assert.deepEqual(result.spendByCurrency, { GMD: "15000", USD: "2000" });
+});
