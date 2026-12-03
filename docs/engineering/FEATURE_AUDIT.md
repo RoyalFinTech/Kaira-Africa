@@ -1,5 +1,9 @@
 # Kaira Africa — Feature Audit Register
 
+**In-progress dashboard calendar correction (2026-12-03, PR validation pending):** Dashboard date-only ledger requests previously used `new Date().toISOString()` and the browser-local display date, which can select the wrong business day/month when a business timezone differs from UTC or the device timezone. The dashboard now fetches the authenticated `/api/businesses/me/preferences` time zone and derives both ledger date ranges and the displayed date from the business calendar (`Africa/Banjul` fallback). This is an implementation change on branch `fix/dashboard-business-calendar-timezone-20261203`; do not mark deployed or verified until exact-head Backend CI and Work Management checks pass and the resulting release is live.
+
+
+
 
 **Verified release update (2026-11-17):** PR #224 (`a612c93e00c4ad35348880a8dff9413f262c155b`) added isolated Savings/Investment route acceptance coverage on current main. Backend CI run 44148981769 passed the fresh-database migration check, 81 PostgreSQL-backed acceptance tests, API `/health` boot check and Docker build; Work Management Build Checks run 44148981739 passed workspace typecheck/build/API tests. PR merged as `1cc370c51759ac70b43a474909ed27254afd4ff3`; frontend Render deployment `dep-dbua5lijnfac73bus5o0` and API deployment `dep-dbua5lijnfac73bus5e0` both reached `live` on that exact SHA. This is test coverage/release evidence, not proof of authenticated production financial CRUD or customer data behavior.
 
