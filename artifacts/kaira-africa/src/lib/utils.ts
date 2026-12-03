@@ -18,7 +18,7 @@ export function formatCurrency(amount: number, currency: string = 'GMD'): string
 
 /** Format an exact integer minor-unit amount without converting to Number. */
 export function formatMinorUnits(minorUnits: string, currency: string = 'GMD'): string {
-  if (!/^-?\\d+$/.test(minorUnits)) throw new Error('Invalid minor-unit amount');
+  if (!/^-?[0-9]+$/.test(minorUnits)) throw new Error('Invalid minor-unit amount');
   const amount = BigInt(minorUnits);
   const negative = amount < 0n;
   const absolute = negative ? -amount : amount;
