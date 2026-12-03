@@ -26,16 +26,24 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { useGetMe, useGetMyBusiness, useGetBusinessStats, useGetRevenueAnalytics } from '@workspace/api-client-react';
 import { formatCurrency, formatDate, formatRelativeTime, getGreeting, getInitials, cn } from '@/lib/utils';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { getDailyLedger, getRevenueByCurrency } from '@/lib/platform-api';
+import { getBusinessPreferences, getDailyLedger, getRevenueByCurrency } from '@/lib/platform-api';
+import { getBusinessCalendarDate } from '@/lib/business-date';
 
 export default function DashboardPage() {
   const { data: user } = useGetMe();
   const { data: business } = useGetMyBusiness();
+  const { data: businessPreferences } = useQuery({
+    queryKey: ['business-preferences'],
+    queryFn: getBusinessPreferences,
+    enabled: Boolean(business),
+  });
+  const businessTimeZone = businessPreferences?.timeZone || 'Africa/Banjul';
   const { data: stats, isLoading: statsLoading } = useGetBusinessStats();
   const [revenuePeriod, setRevenuePeriod] = useState<'week' | 'month' | 'quarter' | 'year'>('month');
   const { data: revenueAnalytics, isLoading: revenueLoading } = useGetRevenueAnalytics({ period: revenuePeriod });
   const { data: revenueByCurrency = [] } = useQuery({ queryKey: ['revenue-by-currency'], queryFn: getRevenueByCurrency });
-  const todayDate = new Date().toISOString().slice(0, 10);
+  // Date-only ledger filters must follow the business calendar, not the device or UTC date.
+  const todayDate = getBusinessCalendarDate(businessTimeZone);
   const monthStart = todayDate.slice(0, 7) + '-01';
   const { data: monthlyLedger } = useQuery({
     queryKey: ['daily-ledger', monthStart, todayDate, 1, 'GMD'],
@@ -49,7 +57,13 @@ export default function DashboardPage() {
   });
 
   const greeting = useMemo(() => getGreeting(), []);
-  const currentDate = useMemo(() => formatDate(new Date(), 'EEEE, MMMM dd, yyyy'), []);
+  const currentDate = useMemo(() => new Intl.DateTimeFormat('en', {
+    timeZone: businessTimeZone,
+    weekday: 'long',
+    month: 'long',
+    day: '2-digit',
+    year: 'numeric',
+  }).format(new Date()), [businessTimeZone]);
 
   // Real data points from the backend's revenue aggregation — see
   // GET /analytics/revenue. Each label is a date (YYYY-MM-DD, bucketed
