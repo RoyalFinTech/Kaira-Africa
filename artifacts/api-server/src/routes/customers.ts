@@ -97,6 +97,31 @@ router.get("/customers/summary", requireUser, async (req, res) => {
   });
 });
 
+// Keep completed customer payment amounts separated by original currency.
+router.get(
+  "/customers/:id/spend-summary",
+  requireUser,
+  validate({ params: GetCustomerParams }),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    const customerId = req.params.id as string;
+    const customer = await getCustomer(businessId, customerId);
+    if (!customer) throw new NotFoundError("Customer not found");
+    const rows = await db.select({
+      currency: transactions.currency,
+      totalMinor: sql<string>`coalesce(sum(${transactions.amountMinor})::text, '0')`,
+    }).from(transactions).where(and(
+      eq(transactions.businessId, businessId),
+      eq(transactions.customerId, customerId),
+      eq(transactions.status, "completed"),
+      eq(transactions.type, "payment"),
+    )).groupBy(transactions.currency);
+    res.json({
+      spendByCurrency: Object.fromEntries(rows.map((row) => [row.currency, row.totalMinor])),
+    });
+  },
+);
+
 router.post(
   "/customers",
   requireUser,
