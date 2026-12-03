@@ -1,6 +1,6 @@
 ## Dashboard business-calendar correctness — 2026-12-03
 
-The dashboard's date-only Daily Ledger filters must use the business's saved IANA time zone, not UTC or the device calendar. The authenticated API already exposes `GET /api/businesses/me/preferences` and defaults to `Africa/Banjul`. Branch `fix/dashboard-business-calendar-timezone-20261203` adds a typed frontend preference fetch and derives dashboard daily/monthly ledger boundaries plus the displayed calendar date from that zone. Status: implementation in progress; exact-head CI, responsive verification, and deployment evidence are still required. No production data or settings were changed.
+The dashboard's date-only Daily Ledger filters must use the business's saved IANA time zone, not UTC or the device calendar. The authenticated API exposes `GET /api/businesses/me/preferences` and defaults to `Africa/Banjul`. Branch `fix/dashboard-business-calendar-timezone-20261203` adds a typed frontend preference fetch and derives dashboard daily/monthly ledger boundaries plus the displayed calendar date from that zone. A database acceptance test now covers anonymous denial, owner-only updates, staff reads, tenant-specific values, and invalid IANA timezone rejection. Status: exact-head CI must rerun after the test addition; responsive browser verification and deployment evidence remain outstanding. No production data or settings were changed.
 
 # Kaira Africa — Engineering Source of Truth
 
