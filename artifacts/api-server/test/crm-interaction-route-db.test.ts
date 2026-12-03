@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   businesses,
   crmInteractions,
@@ -427,4 +427,25 @@ test("customer summary returns business-wide active counts and currency-separate
   assert.equal(summary.totalCustomers, 2);
   assert.equal(summary.activeCustomers, 1);
   assert.deepEqual(summary.revenueByCurrency, {});
+});
+
+
+test("customer spend summary preserves PostgreSQL BIGINT precision", {
+  skip: !databaseAcceptanceEnabled,
+}, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, businessInput("bigint-spend"));
+  const [customer] = await db.insert(customers).values({
+    businessId: business.id, firstName: "Exact", lastName: "Amount", status: "active", profileData: {},
+  }).returning({ id: customers.id });
+  const token = await createSession(owner.id);
+  await db.execute(sql`INSERT INTO transactions
+    (business_id, customer_id, reference, amount_minor, currency, type, status)
+    VALUES (${business.id}::uuid, ${customer.id}::uuid, ${"CI-BIGINT-" + randomInt(100000,999999)},
+      ${"9007199254740993123"}::bigint, 'GMD', 'payment', 'completed')`);
+  await startTestServer();
+  const response = await request("GET", `/api/customers/${customer.id}/spend-summary`, token);
+  assert.equal(response.status, 200);
+  const result = await response.json() as { spendByCurrency: Record<string, string> };
+  assert.equal(result.spendByCurrency.GMD, "9007199254740993123");
 });

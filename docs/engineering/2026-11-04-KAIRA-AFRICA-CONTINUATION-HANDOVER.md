@@ -793,3 +793,9 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - After the cache-safe URL correction merged as `4d4adfdf96dab00e116c76bd8cdfee4aa4287e47`, the live browser test reached the current splash bundle and verified the official PNG, PWA contract and hero assets. It then selected the first visible `img[alt="Kaira Africa"]` in the document, which measured 36×36 rather than the intended 220×220 primary splash logo.
 - Added explicit `data-kaira-branding="splash"` and `data-kaira-branding="onboarding"` hooks to the primary logo containers and scoped browser assertions to those elements. The 100×50 minimum remains unchanged; the test measures the intended primary logos rather than an unrelated compact logo.
 - Test selectors and stable DOM hooks only; no production data/schema changes. Exact-head CI and a fresh live browser smoke are required before merge.
+
+## Customer spend precision hardening — 3 December 2026
+
+- Customer profile spend is returned as exact PostgreSQL BIGINT minor-unit decimal strings, grouped by currency and limited to completed payment transactions for the authenticated business/customer. The browser formats the integer minor units with BigInt rather than converting monetary totals to JavaScript Number.
+- Added a PostgreSQL-backed acceptance test using a value larger than Number.MAX_SAFE_INTEGER to guard against silent rounding. No schema migration or production data change is required.
+- Follow-up branch `fix/customer-spend-bigint-precision-20261203`; validation and review pending. The earlier PR #255 is not merged; this is a fresh implementation based on current main.

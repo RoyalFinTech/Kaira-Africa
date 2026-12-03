@@ -32,8 +32,9 @@ import {
   ApiError,
   type Customer,
 } from '@workspace/api-client-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { formatCurrency, formatDate, formatRelativeTime, getInitials } from '@/lib/utils';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequestJson } from '@/lib/api-client';
+import { formatCurrency, formatDate, formatMinorUnits, formatRelativeTime, getInitials } from '@/lib/utils';
 
 function EditCustomerDialog({
   open,
@@ -160,6 +161,11 @@ export default function CustomerDetailPage() {
 
   const { data: customer, isLoading, isError, refetch } = useGetCustomer(id);
   const { data: transactions = [], isError: transactionsError, refetch: refetchTransactions } = useListTransactions({ customerId: id });
+  const spendSummary = useQuery({
+    queryKey: ['customer-spend-summary', id],
+    queryFn: () => apiRequestJson<{ spendByCurrency: Record<string, string> }>(`/customers/${encodeURIComponent(id)}/spend-summary`),
+    enabled: Boolean(id),
+  });
 
   if (isLoading) {
     return (
@@ -260,10 +266,16 @@ export default function CustomerDetailPage() {
                 {/* Stats */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3 rounded-lg bg-muted/50 text-center">
-                    <p className="text-lg font-bold font-display text-foreground">
-                      {formatCurrency(customer.totalSpend)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">Total Spend</p>
+                    <div className="space-y-1">
+                      {spendSummary.isLoading ? <p className="text-sm text-muted-foreground">Loading…</p>
+                        : spendSummary.isError ? <p className="text-sm text-muted-foreground">Unavailable</p>
+                        : Object.entries(spendSummary.data?.spendByCurrency ?? {}).length
+                          ? Object.entries(spendSummary.data?.spendByCurrency ?? {}).map(([currency, amount]) => (
+                              <p key={currency} className="text-base font-bold font-display text-foreground">{formatMinorUnits(amount, currency)}</p>
+                            ))
+                          : <p className="text-sm text-muted-foreground">No completed payments</p>}
+                    </div>
+                    <p className="text-xs text-muted-foreground">Completed payments by currency</p>
                   </div>
                   <div className="p-3 rounded-lg bg-muted/50 text-center">
                     <p className="text-lg font-bold font-display text-foreground">
