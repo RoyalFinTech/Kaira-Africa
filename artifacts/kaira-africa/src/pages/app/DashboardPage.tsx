@@ -32,8 +32,8 @@ import { getBusinessCalendarDate } from '@/lib/business-date';
 export default function DashboardPage() {
   const { data: user } = useGetMe();
   const { data: business } = useGetMyBusiness();
-  const { data: businessPreferences } = useQuery({
-    queryKey: ['business-preferences'],
+  const { data: businessPreferences, isFetched: businessPreferencesFetched } = useQuery({
+    queryKey: ['business-preferences', business?.id],
     queryFn: getBusinessPreferences,
     enabled: Boolean(business),
   });
@@ -50,10 +50,13 @@ export default function DashboardPage() {
     // The ledger endpoint returns complete period summaries independently
     // of the entry page, so a one-row page keeps this dashboard request light.
     queryFn: () => getDailyLedger(monthStart, todayDate, 1, 1, 'GMD'),
+    // Do not briefly show totals for the fallback zone while the saved zone is still loading.
+    enabled: Boolean(business) && businessPreferencesFetched,
   });
   const { data: todayLedger } = useQuery({
     queryKey: ['daily-ledger', todayDate, todayDate],
     queryFn: () => getDailyLedger(todayDate, todayDate),
+    enabled: Boolean(business) && businessPreferencesFetched,
   });
 
   const greeting = useMemo(() => getGreeting(), []);
