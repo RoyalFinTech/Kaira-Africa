@@ -7,7 +7,9 @@ export function resolveTokenPepper(
 ): string {
   if (configuredSecret) return configuredSecret;
   if (productionRuntime) {
-    throw new Error(`${secretName} is required before token hashing can run in a hosted/production runtime.`);
+    throw new Error(
+      `${secretName} is required before token hashing can run in a hosted/production runtime.`,
+    );
   }
   return developmentFallback;
 }
