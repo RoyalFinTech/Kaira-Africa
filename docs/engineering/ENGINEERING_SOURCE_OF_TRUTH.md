@@ -671,3 +671,11 @@ This branch ports the hosted-runtime safeguards from the earlier draft onto curr
 - Existing task and meeting reminder schedulers are preserved.
 
 **Release gate:** keep this PR in draft and do not merge/deploy until a real Twilio provider, `OTP_SECRET`, and SMTP configuration are present and verified in Render without exposing values. With mock SMS configured, OTP requests will intentionally fail closed. No production records, schema, secrets, Render settings, or deployments are changed by this branch.
+
+
+### Additional fail-closed token-pepper correction (2026-12-03)
+
+- Review found that session and password-reset token hashing still had predictable development fallback peppers. The earlier `NODE_ENV`-only production schema check did not guarantee those fallbacks were disabled on Render when `NODE_ENV=development`.
+- The current PR now resolves session and password-reset peppers through a shared runtime-secret guard. A configured secret is used as normal; missing secrets throw before token hashing in hosted/production-like runtimes. Local development/test may still use the explicitly named local fallback.
+- Regression coverage verifies configured-secret use, hosted missing-secret rejection, and local fallback behavior. This is separate from the OTP secret guard.
+- This correction is still draft and requires exact-head CI. Do not merge/deploy until required hosted auth/SMS/email configuration is verified; do not expose secret values.
