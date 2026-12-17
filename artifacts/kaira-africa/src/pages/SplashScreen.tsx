@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { BRAND } from '@/lib/brand';
 import { hasRememberedUser } from '@/lib/api-client';
 
@@ -136,9 +137,10 @@ export default function SplashScreen() {
         </div>
       </div>
 
-      <p className="absolute bottom-7 z-10 text-[10px] font-medium tracking-[0.28em] text-white/35">
+      <p className="absolute bottom-16 z-10 text-[10px] font-medium tracking-[0.28em] text-white/35">
         BUILT FOR AFRICAN BUSINESS
       </p>
+      <RoyalFinTechCredit tone="dark" className="absolute bottom-0 z-10 bg-[#0D2818]/90" />
     </main>
   );
 }
