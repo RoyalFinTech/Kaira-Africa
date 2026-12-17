@@ -111,7 +111,7 @@ export default function TeamInvitationPage() {
   };
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-[#f4f7f4] px-3 py-8 sm:px-6">
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f4f7f4] px-3 py-8 sm:px-6">
       <Card className="w-full max-w-lg overflow-hidden border-[#e0e9e2] shadow-xl">
         <CardHeader className="space-y-4 bg-[#0D2818] p-6 text-white sm:p-8">
           <div className="flex items-center justify-between gap-4">
