@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiRequestJson, clearToken, isPinUnlocked, isUserToken } from "@/lib/api-client";
 import { KairaLogo } from "@/components/common/KairaLogo";
+import { RoyalFinTechCredit } from "@/components/common/RoyalFinTechCredit";
 
 const PENDING_INVITATION_KEY = "kaira_pending_invitation_token";
 
@@ -170,6 +171,7 @@ export default function TeamInvitationPage() {
           <Button variant="ghost" className="w-full" onClick={() => setLocation("/login")}>Back to Kaira Africa</Button>
         </CardContent>
       </Card>
+      <RoyalFinTechCredit className="mt-4" />
     </main>
   );
 }
@@ -212,7 +214,7 @@ export function TeamInvitationAcceptPage() {
   }, [setLocation]);
 
   return (
-    <main className="flex min-h-[100dvh] items-center justify-center bg-[#f4f7f4] px-3 py-8">
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#f4f7f4] px-3 py-8">
       <Card className="w-full max-w-md overflow-hidden border-[#e0e9e2] shadow-xl">
         <CardHeader className="space-y-3 bg-[#0D2818] p-5 text-white">
           <div className="inline-flex w-fit items-center rounded-xl bg-white px-3 py-2 shadow-sm ring-1 ring-white/30">
