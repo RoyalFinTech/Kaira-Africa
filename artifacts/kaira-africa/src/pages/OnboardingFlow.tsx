@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Button } from '@/components/ui/button';
 import { BRAND } from '@/lib/brand';
 import {
@@ -260,6 +261,7 @@ export default function OnboardingFlow() {
           </Button>
         )}
       </div>
+      <RoyalFinTechCredit className="mt-auto" />
     </div>
   );
 }
