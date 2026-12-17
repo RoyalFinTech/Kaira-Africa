@@ -19,6 +19,7 @@ import { useLogout } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { KairaLogo } from "@/components/common/KairaLogo";
+import { RoyalFinTechCredit } from "@/components/common/RoyalFinTechCredit";
 import { clearAdminInfo, clearToken, getAdminInfo, isAdminToken } from "@/lib/api-client";
 import { getInitials } from "@/lib/utils";
 
@@ -280,8 +281,8 @@ export function AdminPortalLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
 
-        <footer className="border-t border-slate-200/80 bg-white/60 px-4 py-4 text-center text-[11px] text-slate-500 sm:px-6 lg:px-8">
-          Kaira Africa · Secure platform administration
+        <footer className="border-t border-slate-200/80 bg-white/60 px-4 py-2 sm:px-6 lg:px-8">
+          <RoyalFinTechCredit />
         </footer>
       </div>
     </div>
