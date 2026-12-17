@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -68,8 +69,8 @@ export default function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <div className="min-h-[100dvh] flex items-center justify-center bg-background p-6">
-        <div className="w-full max-w-sm text-center">
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-background p-6">
+        <div className="flex w-full max-w-sm flex-1 flex-col justify-center text-center">
           <KairaLogo width={140} className="mx-auto mb-6" />
           <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-4" />
           <h1 className="font-display text-2xl font-bold text-foreground mb-2">
@@ -188,6 +189,7 @@ export default function ResetPasswordPage() {
           </Form>
         </div>
       </div>
+      <RoyalFinTechCredit className="mt-4" />
     </div>
   );
 }
