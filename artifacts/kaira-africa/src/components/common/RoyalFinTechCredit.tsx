@@ -16,6 +16,7 @@ export function RoyalFinTechCredit({
   const toneClass = tone === 'dark'
     ? 'text-white/65'
     : 'text-muted-foreground';
+  const linkToneClass = tone === 'dark' ? 'text-[#E8C66D]' : 'text-primary';
 
   return (
     <div
@@ -30,7 +31,7 @@ export function RoyalFinTechCredit({
         rel="noopener noreferrer"
         aria-label="Royal FinTech Company website, opens in a new tab"
         data-testid="royal-fintech-link"
-        className="font-semibold text-primary underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        className={`font-semibold ${linkToneClass} underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
       >
         Royal FinTech Company
       </a>
