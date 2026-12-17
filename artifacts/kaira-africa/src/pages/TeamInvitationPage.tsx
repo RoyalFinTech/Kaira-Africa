@@ -231,6 +231,7 @@ export function TeamInvitationAcceptPage() {
           <Button className="w-full" variant="outline" onClick={() => setLocation("/login")}>Return to sign in</Button>
         </CardContent>
       </Card>
+      <RoyalFinTechCredit className="mt-4" />
     </main>
   );
 }
