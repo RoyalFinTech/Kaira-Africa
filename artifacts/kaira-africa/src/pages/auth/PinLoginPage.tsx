@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { ShieldCheck, Eye, EyeOff, CircleHelp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KairaLogo } from "@/components/common/KairaLogo";
+import { RoyalFinTechCredit } from "@/components/common/RoyalFinTechCredit";
 import { GambiaFlag } from "@/components/common/GambiaFlag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -119,7 +120,7 @@ export default function PinLoginPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] w-full items-center justify-center bg-[#f4f7f4] px-3 py-6 sm:px-6 sm:py-10">
+    <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center bg-[#f4f7f4] px-3 py-6 sm:px-6 sm:py-10">
       <section aria-label="Kaira Africa for growing businesses" className="hidden">
         <img src="/kaira-pin-login-hero.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_45%]" />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-br from-[#062317]/95 via-[#062317]/75 to-[#062317]/45" />
@@ -139,7 +140,7 @@ export default function PinLoginPage() {
         <p className="relative z-10 mt-4 hidden text-xs text-white/65 lg:block">© {new Date().getFullYear()} Kaira Africa · Your business, clearly managed.</p>
       </section>
 
-      <main className="flex w-full items-center justify-center">
+      <main className="flex w-full flex-1 items-center justify-center">
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="w-full max-w-md rounded-[28px] border border-[#e3ebe5] bg-white px-5 py-7 text-center shadow-[0_24px_80px_rgba(13,40,24,0.09)] sm:px-9 sm:py-9">
           <div className="mb-7 flex justify-center sm:mb-8"><KairaLogo width={130} height={130} /></div>
           <div className="mb-5 flex items-center justify-center gap-2 text-sm text-muted-foreground sm:mb-6"><ShieldCheck className="h-4 w-4 text-primary" /> Secure returning-user sign-in</div>
@@ -232,6 +233,7 @@ export default function PinLoginPage() {
           </div>
         </motion.div>
       </main>
+      <RoyalFinTechCredit className="mt-4" />
     </div>
   );
 }

@@ -656,3 +656,11 @@ The main-triggered smoke after PR #262 passed the registration/PIN reauthenticat
 - PR #238 intentionally makes hosted OTP requests fail closed while SMS remains mock. Do not deploy that behavior until real Twilio credentials/provider configuration and required OTP secret are verified in Render, and SMTP is verified before relying on email flows. Never log or copy secret values. Keep this release blocker visible; do not claim SMS/email are live.
 - Do not probe OTP by creating production OTP rows or sending test messages without an authorized controlled test account. No production records or environment variables were changed during this audit.
 - Next engineering sequence: (1) rebase and review hosted-auth safeguards against current main, preserving meeting/task reminder schedulers; (2) coordinate real SMS/OTP and SMTP configuration before release; (3) add exact-current-main regression tests proving hosted runtime never returns development tokens and mock delivery fails closed; (4) continue authenticated CRM/inventory/finance verification with a controlled account or isolated test environment; (5) maintain mobile and desktop responsive QA.
+
+
+## Royal FinTech company attribution — 17 December 2026
+
+- Kaira Africa is built by Royal FinTech Company. The shared attribution component is `artifacts/kaira-africa/src/components/common/RoyalFinTechCredit.tsx` and links the visible company name to the official Royal FinTech website (`https://royalfintechwebsite.onrender.com/`) in a new tab with safe `noopener noreferrer` handling.
+- Added linked attribution to the customer app shell, returning-user PIN login, phone/OTP login, profile-name/PIN setup, OTP verification, admin login, admin portal layout, password-recovery/reset, splash, onboarding, business onboarding, team invitation, and legal pages.
+- Live browser smoke assertions now check the credit/link on splash, onboarding, phone login, admin login, PIN login and the authenticated app shell. Exact production-browser verification remains pending until this change is merged and deployed; the admin static service build also needs deployment verification.
+- Status: IMPLEMENTED ON FEATURE BRANCH; NOT YET MERGED OR DEPLOYED. Do not mark production verified until CI passes, all relevant Render services are live on the release commit, and the live smoke workflow passes.

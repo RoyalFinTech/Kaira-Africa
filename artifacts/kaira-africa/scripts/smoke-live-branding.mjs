@@ -11,6 +11,18 @@ async function sleep(ms) {
   await new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
+async function assertRoyalFinTechCredit(page, label) {
+  const credit = page.locator('[data-testid="royal-fintech-credit"]');
+  await credit.waitFor({ state: 'visible', timeout: 10_000 });
+  const link = credit.locator('a[data-testid="royal-fintech-link"]');
+  assert.equal(await link.count(), 1, label + ': exactly one Royal FinTech link must be rendered');
+  assert.equal(await link.getAttribute('href'), 'https://royalfintechwebsite.onrender.com/', label + ': company link must point to the official Royal FinTech website');
+  assert.equal(await link.getAttribute('target'), '_blank', label + ': company website must open in a new tab');
+  assert.match(await link.getAttribute('rel') || '', /noopener/, label + ': external link must protect the opener context');
+  assert.equal((await link.innerText()).trim(), 'Royal FinTech Company', label + ': company name must be visible and clickable');
+  console.log(label + ' ROYAL FINTECH CREDIT VERIFIED');
+}
+
 async function assertPrintDocumentReady(page, id) {
   await page.emulateMedia({ media: 'print' });
   const styles = await page.locator('#' + id).evaluate((target) => {
@@ -221,6 +233,7 @@ try {
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
   await page.goto(`${baseUrl}/?splash-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await assertRoyalFinTechCredit(page, 'Splash screen');
   await verifyLogo(page, 'SPLASH SCREEN', resolve(outputDir, 'splash-screen.png'), 'splash');
 
   const progressBar = page.locator('[role="progressbar"][data-splash-started-at]');
@@ -231,6 +244,7 @@ try {
 
   // New/unrecognized browsers retain the onboarding flow after the short brand splash.
   await page.waitForURL((url) => url.pathname === '/onboarding', { timeout: 6_000 });
+  await assertRoyalFinTechCredit(page, 'Onboarding');
   const totalSplashMs = Date.now() - timingStartedAt;
   assert.ok(totalSplashMs >= 1_200 && totalSplashMs <= 5_000, `Splash timing must be around 1.5–2 seconds; observed ${totalSplashMs}ms`);
   console.log('SPLASH TIMING VERIFIED:', `${totalSplashMs}ms before onboarding`);
@@ -257,6 +271,7 @@ try {
     { timeout: 20_000 },
   );
   await page.goto(`${baseUrl}/login?hero-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await assertRoyalFinTechCredit(page, 'Phone login');
   await page.getByRole('heading', { name: 'Enter your phone number' }).waitFor({ state: 'visible', timeout: 15_000 });
   const heroResponse = await heroResponsePromise;
   assert.equal(heroResponse.status(), 200, 'Business-office hero image must load successfully');
@@ -275,6 +290,9 @@ try {
 
   // A direct open/refresh on /onboarding must return to splash first.
   await page.evaluate(() => sessionStorage.removeItem('kaira_splash_complete'));
+  await page.goto(`${baseUrl}/admin?royal-fintech-credit-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await assertRoyalFinTechCredit(page, 'Admin login');
+
   await page.goto(`${baseUrl}/onboarding?direct-entry-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
   await page.waitForURL((url) => url.pathname === '/', { timeout: 10_000 });
   const secondSplash = page.locator('[role="progressbar"][data-splash-started-at]');
@@ -870,6 +888,7 @@ try {
     }
   });
   await pinPage.goto(baseUrl + '/login/pin?pin-smoke=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await assertRoyalFinTechCredit(pinPage, 'Returning-user PIN login');
   await pinPage.getByRole('heading', { name: 'Your business is waiting.', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
   await pinPage.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active), null, { timeout: 15_000 });
   console.log('PWA SERVICE WORKER REGISTRATION VERIFIED:', await pinPage.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.scope || ''));
@@ -944,6 +963,7 @@ try {
 
   // The sixth digit must submit PIN sign-in automatically; there is no Continue action.
   await pinPage.waitForURL((url) => url.pathname === '/dashboard', { timeout: 15_000 });
+  await assertRoyalFinTechCredit(pinPage, 'Authenticated app footer');
   assert.equal(await pinPage.getByRole('button', { name: 'Continue to dashboard' }).count(), 0, 'PIN login must not require a Continue button');
   assert.equal(pinLoginRequests.length, 1, 'PIN sign-in must call the login endpoint once automatically after digit six');
   assert.equal(pinLoginRequests[0].pin, '482951', 'PIN sign-in must submit exactly the six-digit PIN');

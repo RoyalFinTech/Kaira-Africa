@@ -6,6 +6,7 @@ import * as z from 'zod';
 import { motion } from 'framer-motion';
 import { Smile, ChevronLeft, ChevronRight, KeyRound } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -80,8 +81,8 @@ export default function FullNamePage() {
   };
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center bg-background p-6">
-      <div className="w-full max-w-sm">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-background p-6">
+      <div className="flex w-full max-w-sm flex-1 flex-col justify-center">
         {/* Back */}
         <button
           onClick={() => setLocation('/login/otp')}
@@ -226,6 +227,7 @@ export default function FullNamePage() {
           </Form>
         </motion.div>
       </div>
+      <RoyalFinTechCredit className="mt-4" />
     </div>
   );
 }

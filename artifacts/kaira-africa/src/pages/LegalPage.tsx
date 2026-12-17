@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { ArrowLeft, ShieldCheck, FileText, Phone, MapPin } from "lucide-react";
 import { KairaLogo } from "@/components/common/KairaLogo";
+import { RoyalFinTechCredit } from "@/components/common/RoyalFinTechCredit";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BRAND } from "@/lib/brand";
@@ -52,5 +53,6 @@ export default function LegalPage({ type }: { type: LegalType }) {
                     <a href={BRAND.support.whatsappUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">WhatsApp</a>
                   </div></div></div><div className="flex items-start gap-3"><MapPin className="h-4 w-4 mt-0.5 text-primary"/><div><div className="font-medium">Office</div><div className="text-muted-foreground">{BRAND.support.address}</div></div></div></CardContent></Card>
     </main>
+    <RoyalFinTechCredit className="border-t" />
   </div>;
 }

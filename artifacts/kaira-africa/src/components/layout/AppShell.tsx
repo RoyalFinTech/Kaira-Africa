@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { AppPageErrorBoundary } from '@/components/common/AppPageErrorBoundary';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { MobileNav } from './MobileNav';
@@ -124,6 +125,7 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           )}
           <AppPageErrorBoundary key={location}>{children}</AppPageErrorBoundary>
+          <RoyalFinTechCredit className="mt-6 mb-16 lg:mb-0" />
         </main>
       </div>
 

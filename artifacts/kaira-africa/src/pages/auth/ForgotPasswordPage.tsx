@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { ArrowLeft, Check } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -63,7 +64,7 @@ export default function ForgotPasswordPage() {
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden text-center">
             <KairaLogo width={140} className="mx-auto mb-4" />
@@ -132,6 +133,7 @@ export default function ForgotPasswordPage() {
             </div>
           )}
         </div>
+        <RoyalFinTechCredit className="mt-8" />
       </div>
     </div>
   );

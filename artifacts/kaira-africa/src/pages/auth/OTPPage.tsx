@@ -3,6 +3,7 @@ import { useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, MessageSquare, CheckCircle2, XCircle, AlertCircle } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Button } from '@/components/ui/button';
 import { useVerifyOtp, useRequestOtp } from '@workspace/api-client-react';
 import { setToken } from '@/lib/api-client';
@@ -175,8 +176,8 @@ export default function OTPPage() {
   }[status];
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center bg-background p-6">
-      <div className="w-full max-w-sm">
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center bg-background p-6">
+      <div className="flex w-full max-w-sm flex-1 flex-col justify-center">
         {/* Back button */}
         <button
           onClick={() => setLocation('/login')}
@@ -336,6 +337,7 @@ export default function OTPPage() {
           </p>
         </motion.div>
       </div>
+      <RoyalFinTechCredit className="mt-4" />
     </div>
   );
 }

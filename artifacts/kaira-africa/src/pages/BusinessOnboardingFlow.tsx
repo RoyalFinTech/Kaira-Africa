@@ -6,6 +6,7 @@ import * as z from 'zod';
 import { motion } from 'framer-motion';
 import { Check, ChevronRight, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -475,6 +476,7 @@ export default function BusinessOnboardingFlow() {
           </div>
         </div>
       </div>
+      <RoyalFinTechCredit className="mt-auto" />
     </div>
   );
 }
