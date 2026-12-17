@@ -233,6 +233,7 @@ try {
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
   await page.goto(`${baseUrl}/?splash-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  await assertRoyalFinTechCredit(page, 'Splash screen');
   await verifyLogo(page, 'SPLASH SCREEN', resolve(outputDir, 'splash-screen.png'), 'splash');
 
   const progressBar = page.locator('[role="progressbar"][data-splash-started-at]');
@@ -243,6 +244,7 @@ try {
 
   // New/unrecognized browsers retain the onboarding flow after the short brand splash.
   await page.waitForURL((url) => url.pathname === '/onboarding', { timeout: 6_000 });
+  await assertRoyalFinTechCredit(page, 'Onboarding');
   const totalSplashMs = Date.now() - timingStartedAt;
   assert.ok(totalSplashMs >= 1_200 && totalSplashMs <= 5_000, `Splash timing must be around 1.5–2 seconds; observed ${totalSplashMs}ms`);
   console.log('SPLASH TIMING VERIFIED:', `${totalSplashMs}ms before onboarding`);
