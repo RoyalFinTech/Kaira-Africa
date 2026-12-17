@@ -6,6 +6,7 @@ import * as z from 'zod';
 import { motion } from 'framer-motion';
 import { Shield, Eye, EyeOff, AlertTriangle, ChevronLeft } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -135,7 +136,7 @@ export default function AdminLoginPage() {
       </div>
 
       {/* ── Right Panel — Login Form ── */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-16 bg-slate-50 dark:bg-background">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-16 bg-slate-50 dark:bg-background">
         <div className="w-full max-w-sm">
           {/* Back to user login */}
           <a
@@ -286,6 +287,7 @@ export default function AdminLoginPage() {
             </Form>
           </motion.div>
         </div>
+        <RoyalFinTechCredit className="mt-8" />
       </div>
     </div>
   );
