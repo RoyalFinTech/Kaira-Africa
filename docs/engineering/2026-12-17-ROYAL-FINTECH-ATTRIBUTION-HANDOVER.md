@@ -16,9 +16,10 @@ Make the company responsible for building Kaira Africa visible and clickable thr
 - Updated the Feature Audit and Engineering Source of Truth in this same branch.
 
 ## Release status
-- Feature branch only; not merged or deployed at time of this handover.
-- Required before production verification: exact-head CI typecheck/build/tests, review the PR diff, merge only after successful checks, confirm frontend/API/admin Render deploys on the merge commit, and run the live branding browser smoke.
-- User asked to deploy after verified testing. Do not claim a production update until the deploy commit and live smoke are confirmed.
+- Merged through PR #269 on 17 December 2026. Release commit: `235738793085741f56b0c78470b158757084505c`.
+- Render frontend deploy `dep-dci2tcrncjis738qr4l0`, admin deploy `dep-dci2tcrncjis738qr4q0`, and API deploy `dep-dci2tcrncjis738qr4cg` all reached `live` on that exact commit.
+- Exact-head Backend CI and Work Management Build Checks passed. Live Playwright branding smoke run `50130611660` passed and confirmed the Royal FinTech link on splash, onboarding, phone login, admin login, PIN login and the authenticated app footer.
+- User can test the deployed frontend at `https://kaira-africa-frontend.onrender.com/`.
 
 ## Safety
 - No database migrations, schema changes, production data changes, secrets, or customer records were touched.

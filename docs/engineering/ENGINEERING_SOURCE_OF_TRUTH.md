@@ -662,5 +662,13 @@ The main-triggered smoke after PR #262 passed the registration/PIN reauthenticat
 
 - Kaira Africa is built by Royal FinTech Company. The shared attribution component is `artifacts/kaira-africa/src/components/common/RoyalFinTechCredit.tsx` and links the visible company name to the official Royal FinTech website (`https://royalfintechwebsite.onrender.com/`) in a new tab with safe `noopener noreferrer` handling.
 - Added linked attribution to the customer app shell, returning-user PIN login, phone/OTP login, profile-name/PIN setup, OTP verification, admin login, admin portal layout, password-recovery/reset, splash, onboarding, business onboarding, team invitation, and legal pages.
-- Live browser smoke assertions now check the credit/link on splash, onboarding, phone login, admin login, PIN login and the authenticated app shell. Exact production-browser verification remains pending until this change is merged and deployed; the admin static service build also needs deployment verification.
-- Status: IMPLEMENTED ON FEATURE BRANCH; NOT YET MERGED OR DEPLOYED. Do not mark production verified until CI passes, all relevant Render services are live on the release commit, and the live smoke workflow passes.
+- Live browser smoke run `50130611660` passed, explicitly verifying the link on splash, onboarding, phone login, admin login, PIN login and the authenticated app footer. The frontend and admin static services both deployed the release commit successfully.
+- Release status: MERGED and DEPLOYED on 17 December 2026 at commit `235738793085741f56b0c78470b158757084505c`. Render frontend deploy `dep-dci2tcrncjis738qr4l0`, admin deploy `dep-dci2tcrncjis738qr4q0`, and API deploy `dep-dci2tcrncjis738qr4cg` all reached `live` on that same commit. Exact-head Backend CI and Work Management Build Checks passed.
+
+
+## Dashboard business-calendar correction — current-main revalidation, 17 December 2026
+
+- Reapplied the dashboard time-zone correction on current main after the prior draft branch became stale. The dashboard now reads the authenticated business IANA time-zone preference and uses that calendar for the displayed date and Daily Ledger day/month filters.
+- Daily Ledger totals remain disabled while the preference query is pending, preventing a brief UTC/fallback-zone total from flashing before the saved business time zone is known.
+- Backend acceptance coverage verifies anonymous access is rejected, owners can update, staff can read but not update, tenant data remains isolated, invalid IANA zones are rejected, and the saved value remains unchanged after invalid updates.
+- Current branch: `fix/dashboard-business-timezone-current-main-20261217`. Base: `235738793085741f56b0c78470b158757084505c`. Exact-head CI and responsive production verification are pending; do not merge until checks pass and browser review is complete.

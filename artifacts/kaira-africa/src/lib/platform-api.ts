@@ -226,6 +226,8 @@ export interface DailyLedgerResponse {
   dailyTrend: { date: string; sales: number; expenses: number }[];
   expensesByCategory: { label: string; value: number }[];
 }
+export const getBusinessPreferences = () => request<{ timeZone: string }>("/api/businesses/me/preferences");
+
 export const getDailyLedger = (startDate: string, endDate: string, page = 1, pageSize = 50, currency: DailyLedgerCurrency = "GMD") =>
   request<DailyLedgerResponse>("/api/daily-ledger?" + new URLSearchParams({
     startDate, endDate, page: String(page), pageSize: String(pageSize), currency,
