@@ -1,11 +1,13 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { env } from "../config/env";
+import { env, isProd } from "../config/env";
 
 export type SessionKind = "usr" | "adm";
 
-// In production, env.ts refuses to boot without SESSION_SECRET, so
-// this fallback only ever runs in development/test.
-const SESSION_PEPPER = env.SESSION_SECRET ?? "dev-insecure-session-pepper";
+function getSessionPepper(): string {
+  if (env.SESSION_SECRET) return env.SESSION_SECRET;
+  if (isProd) throw new Error("SESSION_SECRET is required before session-token hashing can run in a hosted/production runtime.");
+  return "dev-insecure-session-pepper";
+}
 
 /**
  * Opaque bearer tokens are prefixed by session type ("usr_"/"adm_") so
@@ -24,16 +26,20 @@ export function generateSessionToken(kind: SessionKind): string {
  * hash-algorithm weakness) rather than the primary protection here.
  */
 export function hashToken(rawToken: string): string {
-  return createHmac("sha256", SESSION_PEPPER).update(rawToken).digest("hex");
+  return createHmac("sha256", getSessionPepper()).update(rawToken).digest("hex");
 }
 
-const RESET_PEPPER = env.PASSWORD_RESET_SECRET ?? "dev-insecure-reset-pepper";
+function getResetPepper(): string {
+  if (env.PASSWORD_RESET_SECRET) return env.PASSWORD_RESET_SECRET;
+  if (isProd) throw new Error("PASSWORD_RESET_SECRET is required before password-reset token hashing can run in a hosted/production runtime.");
+  return "dev-insecure-reset-pepper";
+}
 
 /** Separate from hashToken/SESSION_PEPPER — password reset tokens are
  * a distinct secret class from session tokens, peppered independently
  * so rotating one never affects the other. */
 export function hashResetToken(rawToken: string): string {
-  return createHmac("sha256", RESET_PEPPER).update(rawToken).digest("hex");
+  return createHmac("sha256", getResetPepper()).update(rawToken).digest("hex");
 }
 
 export function tokenKind(rawToken: string): SessionKind | null {
