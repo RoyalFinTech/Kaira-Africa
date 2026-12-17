@@ -585,8 +585,8 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 
 - Kaira Africa is built by Royal FinTech Company. The shared attribution component is `artifacts/kaira-africa/src/components/common/RoyalFinTechCredit.tsx` and links the visible company name to the official Royal FinTech website (`https://royalfintechwebsite.onrender.com/`) in a new tab with safe `noopener noreferrer` handling.
 - Added linked attribution to the customer app shell, returning-user PIN login, phone/OTP login, profile-name/PIN setup, OTP verification, admin login, admin portal layout, password-recovery/reset, splash, onboarding, business onboarding, team invitation, and legal pages.
-- Live browser smoke assertions now check the credit/link on splash, onboarding, phone login, admin login, PIN login and the authenticated app shell. Exact production-browser verification remains pending until this change is merged and deployed; the admin static service build also needs deployment verification.
-- Status: IMPLEMENTED ON FEATURE BRANCH; NOT YET MERGED OR DEPLOYED. Do not mark production verified until CI passes, all relevant Render services are live on the release commit, and the live smoke workflow passes.
+- Live browser smoke run `50130611660` passed, explicitly verifying the link on splash, onboarding, phone login, admin login, PIN login and the authenticated app footer. The frontend and admin static services both deployed the release commit successfully.
+- Release status: MERGED and DEPLOYED on 17 December 2026 at commit `235738793085741f56b0c78470b158757084505c`. Render frontend deploy `dep-dci2tcrncjis738qr4l0`, admin deploy `dep-dci2tcrncjis738qr4q0`, and API deploy `dep-dci2tcrncjis738qr4cg` all reached `live` on that same commit. Exact-head Backend CI and Work Management Build Checks passed.
 
 
 ## Dashboard business-calendar correction — current-main revalidation, 17 December 2026
