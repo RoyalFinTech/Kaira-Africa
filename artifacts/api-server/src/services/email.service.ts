@@ -25,13 +25,6 @@ const transporter: Transporter | null = hasSmtpConfig
     })
   : null;
 
-if (!transporter && isProd) {
-  // Should be unreachable — env.ts's production schema requires all
-  // SMTP_* vars — but fail loudly rather than silently no-op-ing mail
-  // in production if that invariant is ever weakened.
-  throw new Error("SMTP is not configured but NODE_ENV=production");
-}
-
 interface SendEmailInput {
   to: string;
   subject: string;
@@ -42,6 +35,7 @@ interface SendEmailInput {
 
 async function sendEmail(input: SendEmailInput): Promise<boolean> {
   if (!transporter) {
+    if (isProd) throw new Error("SMTP is not configured; outbound email is unavailable in this hosted/production runtime.");
     // Never write one-time tokens or invitation links into logs.
     logger.info(
       { to: input.to, subject: input.subject },
