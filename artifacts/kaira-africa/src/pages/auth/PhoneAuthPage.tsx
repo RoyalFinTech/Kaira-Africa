@@ -7,6 +7,7 @@ import * as z from 'zod';
 import { motion } from 'framer-motion';
 import { Phone, ChevronRight, Users, Package, ChartNoAxesCombined, Sparkles, Headset, MapPin, MessageCircle } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
+import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
 import { GambiaFlag } from '@/components/common/GambiaFlag';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -199,7 +200,7 @@ export default function PhoneAuthPage() {
       </div>
 
       {/* ── Right Panel — Form ── */}
-      <div className="flex-1 flex items-start lg:items-center justify-center px-5 pb-8 pt-7 sm:px-7 lg:p-16 bg-background">
+      <div className="flex-1 flex flex-col items-center justify-start lg:justify-center px-5 pb-8 pt-7 sm:px-7 lg:p-16 bg-background">
         <div className="w-full max-w-sm">
           {/* Mobile logo is included in the photographic brand banner above. */}
 
@@ -330,6 +331,7 @@ export default function PhoneAuthPage() {
           </motion.div>
 
 </div>
+        <RoyalFinTechCredit className="mt-auto pt-6" />
       </div>
     </div>
   );
