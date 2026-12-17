@@ -587,3 +587,11 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - Added linked attribution to the customer app shell, returning-user PIN login, phone/OTP login, profile-name/PIN setup, OTP verification, admin login, admin portal layout, password-recovery/reset, splash, onboarding, business onboarding, team invitation, and legal pages.
 - Live browser smoke assertions now check the credit/link on splash, onboarding, phone login, admin login, PIN login and the authenticated app shell. Exact production-browser verification remains pending until this change is merged and deployed; the admin static service build also needs deployment verification.
 - Status: IMPLEMENTED ON FEATURE BRANCH; NOT YET MERGED OR DEPLOYED. Do not mark production verified until CI passes, all relevant Render services are live on the release commit, and the live smoke workflow passes.
+
+
+## Dashboard business-calendar correction — current-main revalidation, 17 December 2026
+
+- Reapplied the dashboard time-zone correction on current main after the prior draft branch became stale. The dashboard now reads the authenticated business IANA time-zone preference and uses that calendar for the displayed date and Daily Ledger day/month filters.
+- Daily Ledger totals remain disabled while the preference query is pending, preventing a brief UTC/fallback-zone total from flashing before the saved business time zone is known.
+- Backend acceptance coverage verifies anonymous access is rejected, owners can update, staff can read but not update, tenant data remains isolated, invalid IANA zones are rejected, and the saved value remains unchanged after invalid updates.
+- Current branch: `fix/dashboard-business-timezone-current-main-20261217`. Base: `235738793085741f56b0c78470b158757084505c`. Exact-head CI and responsive production verification are pending; do not merge until checks pass and browser review is complete.
