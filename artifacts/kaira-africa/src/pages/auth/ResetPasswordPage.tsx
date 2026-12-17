@@ -83,19 +83,20 @@ export default function ResetPasswordPage() {
             <Button variant="outline" className="w-full">Request a new link</Button>
           </Link>
         </div>
+        <RoyalFinTechCredit className="mt-4" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-[100dvh] flex">
+    <div className="min-h-[100dvh] flex flex-col lg:flex-row">
       <div className="hidden lg:flex lg:w-2/5 bg-gradient-to-br from-sidebar via-primary to-primary/90 p-12 flex-col justify-between relative overflow-hidden">
         <div className="relative z-10">
           <div className="w-fit rounded-xl bg-white p-2 shadow-sm"><KairaLogo width={160} /></div>
         </div>
       </div>
 
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
+      <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden text-center">
             <KairaLogo width={140} className="mx-auto mb-4" />
@@ -188,8 +189,8 @@ export default function ResetPasswordPage() {
             </form>
           </Form>
         </div>
+        <RoyalFinTechCredit className="mt-8" />
       </div>
-      <RoyalFinTechCredit className="mt-4" />
     </div>
   );
 }
