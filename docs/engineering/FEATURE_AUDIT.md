@@ -595,3 +595,12 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - The directory now displays the completed transaction count rather than an ambiguous cross-currency amount. The customer profile's tenant-scoped spend summary continues to show amounts separately by original currency.
 - Added PostgreSQL-backed acceptance coverage for completed GMD and USD payments and a pending NGN payment; expected response keeps GMD/USD separate and excludes pending NGN.
 - Current branch: `fix/crm-currency-safe-directory-current-main-20261217`, based on release commit `235738793085741f56b0c78470b158757084505c`. Exact-head CI and authenticated desktop/mobile acceptance are pending. No production customer/payment records or database schema changed.
+
+
+## Dashboard business-calendar correction — current-main revalidation, 19 December 2026
+
+- Reapplied the dashboard time-zone correction on current main commit `af947bf0e8be6a807efd5fcc2a76dae91b43591b` after the previous PR branch became stale.
+- The dashboard reads the authenticated business IANA time-zone preference and uses that calendar for the displayed date and Daily Ledger day/month filters. Daily Ledger totals remain disabled while the preference query is pending, preventing fallback-zone totals from flashing.
+- PostgreSQL acceptance coverage verifies anonymous rejection, owner updates, staff read-only access, tenant isolation, valid/invalid time zones, and unchanged settings after invalid updates.
+- The live Playwright smoke asserts business-local dates and day/month query boundaries on desktop and mobile using a Pacific/Kiritimati fixture.
+- Fresh branch `fix/dashboard-business-timezone-current-main-20261219`; exact-head CI and responsive production verification pending. No production settings, customer/financial records, schema, secrets, or Render environment values changed.
