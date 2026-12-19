@@ -365,6 +365,7 @@ try {
   const pinSetRequests = [];
   const inventoryCreateRequests = [];
   const dailyLedgerCreateRequests = [];
+  const dailyLedgerQueryRequests = [];
   const inventoryImageRequests = [];
   const inventoryAdjustmentRequests = [];
   const inventoryFixtureProducts = [];
@@ -594,6 +595,7 @@ try {
     if (pathname.endsWith('/api/daily-ledger') && method === 'GET') {
       const startDate = url.searchParams.get('startDate') || nowIso.slice(0, 10);
       const endDate = url.searchParams.get('endDate') || startDate;
+      dailyLedgerQueryRequests.push({ startDate, endDate });
       const page = Number(url.searchParams.get('page') || 1);
       const pageSize = Number(url.searchParams.get('pageSize') || 50);
       const isPrintRequest = pageSize === 100;
@@ -851,7 +853,7 @@ try {
           revenueByCurrency: [],
         }],
         ['/api/investment-plans', []],
-        ['/api/businesses/me/preferences', {}],
+        ['/api/businesses/me/preferences', { timeZone: 'Pacific/Kiritimati' }],
         ['/api/savings/overview', {
           totalSaved: 0, totalInvested: 0, activePlans: 0, transactions: [],
         }],
@@ -964,6 +966,13 @@ try {
   // The sixth digit must submit PIN sign-in automatically; there is no Continue action.
   await pinPage.waitForURL((url) => url.pathname === '/dashboard', { timeout: 15_000 });
   await assertRoyalFinTechCredit(pinPage, 'Authenticated app footer');
+  const businessDateParts = new Intl.DateTimeFormat('en', { timeZone: 'Pacific/Kiritimati', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(nowIso));
+  const readBusinessDatePart = (type) => businessDateParts.find((part) => part.type === type)?.value || '';
+  const expectedBusinessDate = `${readBusinessDatePart('year')}-${readBusinessDatePart('month')}-${readBusinessDatePart('day')}`;
+  const expectedDashboardDate = new Intl.DateTimeFormat('en', { timeZone: 'Pacific/Kiritimati', weekday: 'long', month: 'long', day: '2-digit', year: 'numeric' }).format(new Date(nowIso));
+  await pinPage.getByText(expectedDashboardDate, { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+  assert.ok(dailyLedgerQueryRequests.some((query) => query.startDate === expectedBusinessDate && query.endDate === expectedBusinessDate), `Dashboard daily ledger must use the business-local date ${expectedBusinessDate}: ${JSON.stringify(dailyLedgerQueryRequests)}`);
+  assert.ok(dailyLedgerQueryRequests.some((query) => query.startDate === `${expectedBusinessDate.slice(0, 7)}-01` && query.endDate === expectedBusinessDate), `Dashboard month-to-date ledger must use the business-local month boundary: ${JSON.stringify(dailyLedgerQueryRequests)}`);
   assert.equal(await pinPage.getByRole('button', { name: 'Continue to dashboard' }).count(), 0, 'PIN login must not require a Continue button');
   assert.equal(pinLoginRequests.length, 1, 'PIN sign-in must call the login endpoint once automatically after digit six');
   assert.equal(pinLoginRequests[0].pin, '482951', 'PIN sign-in must submit exactly the six-digit PIN');
@@ -1708,6 +1717,29 @@ try {
       });
       return;
     }
+    if (requestUrl.pathname.endsWith('/api/auth/me') && route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(visualUser) });
+      return;
+    }
+    if (requestUrl.pathname.endsWith('/api/businesses/me') && route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(visualBusiness) });
+      return;
+    }
+    if (requestUrl.pathname.endsWith('/api/businesses/me/preferences') && route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ timeZone: 'Pacific/Kiritimati' }) });
+      return;
+    }
+    if (requestUrl.pathname.endsWith('/api/businesses/me/stats') && route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ totalRevenue: 1250, revenueChange: 0, totalTransactions: 1, transactionsChange: 0, totalCustomers: 0, customersChange: 0, teamMembers: 1, teamChange: 0 }) });
+      return;
+    }
+    if (requestUrl.pathname.endsWith('/api/daily-ledger') && route.request().method() === 'GET') {
+      const startDate = requestUrl.searchParams.get('startDate') || nowIso.slice(0, 10);
+      const endDate = requestUrl.searchParams.get('endDate') || startDate;
+      dailyLedgerQueryRequests.push({ startDate, endDate, viewport: 'mobile' });
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ startDate, endDate, entries: [], pagination: { page: 1, pageSize: 1, total: 0, totalPages: 1 }, summary: { sales: 0, expenses: 0, outstandingDebt: 0, debtPayments: 0, otherIncome: 0, salesLessExpenses: 0, totalRecords: 0 }, dailyTrend: [], expensesByCategory: [] }) });
+      return;
+    }
     if (requestUrl.pathname.endsWith('/api/analytics/revenue')) {
       analyticsRequests.push(requestUrl.href);
       await route.fulfill({
@@ -1747,6 +1779,8 @@ try {
   await mobilePage.goto(`${baseUrl}/login/pin?mobile-nav-smoke=${Date.now()}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
   await mobilePage.getByLabel('Six-digit sign-in PIN').fill('482951');
   await mobilePage.waitForURL((url) => url.pathname === '/dashboard', { timeout: 15_000 });
+  await mobilePage.getByText(expectedDashboardDate, { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+  assert.ok(dailyLedgerQueryRequests.some((query) => query.viewport === 'mobile' && query.startDate === expectedBusinessDate && query.endDate === expectedBusinessDate), 'Mobile dashboard Daily Ledger must use the business-local date: ' + JSON.stringify(dailyLedgerQueryRequests));
   const bottomNav = mobilePage.locator('div[class*="lg:hidden"] nav').first();
   await bottomNav.waitFor({ state: 'visible', timeout: 15_000 });
   const dailyLedgerLink = bottomNav.getByRole('link', { name: 'Daily Ledger' });
