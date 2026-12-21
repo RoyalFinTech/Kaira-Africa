@@ -11,6 +11,7 @@ import { InstallAppPrompt } from '@/components/common/InstallAppPrompt';
 import { KairaFeedbackCard } from '@/components/common/KairaFeedbackCard';
 import { ApiError } from '@workspace/api-client-react';
 import { initApiClient, getToken, clearToken, isUserToken, isAdminToken, isPinUnlocked, hasRememberedUser } from '@/lib/api-client';
+import { initializeKairaTheme } from '@/lib/theme';
 
 function captureIncomingBusinessReferralCode() {
   if (typeof window === "undefined") return;
@@ -27,6 +28,8 @@ function captureIncomingBusinessReferralCode() {
 
 captureIncomingBusinessReferralCode();
 
+// Apply saved/system appearance before any route (including PIN login) paints.
+initializeKairaTheme();
 initApiClient();
 
 // ─── Lazy-loaded pages ──────────────────────────────────────────────────────

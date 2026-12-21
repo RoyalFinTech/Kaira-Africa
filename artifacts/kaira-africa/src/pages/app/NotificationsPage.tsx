@@ -31,14 +31,14 @@ const typeIcon: Record<string, typeof Bell> = {
 };
 
 const typeBg: Record<string, string> = {
-  transaction: 'bg-green-100 dark:bg-green-950/30 text-green-600',
-  team: 'bg-blue-100 dark:bg-blue-950/30 text-blue-600',
-  security: 'bg-red-100 dark:bg-red-950/30 text-red-600',
-  system: 'bg-slate-100 dark:bg-slate-800 text-slate-600',
-  report: 'bg-purple-100 dark:bg-purple-950/30 text-purple-600',
-  customer: 'bg-amber-100 dark:bg-amber-950/30 text-amber-600',
-  task: 'bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700',
-  meeting: 'bg-indigo-100 dark:bg-indigo-950/30 text-indigo-700',
+  transaction: 'bg-green-100 dark:bg-green-950/30 text-green-600 dark:text-green-300',
+  team: 'bg-blue-100 dark:bg-blue-950/30 text-blue-600 dark:text-blue-300',
+  security: 'bg-red-100 dark:bg-red-950/30 text-red-600 dark:text-red-300',
+  system: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+  report: 'bg-purple-100 dark:bg-purple-950/30 text-purple-600 dark:text-purple-300',
+  customer: 'bg-amber-100 dark:bg-amber-950/30 text-amber-600 dark:text-amber-300',
+  task: 'bg-emerald-100 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300',
+  meeting: 'bg-indigo-100 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300',
 };
 
 function groupByDate(notifications: Notification[]) {

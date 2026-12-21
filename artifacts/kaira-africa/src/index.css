@@ -223,6 +223,29 @@
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
+
+  /* Keep native form controls aligned with the active theme, including mobile browsers. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select,
+  [contenteditable='true'] {
+    color: hsl(var(--foreground));
+    color-scheme: light;
+  }
+
+  .dark input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  .dark textarea,
+  .dark select,
+  .dark [contenteditable='true'] {
+    color-scheme: dark;
+  }
+
+  input::placeholder,
+  textarea::placeholder,
+  [contenteditable='true'][data-placeholder]:empty::before {
+    color: hsl(var(--muted-foreground));
+    opacity: 1;
+  }
 }
 
 .font-display {

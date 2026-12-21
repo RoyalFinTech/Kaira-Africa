@@ -672,3 +672,23 @@ The main-triggered smoke after PR #262 passed the registration/PIN reauthenticat
 - The directory now displays the completed transaction count rather than an ambiguous cross-currency amount. The customer profile's tenant-scoped spend summary continues to show amounts separately by original currency.
 - Added PostgreSQL-backed acceptance coverage for completed GMD and USD payments and a pending NGN payment; expected response keeps GMD/USD separate and excludes pending NGN.
 - Current branch: `fix/crm-currency-safe-directory-current-main-20261217`, based on release commit `235738793085741f56b0c78470b158757084505c`. Exact-head CI and authenticated desktop/mobile acceptance are pending. No production customer/payment records or database schema changed.
+
+
+## 2026-12-21 — Theme contrast remediation
+
+A returning-user PIN login screenshot showed the page forcing a light outer background and white card while foreground text followed the active theme. The PIN login surface now uses the shared semantic theme tokens (`background`, `foreground`, `card`, and `card-foreground`) on branch `fix/platform-theme-text-contrast-20261221`. This is a focused correction and remains unverified until exact-head CI and browser checks cover light, dark, and system appearance. Continue auditing other routes for fixed light/dark surfaces paired with theme-responsive text; do not mark the platform-wide contrast audit complete based on this page alone.
+
+
+## 2026-12-21 — Theme contrast remediation
+
+A returning-user PIN login screenshot showed text with insufficient contrast. Inspection found the saved `kaira-theme` and OS appearance preference were only applied inside `SettingsPage`, so direct entry or reload on auth/public routes could miss the saved/system theme. The remediation centralizes appearance handling in `artifacts/kaira-africa/src/lib/theme.ts`; `App.tsx` initializes it before route rendering, and Settings delegates changes to the same helper. The PIN login surface uses semantic theme tokens, and global CSS aligns native form controls/placeholders with active theme colors. Branch `fix/platform-theme-text-contrast-20261221`, PR #274. No authentication behavior, API, database, migrations, production records, or secrets changed. Re-run exact-head CI after latest commits and complete browser contrast checks across public/auth/app/admin routes in light, dark, and system modes before merge/deploy. Do not mark the platform-wide contrast audit complete until route-by-route checks pass.
+
+
+## 2026-12-21 — Workspace contrast sweep
+
+The theme contrast work now also updates Dashboard, Work Management, Calendar & Schedule, Visual Assistant, Work Notes, Work Time, Reports, and Notifications. Fixed slate foregrounds on theme-sensitive cards were changed to semantic foreground/muted-foreground tokens; theme-sensitive surfaces now use card/background/muted/border tokens; dynamic notification and report badges have dark-mode text variants. The admin portal's deliberate dark sidebar/light header and dark photographic hero sections were retained after source review. No business logic, API, database, migrations, production records, or secrets changed. Browser-based WCAG contrast and theme-switch checks are still required before merge/deploy.
+
+
+## 2026-12-21 — Final dark-surface follow-up
+
+Follow-up review found remaining static light gradient hero panels and colored status/error surfaces in Calendar & Schedule, Work Management, Visual Assistant, Work Time, and Work Notes. These now use theme-aware card surfaces or explicit dark variants so semantic foreground text does not sit on a permanently light surface. The earlier exact-head CI success applies to `afc9f119` only; all required checks must run again against the newest PR head. Visual browser checks and WCAG contrast measurement are still release gates.

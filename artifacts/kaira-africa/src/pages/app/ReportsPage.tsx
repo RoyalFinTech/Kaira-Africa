@@ -53,7 +53,7 @@ const reportDefs = [
     name: 'Team Performance Report',
     description: 'Team activity, productivity metrics, login history and permission usage.',
     icon: FileText,
-    color: 'text-slate-600',
+    color: 'text-slate-600 dark:text-slate-300',
     bg: 'bg-slate-50 dark:bg-slate-950/20',
   },
 ];
