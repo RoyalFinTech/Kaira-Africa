@@ -49,3 +49,17 @@ No PIN/authentication logic, API, database, migrations, production records, cred
 
 ## Release gate
 Do not merge or deploy until the latest exact-head required checks pass, the diff is reviewed, and visual browser verification is completed.
+
+
+## 21 December 2026 — Production PIN contrast fix confirmed by user
+
+### Follow-up implementation
+- The first theme-wide release (PR #274) did not fully correct the user's real Android returning-user PIN screenshot. The user supplied a second screenshot showing the title, remembered account number, PIN label, PIN boxes and disabled instruction panel remained too pale.
+- PR #275 added explicit high-contrast colors for the PIN page's light card, heading, account details, labels, helper/status panels and PIN cells, and removed the entrance opacity animation that could leave the card appearing faded. Existing PIN input, six-digit validation and automatic sign-in behavior were preserved.
+- Exact-head CI passed: frontend typecheck/build, backend install/typecheck/build/tests, and Docker build. PR #275 was squash-merged to main as 058efc8e1aace3541c8144587d184a83923afd73. Render frontend and API deployments were triggered for that commit.
+- User confirmation received: the user tested the deployed page on Android and stated “It fixed now”. This specific returning-user PIN contrast issue is therefore user-confirmed fixed.
+
+### Remaining verification
+- This confirmation covers the PIN page only. It does not prove all Kaira routes meet WCAG AA or that all light/dark/system combinations are correct.
+- Continue route-by-route testing of public/auth/app/admin screens on mobile, tablet and desktop. Measure at least 4.5:1 for normal text and 3:1 for large text; include placeholders, disabled controls, alerts, badges, secondary text and form borders.
+- Continue other engineering priorities from the current-main handover: hosted OTP/session/reset safeguards (blocked on real Twilio and secret/SMTP readiness), dashboard business timezone revalidation, CRM currency-safe totals and staff activity permission verification.
