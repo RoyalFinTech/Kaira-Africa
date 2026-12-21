@@ -4,24 +4,34 @@ Date: 21 December 2026
 Repository: RoyalFinTech/Kaira-Africa
 Branch: fix/platform-theme-text-contrast-20261221
 Base: main at af947bf0e8be6a807efd5fcc2a76dae91b43591b
+Pull request: #274
 
 ## User-reported issue
-A mobile screenshot of the returning-user six-digit PIN login showed text appearing almost white on a white/light surface. The root cause in the page implementation was a fixed pale outer background and fixed white card paired with foreground colors that respond to the active theme. When the application theme is dark, those surfaces can remain light while semantic foreground text becomes light.
+A mobile screenshot of the returning-user six-digit PIN login showed important text almost invisible against a light surface.
 
-## Implemented
-- Updated `artifacts/kaira-africa/src/pages/auth/PinLoginPage.tsx`.
-- Outer PIN page surface now uses `bg-background` and `text-foreground`.
-- Main PIN card now uses `border-border`, `bg-card`, and `text-card-foreground`.
-- Existing semantic text, input, status, error, and action colors remain driven by shared theme tokens.
-- No authentication behavior, PIN handling, phone storage, API, database, migrations, secrets, or production records changed.
-- Updated `docs/engineering/FEATURE_AUDIT.md` and `docs/engineering/ENGINEERING_SOURCE_OF_TRUTH.md`.
+## Findings
+- The PIN login page had fixed light surfaces paired with foreground text that follows the active theme.
+- More importantly, appearance initialization was implemented only inside `SettingsPage`. Direct entry or a full reload on public/auth routes could therefore paint before the saved `kaira-theme` preference or the operating system's `prefers-color-scheme` had been applied.
+
+## Implemented on this branch
+- `artifacts/kaira-africa/src/pages/auth/PinLoginPage.tsx`: outer page and main card use semantic theme background, foreground, border, and card tokens.
+- `artifacts/kaira-africa/src/lib/theme.ts`: shared `applyKairaTheme` and `initializeKairaTheme` helpers read the device preference, set the root `.dark` class and `color-scheme`, persist selection, and follow OS appearance changes in system mode (including older MediaQueryList listener APIs).
+- `artifacts/kaira-africa/src/App.tsx`: initializes the saved/system appearance before route rendering, including PIN, phone/OTP, public, and admin entry routes.
+- `SettingsPage.tsx`: delegates appearance changes to the shared helper rather than maintaining a separate theme implementation.
+- `src/index.css`: native input, textarea, select, contenteditable text, and placeholders inherit theme-aware foreground/muted colors; native control color-scheme follows light/dark mode.
+- Updated Feature Audit and Engineering Source of Truth.
+
+## Scope and safety
+No PIN/authentication logic, API, database, migrations, production records, credentials, or Render environment variables changed. No destructive Git operations or production data mutations.
 
 ## Verification still required
-- Exact-head Work Management Build Checks and Backend CI.
-- Browser verification of returning-user PIN page in light, dark, and system appearance.
-- Test theme switching and reload persistence at narrow mobile, tablet, and desktop viewports.
-- Continue auditing other routes for fixed light backgrounds paired with theme-responsive foreground colors. This focused PIN fix does not establish that every platform page is already contrast-safe.
-- Confirm current Render deployment SHA and verify the live frontend only after merge and successful checks.
+- Fresh exact-head Work Management Build Checks and Backend CI after the latest commits. Earlier CI passed on the previous PR head only and must not be treated as validation of later commits.
+- Browser checks for light, dark, and system appearance on public, PIN, phone/OTP, onboarding, app, and admin routes.
+- Verify theme is correct on first paint after direct URL entry and full reload; verify saved preference and live OS theme changes.
+- Check native text inputs, selects, placeholders, PIN entry, disabled controls, error/success messages, tables, dialogs, notifications and secondary text.
+- Test narrow Android/mobile, tablet and desktop layouts; measure text contrast against WCAG AA targets (4.5:1 normal text, 3:1 large text).
+- Continue route-by-route review for hard-coded foreground/background combinations. Do not claim platform-wide completion until this is done.
+- Confirm current Render deployment SHA and verify the live frontend only after reviewed merge and successful release checks.
 
-## Safety
-Feature branch only. No destructive Git operations, force-push, database changes, or production data mutations. Do not merge until required exact-head checks pass and the diff is reviewed.
+## Release gate
+Do not merge or deploy until the latest exact-head required checks pass, the diff is reviewed, and visual browser verification is completed.
