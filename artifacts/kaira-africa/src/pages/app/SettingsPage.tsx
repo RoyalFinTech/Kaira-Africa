@@ -19,6 +19,7 @@ import { useGetMe, useGetMyBusiness, useUpdateBusiness, useLogoutAll, ApiError }
 import { apiRequestJson, clearToken } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import { TimeZoneSelect } from '@/components/common/TimeZoneSelect';
+import { applyKairaTheme } from '@/lib/theme';
 
 type TabKey = 'business' | 'branding' | 'security' | 'appearance' | 'team' | 'billing' | 'preferences';
 
@@ -82,25 +83,7 @@ export default function SettingsPage() {
   });
 
   useEffect(() => {
-    const root = window.document.documentElement;
-    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-    const applyTheme = () => {
-      const useDark = theme === 'dark' || (theme === 'system' && systemTheme.matches);
-      root.classList.toggle('dark', useDark);
-      root.style.colorScheme = useDark ? 'dark' : 'light';
-    };
-
-    applyTheme();
-    if (theme === 'system') systemTheme.addEventListener('change', applyTheme);
-    try {
-      window.localStorage.setItem('kaira-theme', theme);
-    } catch {
-      // Theme still applies for this session when browser storage is unavailable.
-    }
-
-    return () => {
-      if (theme === 'system') systemTheme.removeEventListener('change', applyTheme);
-    };
+    applyKairaTheme(theme);
   }, [theme]);
 
   // Backend's requireRole("owner") is the actual boundary on
