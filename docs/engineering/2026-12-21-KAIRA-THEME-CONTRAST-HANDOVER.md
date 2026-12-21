@@ -24,6 +24,15 @@ A mobile screenshot of the returning-user six-digit PIN login showed important t
 ## Scope and safety
 No PIN/authentication logic, API, database, migrations, production records, credentials, or Render environment variables changed. No destructive Git operations or production data mutations.
 
+## Additional workspace screens updated
+- Dashboard quick-start cards and help card now use theme-aware foreground/surface colors.
+- Work Management task/project/meeting cards, metrics, and status text now use semantic theme tokens.
+- Calendar & Schedule labels, list cards and empty states now use semantic foreground, muted, border and dark-accent tokens.
+- Visual Assistant workspace cards, presence panel, labels and muted information panel now adapt to theme.
+- Work Notes headings, note bodies, cards, helper banner and delete action now preserve contrast in dark mode.
+- Work Time panels, labels, history list and status accents now adapt to the selected theme.
+- Reports team badge and notification type badges now have dark-mode foreground colors.
+
 ## Verification still required
 - Fresh exact-head Work Management Build Checks and Backend CI after the latest commits. Earlier CI passed on the previous PR head only and must not be treated as validation of later commits.
 - Browser checks for light, dark, and system appearance on public, PIN, phone/OTP, onboarding, app, and admin routes.
