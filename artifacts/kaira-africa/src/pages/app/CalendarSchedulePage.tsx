@@ -42,7 +42,7 @@ export default function CalendarSchedulePage() {
   return <PageTransition><main className="mx-auto w-full max-w-6xl space-y-6 p-1 sm:p-2">
     <section className="rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-5 sm:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div><Badge className="mb-3 bg-emerald-100 text-emerald-700 dark:text-emerald-300">KAIRA • WORK MANAGEMENT</Badge><h1 className="text-2xl font-bold text-foreground sm:text-3xl">Calendar & schedule</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">See scheduled meetings and task due dates together. Items are loaded from your saved Work Management records and stay scoped to your signed-in business.</p></div>
+        <div><Badge className="mb-3 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">KAIRA • WORK MANAGEMENT</Badge><h1 className="text-2xl font-bold text-foreground sm:text-3xl">Calendar & schedule</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">See scheduled meetings and task due dates together. Items are loaded from your saved Work Management records and stay scoped to your signed-in business.</p></div>
         <Button variant="outline" onClick={()=>{void tasksQ.refetch();void meetingsQ.refetch();}} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Refresh schedule</Button>
       </div>
     </section>
