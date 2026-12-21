@@ -616,3 +616,12 @@ Additional fixed foreground/surface combinations were identified and corrected i
 ### Final dark-surface follow-up — 21 December 2026
 
 A final review of the edited workspace pages found remaining light-gradient hero panels and colored alert/status panels that would not pair reliably with semantic foreground colors in dark mode. Updated Calendar & Schedule, Work Management, Visual Assistant, Work Time, and Work Notes to use theme surfaces for hero panels and explicit dark variants for status, error, and guidance panels. These follow-up commits supersede the earlier CI results; re-run all required checks against the newest PR head. Browser verification and measured WCAG contrast remain outstanding.
+
+
+## 21 December 2026 — PIN contrast user verification and follow-up queue
+
+- PR #275 merged as 058efc8e1aace3541c8144587d184a83923afd73 after exact-head frontend build/typecheck, backend build/typecheck/tests and Docker build passed. It makes the returning-user PIN screen's text, account details, instructions, status panel and PIN boxes strongly readable on a white surface and removes the opacity entrance animation.
+- User tested the deployed change on Android and explicitly confirmed: “It fixed now”. Mark this specific PIN contrast defect as user-confirmed fixed.
+- Do not mark the entire platform theme audit complete: dashboard, CRM, inventory, calendar, admin, onboarding, notifications, reports, and other auth routes still need route-by-route light/dark/system checks, mobile/desktop coverage and WCAG AA measurements.
+- Remaining high-priority work: hosted auth safeguards (PR #272; do not release before real Twilio/provider, OTP/session/reset secrets and SMTP are verified); dashboard business timezone (PR #273; stale base and cancelled backend run require rebase/current-head CI); CRM currency-safe totals (PR #268; stale base and authenticated checks pending); CRM staff activity permissions (PR #203; stale base and exact-head CI pending).
+- Main at this handover: 058efc8e1aace3541c8144587d184a83923afd73. Do not merge old PR heads without reapplying/revalidating on current main.
