@@ -687,3 +687,8 @@ A returning-user PIN login screenshot showed text with insufficient contrast. In
 ## 2026-12-21 — Workspace contrast sweep
 
 The theme contrast work now also updates Dashboard, Work Management, Calendar & Schedule, Visual Assistant, Work Notes, Work Time, Reports, and Notifications. Fixed slate foregrounds on theme-sensitive cards were changed to semantic foreground/muted-foreground tokens; theme-sensitive surfaces now use card/background/muted/border tokens; dynamic notification and report badges have dark-mode text variants. The admin portal's deliberate dark sidebar/light header and dark photographic hero sections were retained after source review. No business logic, API, database, migrations, production records, or secrets changed. Browser-based WCAG contrast and theme-switch checks are still required before merge/deploy.
+
+
+## 2026-12-21 — Final dark-surface follow-up
+
+Follow-up review found remaining static light gradient hero panels and colored status/error surfaces in Calendar & Schedule, Work Management, Visual Assistant, Work Time, and Work Notes. These now use theme-aware card surfaces or explicit dark variants so semantic foreground text does not sit on a permanently light surface. The earlier exact-head CI success applies to `afc9f119` only; all required checks must run again against the newest PR head. Visual browser checks and WCAG contrast measurement are still release gates.
