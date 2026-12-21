@@ -611,3 +611,8 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 ### Follow-up workspace contrast sweep — 21 December 2026
 
 Additional fixed foreground/surface combinations were identified and corrected in Dashboard, Work Management, Calendar & Schedule, Visual Assistant, Work Notes, Work Time, Reports, and Notifications. Shared cards and workspace content now prefer semantic foreground/muted-foreground, card/background, muted, border and input tokens; intentional colored surfaces receive matching dark-mode text/background variants. The admin portal's branded split dark-sidebar/light-header composition and intentionally dark photographic/gradient hero sections were reviewed and retained. This is a source review only; route-level browser/contrast measurements remain required.
+
+
+### Final dark-surface follow-up — 21 December 2026
+
+A final review of the edited workspace pages found remaining light-gradient hero panels and colored alert/status panels that would not pair reliably with semantic foreground colors in dark mode. Updated Calendar & Schedule, Work Management, Visual Assistant, Work Time, and Work Notes to use theme surfaces for hero panels and explicit dark variants for status, error, and guidance panels. These follow-up commits supersede the earlier CI results; re-run all required checks against the newest PR head. Browser verification and measured WCAG contrast remain outstanding.
