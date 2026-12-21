@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { motion } from "framer-motion";
 import { ShieldCheck, Eye, EyeOff, CircleHelp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KairaLogo } from "@/components/common/KairaLogo";
@@ -141,12 +140,12 @@ export default function PinLoginPage() {
       </section>
 
       <main className="flex w-full flex-1 items-center justify-center">
-        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="w-full max-w-md rounded-[28px] border border-border bg-card px-5 py-7 text-center text-card-foreground shadow-[0_24px_80px_rgba(13,40,24,0.09)] sm:px-9 sm:py-9">
+        <div className="w-full max-w-md rounded-[28px] border border-[#d4e0d8] bg-white px-5 py-7 text-center text-[#172a20] shadow-[0_24px_80px_rgba(13,40,24,0.09)] sm:px-9 sm:py-9">
           <div className="mb-7 flex justify-center sm:mb-8"><KairaLogo width={130} height={130} /></div>
-          <div className="mb-5 flex items-center justify-center gap-2 text-sm text-muted-foreground sm:mb-6"><ShieldCheck className="h-4 w-4 text-primary" /> Secure returning-user sign-in</div>
+          <div className="mb-5 flex items-center justify-center gap-2 text-sm !text-[#53645b] sm:mb-6"><ShieldCheck className="h-4 w-4 text-primary" /> Secure returning-user sign-in</div>
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-3xl sm:mb-5" aria-hidden="true">👋</div>
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">Your business is waiting.</h1>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{hasRememberedPhone ? "Enter your six-digit PIN to securely continue to your Kaira Africa dashboard." : "Enter your Gambian phone number and six-digit PIN to securely sign in."}</p>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight !text-[#172a20] sm:text-3xl">Your business is waiting.</h1>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 !text-[#53645b]">{hasRememberedPhone ? "Enter your six-digit PIN to securely continue to your Kaira Africa dashboard." : "Enter your Gambian phone number and six-digit PIN to securely sign in."}</p>
           {sessionStorage.getItem("kaira_pending_invitation_token") && (
             <p className="mx-auto mt-3 max-w-sm rounded-lg border border-primary/20 bg-primary/5 p-3 text-left text-xs leading-5 text-primary" role="status">
               You are signing in to accept a team invitation. Make sure this is the Gambian phone number the invitation was sent to; you can change it below.
@@ -177,25 +176,25 @@ export default function PinLoginPage() {
                 <p className="text-xs leading-5 text-muted-foreground">Select the network linked to your account. Your number is saved on this device for faster sign-in.</p>
               </fieldset>
             ) : (
-              <div className="rounded-xl border border-primary/15 bg-primary/[0.04] p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Phone number confirmed</p>
-                <p className="mt-1 text-lg font-bold tracking-wide text-foreground" data-testid="remembered-pin-phone">Account ending •••• {fullPhone.slice(-4)}</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">You only need your PIN on this device. Your phone number stays saved here for faster, simpler sign-in.</p>
+              <div className="rounded-xl border border-[#b8d5c5] bg-[#f3f8f5] p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] !text-[#176b45]">Phone number confirmed</p>
+                <p className="mt-1 text-lg font-bold tracking-wide !text-[#172a20]" data-testid="remembered-pin-phone">Account ending •••• {fullPhone.slice(-4)}</p>
+                <p className="mt-1 text-xs leading-5 !text-[#53645b]">You only need your PIN on this device. Your phone number stays saved here for faster, simpler sign-in.</p>
                 <Button type="button" variant="link" size="sm" disabled={submitting} onClick={() => { setShowPhoneEditor(true); setPin(""); setError(null); }} className="mt-1 h-auto px-0">Use a different number</Button>
               </div>
             )}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="pin-entry" className="text-sm font-semibold">Six-digit PIN</label>
+                <label htmlFor="pin-entry" className="text-sm font-semibold !text-[#172a20]">Six-digit PIN</label>
                 <button type="button" onClick={() => setShowPin((value) => !value)} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={showPin ? "Hide PIN" : "Show PIN"}>
                   {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}{showPin ? "Hide" : "Show"}
                 </button>
               </div>
-              <div className="relative rounded-xl border-2 border-primary/20 bg-card p-2.5 shadow-sm transition focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10 sm:p-3">
+              <div className="relative rounded-xl border-2 border-[#176b45] bg-white p-2.5 shadow-sm transition focus-within:border-[#0f5132] focus-within:ring-4 focus-within:ring-[#176b45]/15 sm:p-3">
                 <div className="grid h-10 grid-cols-6 gap-2 sm:h-12 sm:gap-2.5" aria-hidden="true">
                   {Array.from({ length: 6 }, (_, index) => (
-                    <div key={index} className={`flex min-w-0 items-center justify-center rounded-lg border transition-colors ${pin.length > index ? "border-primary/40 bg-primary/[0.07]" : "border-border bg-muted/40"}`}>
+                    <div key={index} className={`flex min-w-0 items-center justify-center rounded-lg border transition-colors ${pin.length > index ? "border-primary/40 bg-primary/[0.07]" : "border-[#aebfb4] bg-[#f3f7f4]"}`}>
                       {pin.length > index && (showPin ? <span className="text-base font-bold text-foreground">{pin[index]}</span> : <span className="h-2.5 w-2.5 rounded-full bg-primary sm:h-3 sm:w-3" />)}
                     </div>
                   ))}
@@ -206,17 +205,17 @@ export default function PinLoginPage() {
               <div className="grid grid-cols-6 gap-2 px-1" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, index) => <div key={index} className={`h-1.5 rounded-full transition-colors ${pin.length > index ? "bg-primary" : "bg-muted"}`} />)}
               </div>
-              <p className="text-xs leading-5 text-muted-foreground">On a phone or tablet, tap the PIN field to open your device’s numeric keyboard. Never share your PIN.</p>
+              <p className="text-xs leading-5 !text-[#53645b]">On a phone or tablet, tap the PIN field to open your device’s numeric keyboard. Never share your PIN.</p>
             </div>
 
             {error && <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm leading-5 text-destructive">{error}</p>}
 
-            <div className="min-h-12 rounded-xl border border-primary/10 bg-muted/30 px-4 py-3 text-center" role="status" aria-live="polite">
+            <div className="min-h-12 rounded-xl border border-[#c7d7cd] bg-[#f1f5f2] px-4 py-3 text-center" role="status" aria-live="polite">
               {submitting
                 ? <span className="font-medium text-primary">Verifying your PIN and signing you in…</span>
                 : pin.length === 6
                   ? <span className="font-medium text-primary">Checking your PIN…</span>
-                  : <span className="text-sm text-muted-foreground">Enter the sixth digit to sign in automatically. You will not need to press Continue.</span>}
+                  : <span className="text-sm !text-[#46584e]">Enter the sixth digit to sign in automatically. You will not need to press Continue.</span>}
             </div>
           </form>
 
@@ -231,7 +230,7 @@ export default function PinLoginPage() {
           <div className="mt-6 rounded-xl border border-border bg-card p-4 text-sm sm:mt-8">
             <div className="flex items-start gap-2"><CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><div><p className="font-semibold text-foreground">Need assistance?</p><p className="mt-1 text-muted-foreground">Our support team can help if you cannot access your account.</p><a href="https://wa.me/220874071510" target="_blank" rel="noreferrer" className="mt-3 inline-flex font-semibold text-primary underline-offset-4 hover:underline">WhatsApp +220 87 407 1510</a></div></div>
           </div>
-        </motion.div>
+        </div>
       </main>
       <RoyalFinTechCredit className="mt-4" />
     </div>
