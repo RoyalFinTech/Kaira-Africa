@@ -33,6 +33,11 @@ No PIN/authentication logic, API, database, migrations, production records, cred
 - Work Time panels, labels, history list and status accents now adapt to the selected theme.
 - Reports team badge and notification type badges now have dark-mode foreground colors.
 
+## Final dark-surface follow-up
+- Calendar & Schedule, Work Management, Visual Assistant, Work Time, and Work Notes hero panels now use semantic card surfaces rather than static light gradients in dark mode.
+- Error, success, notice, badge, and guidance panels in those screens now have explicit dark-theme surface/text variants where needed.
+- The previous CI pass was on commit `afc9f119`; the follow-up commits require fresh exact-head checks.
+
 ## Verification still required
 - Fresh exact-head Work Management Build Checks and Backend CI after the latest commits. Earlier CI passed on the previous PR head only and must not be treated as validation of later commits.
 - Browser checks for light, dark, and system appearance on public, PIN, phone/OTP, onboarding, app, and admin routes.
