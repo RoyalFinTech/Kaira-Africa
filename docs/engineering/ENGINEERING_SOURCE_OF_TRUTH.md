@@ -672,3 +672,8 @@ The main-triggered smoke after PR #262 passed the registration/PIN reauthenticat
 - The directory now displays the completed transaction count rather than an ambiguous cross-currency amount. The customer profile's tenant-scoped spend summary continues to show amounts separately by original currency.
 - Added PostgreSQL-backed acceptance coverage for completed GMD and USD payments and a pending NGN payment; expected response keeps GMD/USD separate and excludes pending NGN.
 - Current branch: `fix/crm-currency-safe-directory-current-main-20261217`, based on release commit `235738793085741f56b0c78470b158757084505c`. Exact-head CI and authenticated desktop/mobile acceptance are pending. No production customer/payment records or database schema changed.
+
+
+## 2026-12-21 — Theme contrast remediation
+
+A returning-user PIN login screenshot showed the page forcing a light outer background and white card while foreground text followed the active theme. The PIN login surface now uses the shared semantic theme tokens (`background`, `foreground`, `card`, and `card-foreground`) on branch `fix/platform-theme-text-contrast-20261221`. This is a focused correction and remains unverified until exact-head CI and browser checks cover light, dark, and system appearance. Continue auditing other routes for fixed light/dark surfaces paired with theme-responsive text; do not mark the platform-wide contrast audit complete based on this page alone.
