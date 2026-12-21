@@ -606,3 +606,8 @@ CI was checked against exact PR head `7f8aa484891feef21b9fefddb38b92eb1e1efdef`.
 - PIN page uses semantic `background`, `foreground`, `card`, and `card-foreground` tokens. Global CSS gives native input/textarea/select/contenteditable controls and placeholders theme-aware text and color-scheme.
 - Branch: `fix/platform-theme-text-contrast-20261221`; PR #274. No authentication behavior, API, database, migrations, production data, or secrets changed.
 - Validation must be re-run against the latest exact branch head. Previous checks passed on the earlier PR head, but new commits trigger fresh CI. Browser contrast verification across auth/public/app/admin pages remains outstanding.
+
+
+### Follow-up workspace contrast sweep — 21 December 2026
+
+Additional fixed foreground/surface combinations were identified and corrected in Dashboard, Work Management, Calendar & Schedule, Visual Assistant, Work Notes, Work Time, Reports, and Notifications. Shared cards and workspace content now prefer semantic foreground/muted-foreground, card/background, muted, border and input tokens; intentional colored surfaces receive matching dark-mode text/background variants. The admin portal's branded split dark-sidebar/light-header composition and intentionally dark photographic/gradient hero sections were reviewed and retained. This is a source review only; route-level browser/contrast measurements remain required.
