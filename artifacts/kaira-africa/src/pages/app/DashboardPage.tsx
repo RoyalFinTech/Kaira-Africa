@@ -127,7 +127,7 @@ export default function DashboardPage() {
               <Link href="/tutorials"><Button variant="outline" className="mt-4 gap-2"><BookOpen className="h-4 w-4"/>Open tutorials <ArrowRight className="h-4 w-4"/></Button></Link>
             </CardContent>
           </Card>
-          <Card className="rounded-2xl border-amber-200 bg-gradient-to-br from-amber-50 via-white to-emerald-50 shadow-sm">
+          <Card className="rounded-2xl border-border bg-card shadow-sm">
             <CardContent className="flex h-full flex-col items-start p-5 sm:p-6">
               <span className="rounded-xl bg-emerald-900 p-3 text-white"><Sparkles className="h-5 w-5"/></span>
               <h2 className="mt-3 text-lg font-bold text-foreground">Need help using Kaira?</h2>
