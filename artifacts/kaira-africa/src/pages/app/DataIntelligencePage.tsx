@@ -10,6 +10,7 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiRequestJson } from "@/lib/api-client";
+import { KairaLogo } from "@/components/common/KairaLogo";
 import { formatCurrency } from "@/lib/utils";
 
 type Period = "week" | "month" | "quarter" | "year";
@@ -85,8 +86,16 @@ export default function DataIntelligencePage() {
 
   return (
     <PageTransition>
-      <main className="space-y-6">
-        <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-emerald-500/10 p-5 sm:p-7">
+      <main className="mx-auto w-full max-w-[1800px] space-y-6 xl:space-y-7">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card px-5 py-4 shadow-sm sm:px-7">
+          <div className="flex min-w-0 items-center gap-4">
+            <KairaLogo width={190} className="h-auto max-h-14" />
+            <span className="hidden h-10 w-px bg-border sm:block" />
+            <div className="hidden sm:block"><p className="text-sm font-semibold text-foreground">Business Intelligence</p><p className="text-xs text-muted-foreground">Secure business performance workspace</p></div>
+          </div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Live business data</div>
+        </header>
+        <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-emerald-500/10 p-5 sm:p-7 xl:p-9">
           <div className="pointer-events-none absolute -right-10 -top-12 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
           <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
@@ -122,13 +131,36 @@ export default function DataIntelligencePage() {
             </div>
             {lastUpdated > 0 && <p className="text-xs text-muted-foreground">Updated {new Date(lastUpdated).toLocaleString()}</p>}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
             <MetricCard title="Revenue (GMD)" value={formatCurrency(revenue.data?.total ?? 0, "GMD")} description="Completed GMD payment transactions in the selected period." change={revenue.data?.changePercent} loading={revenue.isLoading} icon={TrendingUp} />
             <MetricCard title="New customers" value={(customers.data?.total ?? 0).toLocaleString()} description="Customer records created in the selected period." change={customers.data?.changePercent} loading={customers.isLoading} icon={Users} />
             <MetricCard title="Transactions" value={(transactions.data?.total ?? 0).toLocaleString()} description="All transaction types recorded in the selected period." change={transactions.data?.changePercent} loading={transactions.isLoading} icon={Activity} />
           </div>
         </section>
 
+        <section aria-labelledby="currency-chart-heading" className="grid gap-4 xl:grid-cols-[1.35fr_.65fr]">
+          <Card className="min-w-0">
+            <CardHeader><CardTitle id="currency-chart-heading" className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-primary" /> Revenue by currency</CardTitle><CardDescription>Visual comparison of completed payment totals. Each currency remains separate; no cross-currency conversion is assumed.</CardDescription></CardHeader>
+            <CardContent>
+              {currencyRevenue.isLoading ? <p className="py-5 text-sm text-muted-foreground">Loading revenue chart…</p> : currencyRevenue.isError ? <p className="rounded-lg bg-muted/60 p-4 text-sm text-muted-foreground">The currency chart is temporarily unavailable.</p> : currencyRevenue.data?.length ? (() => {
+                const largest = Math.max(...currencyRevenue.data.map((item) => Math.max(0, item.total)), 0);
+                return <div className="space-y-5" role="img" aria-label="Horizontal bar chart comparing completed payment totals by currency">
+                  {currencyRevenue.data.map((item) => { const share = largest > 0 ? Math.max(0, item.total) / largest * 100 : 0; return <div key={item.currency} className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="font-semibold">{item.currency}</span><span className="font-semibold tabular-nums">{formatCurrency(item.total, item.currency)}</span></div>
+                    <div className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-primary to-emerald-500 transition-all" style={{ width: `${share}%` }} /></div>
+                  </div>; })}
+                  <p className="text-xs text-muted-foreground">Bars are scaled to the largest listed currency total for visual comparison only.</p>
+                </div>;
+              })() : <p className="py-5 text-center text-sm text-muted-foreground">No completed payment transactions are available yet.</p>}
+            </CardContent>
+          </Card>
+          <Card><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-5 w-5 text-primary" /> Period overview</CardTitle><CardDescription>Changes compared with the previous selected period.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              {[{ label: "Revenue", value: revenue.data?.changePercent }, { label: "New customers", value: customers.data?.changePercent }, { label: "Transactions", value: transactions.data?.changePercent }].map((item) => <div key={item.label} className="flex items-center justify-between gap-3 rounded-lg border p-3"><span className="text-sm text-muted-foreground">{item.label}</span><ChangeLabel value={item.value} /></div>)}
+              <p className="text-xs leading-5 text-muted-foreground">These are period-over-period changes returned by Kaira Africa’s analytics services, not forecast values.</p>
+            </CardContent>
+          </Card>
+        </section>
         <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
           <Card>
             <CardHeader>
