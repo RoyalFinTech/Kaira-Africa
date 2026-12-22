@@ -628,3 +628,12 @@ A final review of the edited workspace pages found remaining light-gradient hero
 - Do not mark the entire platform theme audit complete: dashboard, CRM, inventory, calendar, admin, onboarding, notifications, reports, and other auth routes still need route-by-route light/dark/system checks, mobile/desktop coverage and WCAG AA measurements.
 - Remaining high-priority work: hosted auth safeguards (PR #272; do not release before real Twilio/provider, OTP/session/reset secrets and SMTP are verified); dashboard business timezone (PR #273; stale base and cancelled backend run require rebase/current-head CI); CRM currency-safe totals (PR #268; stale base and authenticated checks pending); CRM staff activity permissions (PR #203; stale base and exact-head CI pending).
 - Main at this handover: 058efc8e1aace3541c8144587d184a83923afd73. Do not merge old PR heads without reapplying/revalidating on current main.
+
+
+## Data analysis workspace — desktop-only access (22 December 2026)
+
+- The protected data-analysis destinations are intentionally desktop-only: `/data-intelligence`, `/analytics`, `/reports`, and `/ai-reports`.
+- At viewport widths below 1024 CSS pixels, authenticated users see a polite desktop/laptop guidance page instead of the analysis component. The component is not mounted, so its analytics queries do not run on mobile.
+- The notice explains that the larger-screen layout supports clearer review of charts, reports and business records, reassures users that their business information remains safe, and confirms that other Kaira Africa features remain available on the current device.
+- The viewport is monitored so resizing or rotating to a desktop-width layout opens the requested page without requiring a new sign-in.
+- Branch `feat/desktop-only-data-intelligence-workspace`, based on `97fa8af1b94a46398c917f3dfdcd4dde928161e1`. Exact-head CI, PR review, deployment and real-device/browser QA are pending. The 1024px breakpoint is a viewport rule, not device identification; a sufficiently wide tablet may satisfy it.

@@ -12,6 +12,7 @@ import { KairaFeedbackCard } from '@/components/common/KairaFeedbackCard';
 import { ApiError } from '@workspace/api-client-react';
 import { initApiClient, getToken, clearToken, isUserToken, isAdminToken, isPinUnlocked, hasRememberedUser } from '@/lib/api-client';
 import { initializeKairaTheme } from '@/lib/theme';
+import { MonitorUp } from 'lucide-react';
 
 function captureIncomingBusinessReferralCode() {
   if (typeof window === "undefined") return;
@@ -205,6 +206,58 @@ function ProtectedRoute({ component: Component, redirectTo = '/login' }: {
   );
 }
 
+/**
+ * The data-analysis workspaces are intentionally desktop-only. Keep the
+ * protected app shell and a helpful mobile explanation, but do not mount the
+ * analytics page (or start its data queries) below the desktop breakpoint.
+ */
+function DesktopOnlyNotice() {
+  return (
+    <main className="mx-auto flex min-h-[65vh] w-full max-w-2xl items-center justify-center px-4 py-10">
+      <section className="w-full rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8" aria-labelledby="desktop-only-heading">
+        <span className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <MonitorUp className="h-8 w-8" aria-hidden="true" />
+        </span>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Desktop workspace</p>
+        <h1 id="desktop-only-heading" className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Please open this page on a desktop
+        </h1>
+        <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
+          Thank you for using Kaira Africa. This data analysis workspace is designed for a larger screen so that charts, reports and business records are easier to review accurately. Please sign in to Kaira Africa from a desktop or laptop computer to continue.
+        </p>
+        <p className="mt-5 text-xs leading-5 text-muted-foreground">
+          Your business information remains safe. You can continue using the other available Kaira Africa features on this device.
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function DesktopOnlyProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? true
+      : window.matchMedia('(min-width: 1024px)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(min-width: 1024px)');
+    const updateViewport = () => setIsDesktop(media.matches);
+    updateViewport();
+    if (media.addEventListener) {
+      media.addEventListener('change', updateViewport);
+      return () => media.removeEventListener('change', updateViewport);
+    }
+    // Older Safari versions expose the legacy MediaQueryList listener API.
+    media.addListener?.(updateViewport);
+    return () => media.removeListener?.(updateViewport);
+  }, []);
+
+  const DesktopGate = () => isDesktop ? <Component /> : <DesktopOnlyNotice />;
+  return <ProtectedRoute component={DesktopGate} />;
+}
+
 function AdminProtectedRoute({ component: Component }: {
   component: React.ComponentType;
 }) {
@@ -356,13 +409,13 @@ function Router() {
           {() => <ProtectedRoute component={TransactionsPage} />}
         </Route>
         <Route path="/data-intelligence">
-          {() => <ProtectedRoute component={DataIntelligencePage} />}
+          {() => <DesktopOnlyProtectedRoute component={DataIntelligencePage} />}
         </Route>
         <Route path="/analytics">
-          {() => <ProtectedRoute component={AnalyticsPage} />}
+          {() => <DesktopOnlyProtectedRoute component={AnalyticsPage} />}
         </Route>
         <Route path="/reports">
-          {() => <ProtectedRoute component={ReportsPage} />}
+          {() => <DesktopOnlyProtectedRoute component={ReportsPage} />}
         </Route>
         <Route path="/activity">
           {() => <ProtectedRoute component={ActivityPage} />}
@@ -386,7 +439,7 @@ function Router() {
           {() => <ProtectedRoute component={VisualAssistantPage} />}
         </Route>
         <Route path="/ai-reports">
-          {() => <ProtectedRoute component={AiReportsPage} />}
+          {() => <DesktopOnlyProtectedRoute component={AiReportsPage} />}
         </Route>
         <Route path="/daily-ledger">
           {() => <ProtectedRoute component={DailyLedgerPage} />}
