@@ -235,15 +235,23 @@ function DesktopOnlyNotice() {
 
 function DesktopOnlyProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window === 'undefined' ? true : window.matchMedia('(min-width: 1024px)').matches
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+      ? true
+      : window.matchMedia('(min-width: 1024px)').matches
   );
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
     const media = window.matchMedia('(min-width: 1024px)');
     const updateViewport = () => setIsDesktop(media.matches);
     updateViewport();
-    media.addEventListener?.('change', updateViewport);
-    return () => media.removeEventListener?.('change', updateViewport);
+    if (media.addEventListener) {
+      media.addEventListener('change', updateViewport);
+      return () => media.removeEventListener('change', updateViewport);
+    }
+    // Older Safari versions expose the legacy MediaQueryList listener API.
+    media.addListener?.(updateViewport);
+    return () => media.removeListener?.(updateViewport);
   }, []);
 
   const DesktopGate = () => isDesktop ? <Component /> : <DesktopOnlyNotice />;
