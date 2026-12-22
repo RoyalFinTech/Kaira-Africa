@@ -84,6 +84,20 @@ Use a consistent, clearly named desktop sidebar and mobile navigation/drawer. Ke
 - Explicit privacy/data boundaries, loading/error/empty states and configuration status
 - Meeting transcription is **not implemented/verified** by the prior work-management PR. Do not treat a “Coming Soon” label as completion. Implement transcription only with a real supported audio capture/upload/transcription pipeline, consent/privacy UX, access controls, storage/retention decisions and tests. If the full pipeline is not yet feasible, keep it clearly marked NOT IMPLEMENTED in this ledger, not as a shipped feature.
 
+### Data Intelligence & Audit Centre — phased scope
+
+The new protected `/data-intelligence` destination is the central entry point for the planned data platform. Phase 1 reuses the existing business-scoped analytics endpoints (revenue, customer and transaction summaries) and completed-payment-by-currency endpoint. It must keep currencies separate; the existing revenue and transaction-volume summaries are GMD-denominated. The initial page is read-only and links to existing source modules. It does not claim that every source module is already ingested or audited.
+
+Follow-on phases, each requiring its own acceptance tests and ledger update:
+- Data collection: validated custom forms and bounded CSV/XLSX imports with import previews, row-level errors, duplicate handling and source metadata.
+- Processing: deterministic normalization and data-quality checks; preserve original uploads and never silently rewrite financial records.
+- Statistical analysis: documented descriptive statistics, trends, comparisons, variance, correlation and regression with reproducible inputs.
+- Audit and reconciliation: read-only exception detection, bank/cashbook and inventory reconciliation, supporting evidence, reviewer decisions and immutable audit events.
+- Reporting: traceable PDF/CSV/XLSX outputs with reporting period, currency, source and generation timestamp.
+- AI assistance only after explicit data-governance approval; model-generated explanations must be distinguishable from deterministic calculations and must cite underlying figures.
+
+Security requirements: business-scoped queries and RLS; role-based access; read-only by default; no cross-currency addition; no production test mutations; original financial records remain unchanged; all reviewed corrections require explicit authorization and traceable history. Analytics can surface exceptions but cannot assert fraud or certify an audit.
+
 ### 5. Insights & Reports
 - Analytics dashboards
 - Standard business reports and export/print

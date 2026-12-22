@@ -28,6 +28,7 @@ const routes = [...new Set([
   'inventory',
   'daily-ledger',
   'analytics',
+  'data-intelligence',
   'reports',
   'activity',
   'notifications',
