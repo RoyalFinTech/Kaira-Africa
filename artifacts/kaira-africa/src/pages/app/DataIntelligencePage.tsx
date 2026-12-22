@@ -1,0 +1,210 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, ClipboardCheck,
+  Database, FileSpreadsheet, FileText, ShieldCheck, TrendingUp, Users,
+} from "lucide-react";
+import { useState } from "react";
+import { useGetCustomerAnalytics, useGetRevenueAnalytics, useGetTransactionAnalytics } from "@workspace/api-client-react";
+import { PageTransition } from "@/components/common/PageTransition";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiRequestJson } from "@/lib/api-client";
+import { formatCurrency } from "@/lib/utils";
+
+type Period = "week" | "month" | "quarter" | "year";
+type CurrencyRevenue = { currency: string; total: number };
+
+const periods: { label: string; value: Period }[] = [
+  { label: "7 days", value: "week" },
+  { label: "30 days", value: "month" },
+  { label: "90 days", value: "quarter" },
+  { label: "12 months", value: "year" },
+];
+
+function ChangeLabel({ value }: { value?: number }) {
+  if (value === undefined || !Number.isFinite(value)) {
+    return <span className="text-xs text-muted-foreground">Comparison unavailable</span>;
+  }
+  const positive = value >= 0;
+  const Icon = positive ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={"inline-flex items-center gap-1 text-xs font-medium " + (positive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+      <Icon className="h-3.5 w-3.5" />
+      {Math.abs(value).toFixed(1)}% vs previous period
+    </span>
+  );
+}
+
+function MetricCard({
+  title, value, description, icon: Icon, change, loading,
+}: {
+  title: string; value: string; description: string; icon: typeof TrendingUp;
+  change?: number; loading: boolean;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <span className="rounded-lg bg-primary/10 p-2 text-primary"><Icon className="h-4 w-4" /></span>
+      </CardHeader>
+      <CardContent>
+        <div className="font-display text-2xl font-bold tabular-nums" aria-live="polite">
+          {loading ? <span className="text-muted-foreground">Loading…</span> : value}
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        {!loading && <div className="mt-3"><ChangeLabel value={change} /></div>}
+      </CardContent>
+    </Card>
+  );
+}
+
+const destinations = [
+  { title: "Transactions", description: "Review recorded payments and transaction statuses.", href: "/transactions", icon: Activity },
+  { title: "Daily Ledger", description: "Inspect sales, expenses, cash flow and balances.", href: "/daily-ledger", icon: ClipboardCheck },
+  { title: "Customers & CRM", description: "Explore customer records and relationship activity.", href: "/crm", icon: Users },
+  { title: "Inventory", description: "Review products, stock levels and movements.", href: "/inventory", icon: Database },
+  { title: "Analytics", description: "Open the existing detailed charts and comparisons.", href: "/analytics", icon: BarChart3 },
+  { title: "Reports", description: "Open available business reports and exports.", href: "/reports", icon: FileText },
+];
+
+export default function DataIntelligencePage() {
+  const [period, setPeriod] = useState<Period>("month");
+  const revenue = useGetRevenueAnalytics({ period });
+  const customers = useGetCustomerAnalytics({ period });
+  const transactions = useGetTransactionAnalytics({ period });
+  const currencyRevenue = useQuery({
+    queryKey: ["data-intelligence", "revenue-by-currency"],
+    queryFn: () => apiRequestJson<CurrencyRevenue[]>("/analytics/revenue-by-currency"),
+    staleTime: 60_000,
+  });
+
+  const loading = revenue.isLoading || customers.isLoading || transactions.isLoading;
+  const hasError = revenue.isError || customers.isError || transactions.isError;
+  const lastUpdated = Math.max(revenue.dataUpdatedAt, customers.dataUpdatedAt, transactions.dataUpdatedAt);
+
+  return (
+    <PageTransition>
+      <main className="space-y-6">
+        <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-emerald-500/10 p-5 sm:p-7">
+          <div className="pointer-events-none absolute -right-10 -top-12 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
+          <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
+                <Database className="h-3.5 w-3.5 text-primary" /> BUSINESS DATA WORKSPACE
+              </div>
+              <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Data Intelligence</h1>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
+                A central view of your business performance and data sources. This first release connects to Kaira’s existing analytics services; deeper data preparation and audit workflows will be introduced in later phases.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Analytics reporting period">
+              {periods.map((item) => (
+                <Button key={item.value} size="sm" variant={period === item.value ? "default" : "outline"} onClick={() => setPeriod(item.value)}>
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {hasError && (
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            Some analytics data could not be loaded. Refresh the page or try again later. Other business records have not been changed.
+          </div>
+        )}
+
+        <section aria-labelledby="performance-heading" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="performance-heading" className="text-lg font-semibold">Business performance</h2>
+              <p className="text-sm text-muted-foreground">Live figures from the existing business-scoped analytics endpoints.</p>
+            </div>
+            {lastUpdated > 0 && <p className="text-xs text-muted-foreground">Updated {new Date(lastUpdated).toLocaleString()}</p>}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <MetricCard title="Revenue (GMD)" value={formatCurrency(revenue.data?.total ?? 0, "GMD")} description="Completed GMD payment transactions in the selected period." change={revenue.data?.changePercent} loading={revenue.isLoading} icon={TrendingUp} />
+            <MetricCard title="New customers" value={(customers.data?.total ?? 0).toLocaleString()} description="Customer records created in the selected period." change={customers.data?.changePercent} loading={customers.isLoading} icon={Users} />
+            <MetricCard title="Transactions" value={(transactions.data?.total ?? 0).toLocaleString()} description="All transaction types recorded in the selected period." change={transactions.data?.changePercent} loading={transactions.isLoading} icon={Activity} />
+          </div>
+        </section>
+
+        <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-primary" /> Completed payments by currency</CardTitle>
+              <CardDescription>Lifetime completed payment totals, shown separately by currency. Values are never added across currencies.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {currencyRevenue.isLoading ? (
+                <p className="py-5 text-sm text-muted-foreground">Loading currency totals…</p>
+              ) : currencyRevenue.isError ? (
+                <div className="rounded-lg bg-muted/60 p-4 text-sm text-muted-foreground">Currency breakdown is temporarily unavailable.</div>
+              ) : currencyRevenue.data?.length ? (
+                <div className="space-y-3">
+                  {currencyRevenue.data.map((item) => (
+                    <div key={item.currency} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                      <span className="text-sm font-medium">{item.currency}</span>
+                      <span className="text-right font-semibold tabular-nums">{formatCurrency(item.total, item.currency)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-5 text-center text-sm text-muted-foreground">No completed payment transactions are available yet.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> Analysis boundaries</CardTitle>
+              <CardDescription>What this first foundation currently does—and does not do.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <div className="rounded-lg bg-emerald-500/10 p-3">
+                <p className="font-medium text-foreground">Available now</p>
+                <p className="mt-1 text-muted-foreground">Business-scoped revenue, customer and transaction summaries, plus currency-separated completed payment totals.</p>
+              </div>
+              <div className="rounded-lg bg-muted p-3">
+                <p className="font-medium text-foreground">Next phases</p>
+                <p className="mt-1 text-muted-foreground">Data imports, cleaning and validation, reconciliation, audit trails, exception review and advanced statistical analysis.</p>
+              </div>
+              <p className="text-xs leading-5 text-muted-foreground">This dashboard is analytical and read-only. It does not edit transactions, certify accounts, or replace an independent audit.</p>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold">Business data sources</h2>
+            <p className="text-sm text-muted-foreground">Open the existing Kaira modules to review their underlying records. Source-by-source ingestion and audit coverage will be verified as later phases are built.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {destinations.map((item) => (
+              <Link key={item.href} href={item.href}>
+                <a className="group flex h-full items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/50 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="rounded-lg bg-primary/10 p-2 text-primary"><item.icon className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2 font-medium text-foreground">{item.title}<span aria-hidden="true" className="text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span></span>
+                    <span className="mt-1 block text-sm leading-5 text-muted-foreground">{item.description}</span>
+                  </span>
+                </a>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+          <div>
+            <p className="text-sm font-medium">Need the existing detailed charts?</p>
+            <p className="text-xs text-muted-foreground">The current Analytics and Reports pages remain available.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/analytics"><Button variant="outline" size="sm">Open analytics</Button></Link>
+            <Link href="/reports"><Button variant="outline" size="sm">Open reports</Button></Link>
+          </div>
+        </div>
+      </main>
+    </PageTransition>
+  );
+}
