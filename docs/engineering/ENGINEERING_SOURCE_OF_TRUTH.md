@@ -721,3 +721,8 @@ Follow-up review found remaining static light gradient hero panels and colored s
 ## 2026-12-22 — Desktop-only data analysis workspaces
 
 The protected routes `/data-intelligence`, `/analytics`, `/reports`, and `/ai-reports` now use a shared desktop-width gate. Below 1024 CSS pixels, the user sees a polite Kaira Africa notice asking them to continue on a desktop or laptop; the analysis page component is not mounted, preventing its queries from running in the mobile layout. The notice confirms that other Kaira features remain available on the current device. Resizing to desktop width reveals the workspace without a new sign-in. Branch `feat/desktop-only-data-intelligence-workspace`, based on `97fa8af1b94a46398c917f3dfdcd4dde928161e1`. Exact-head CI, deployment and browser/device verification remain release gates. This is a viewport-width rule (1024px), not hardware detection.
+
+
+## 2026-12-22 — Desktop-only data analysis release verified
+
+PR #278 merged as `062606106dfb30b7b8db27f753dcebc3e1ccd8b2`. Exact-head frontend typecheck/build, full workspace typecheck/build/API/PostgreSQL acceptance/health checks, and Docker image build passed. Render frontend deploy `dep-dclfev0u01pc73drqclg` is live on the exact merge SHA. The protected routes `/data-intelligence`, `/analytics`, `/reports`, and `/ai-reports` show a polite desktop/laptop instruction below 1024 CSS px and do not mount their analysis components at those widths. The breakpoint is viewport-based; sufficiently wide tablets can qualify. Signed-in browser and physical-device verification are not claimed. No API source, database schema, or production records were changed by PR #278.
