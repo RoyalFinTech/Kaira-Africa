@@ -726,3 +726,8 @@ The protected routes `/data-intelligence`, `/analytics`, `/reports`, and `/ai-re
 ## 2026-12-22 — Desktop-only data analysis release verified
 
 PR #278 merged as `062606106dfb30b7b8db27f753dcebc3e1ccd8b2`. Exact-head frontend typecheck/build, full workspace typecheck/build/API/PostgreSQL acceptance/health checks, and Docker image build passed. Render frontend deploy `dep-dclfev0u01pc73drqclg` is live on the exact merge SHA. The protected routes `/data-intelligence`, `/analytics`, `/reports`, and `/ai-reports` show a polite desktop/laptop instruction below 1024 CSS px and do not mount their analysis components at those widths. The breakpoint is viewport-based; sufficiently wide tablets can qualify. Signed-in browser and physical-device verification are not claimed. No API source, database schema, or production records were changed by PR #278.
+
+
+## 2026-12-22 — Data Intelligence desktop branding release
+
+PR #280 merged as `f4b3a2ba80d8c382d896c96241534ac846316cb7`; exact-head frontend build/typecheck, full workspace/API/PostgreSQL test workflow, and Docker build passed. Render frontend deploy `dep-dclfn9lbedkc73a11f2g` reached LIVE on the exact merge SHA. The desktop Data Intelligence workspace now displays the official Kaira Africa logo, supports a wider desktop layout, and includes a currency-separated completed-payment chart and period-over-period overview. Existing analytics endpoints remain read-only; there were no API or database changes. Signed-in browser and physical-device acceptance are still required.
