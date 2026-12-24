@@ -38,6 +38,13 @@ assert(maskableSvg.includes('<svg') && maskableSvg.includes('viewBox="0 0 180 18
   'maskable SVG must be a valid scalable Kaira mark');
 
 const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const socialImageTags = [
+  'property="og:image"',
+  'property="og:image:secure_url"',
+  'name="twitter:image"',
+];
+for (const tag of socialImageTags) {
+  const match = indexHtml.match(new RegExp(`<meta\\s+${tag.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert(indexHtml.includes('property="og:image"') && indexHtml.includes('/kaira-social-preview.png'),
   'Open Graph metadata must reference the branded landscape social preview');
 assert(indexHtml.includes('name="twitter:image"') && indexHtml.includes('/kaira-social-preview.png'),
@@ -49,7 +56,21 @@ const shareCard = await readFile(publicFile('kaira-social-preview.png'));
 const shareDimensions = readPngDimensions(shareCard, 'kaira-social-preview.png');
 assert(shareDimensions.width === 1200 && shareDimensions.height === 630,
   'social preview must be 1200x630');
-assert(shareCard.length <= 800 * 1024, 'social preview must remain below 800 KiB for reliable crawler delivery');
+assert(shareCard.length <= 800 * 1024, 'social preview must remain below 800 KiB for reliable crawler delivery');')}\\s+content="([^"]+)"`));
+  assert(match && match[1].includes('/kaira-logo.png'),
+    `${tag} must reference the official Kaira Africa logo`);
+}
+assert(indexHtml.includes('name="twitter:image:alt"') && indexHtml.includes('Official 3D Kaira Africa logo'),
+  'Twitter preview must have descriptive official-logo alt text');
+assert(indexHtml.includes('property="og:image:width" content="1254"')
+  && indexHtml.includes('property="og:image:height" content="1254"'),
+  'social metadata must declare the official logo dimensions');
+
+const shareLogo = await readFile(publicFile('kaira-logo.png'));
+const shareDimensions = readPngDimensions(shareLogo, 'kaira-logo.png');
+assert(shareDimensions.width === 1254 && shareDimensions.height === 1254,
+  `official social logo dimensions are ${shareDimensions.width}x${shareDimensions.height}, expected 1254x1254`);
+assert(shareLogo.length <= 800 * 1024, 'official social logo must remain below 800 KiB for reliable crawler delivery');
 
 const worker = await readFile(publicFile('sw.js'), 'utf8');
 for (const asset of ['kaira-icon-192.png', 'kaira-icon-512.png', 'kaira-maskable.svg']) {
@@ -57,4 +78,4 @@ for (const asset of ['kaira-icon-192.png', 'kaira-icon-512.png', 'kaira-maskable
 }
 assert(/kaira-africa-shell-v\d+/.test(worker), 'service worker must declare a versioned shell cache');
 
-console.log('PWA assets verified: manifest, 192/512 PNG icons, lightweight social logo, maskable SVG, and service-worker precache.');
+console.log('PWA assets verified: manifest, 192/512 PNG icons, official 3D social logo metadata, maskable SVG, and service-worker precache.');
