@@ -8,7 +8,7 @@ import { motion } from 'framer-motion';
 import { Phone, ChevronRight, Users, Package, ChartNoAxesCombined, Sparkles, Headset, MapPin, MessageCircle } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
 import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
-import { GambiaFlag } from '@/components/common/GambiaFlag';
+import { PHONE_COUNTRIES, DEFAULT_PHONE_COUNTRY, type PhoneCountry } from '@/lib/phone-countries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -20,37 +20,19 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { BRAND } from '@/lib/brand';
-import { useRequestOtp } from '@workspace/api-client-react';
+import { apiRequestJson, setToken } from '@/lib/api-client';
 
-// Gambian mobile validation: selected operator prefix + 7 subscriber digits
-const phoneSchema = z.object({
-  phone: z
-    .string()
-    .min(1, 'Phone number is required')
-    .regex(/^\d{7}$/, 'Enter the 7 digits after the selected operator prefix'),
-});
+// Validate the national number against the selected country's published numbering-length range.
+const phoneSchema = z.object({ phone: z.string().regex(/^\d{4,14}$/, 'Enter the digits of your national phone number') });
 
 type PhoneForm = z.infer<typeof phoneSchema>;
-
-function isPinLoginRequired(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const candidate = error as { status?: unknown; message?: unknown; data?: unknown };
-  const data = candidate.data && typeof candidate.data === "object"
-    ? candidate.data as Record<string, unknown>
-    : null;
-  const nestedError = data?.error && typeof data.error === "object"
-    ? data.error as Record<string, unknown>
-    : null;
-  const code = nestedError?.code ?? data?.code;
-  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
-  return code === "pin_login_required" ||
-    message.includes("already has pin sign-in enabled");
-}
 
 export default function PhoneAuthPage() {
   const [, setLocation] = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isInvitationSignIn = Boolean(sessionStorage.getItem("kaira_pending_invitation_token"));
+  const [selectedCountry, setSelectedCountry] = useState<PhoneCountry>(DEFAULT_PHONE_COUNTRY);
   const [networkPrefix, setNetworkPrefix] = useState('87');
   const networks = [
     { prefix: '87', name: 'Africell' },
@@ -64,40 +46,54 @@ export default function PhoneAuthPage() {
     defaultValues: { phone: '' },
   });
 
-  const requestOtp = useRequestOtp({
-    mutation: {
-      onSuccess: (data, variables) => {
-        sessionStorage.setItem('kaira_pending_phone', variables.data.phoneNumber);
-        // devOtp is only ever populated outside production (see the
-        // backend's RequestOtpResponse) — OTPPage reads this same key
-        // for its dev-mode banner.
-        if (data.devOtp) {
-          sessionStorage.setItem('kaira_dev_otp', data.devOtp);
-        } else {
-          sessionStorage.removeItem('kaira_dev_otp');
-        }
-        setLocation('/login/otp');
-      },
-      onError: (error) => {
-        if (isPinLoginRequired(error)) {
-          // This is a known returning-user path, not an OTP failure. Remember only
-          // the phone number and take the user directly to PIN entry—never store a PIN.
-          const phoneNumber = `+220${networkPrefix}${form.getValues("phone")}`;
-          sessionStorage.setItem("kaira_pending_phone", phoneNumber);
-          localStorage.setItem("kaira_last_phone", phoneNumber);
-          sessionStorage.removeItem("kaira_dev_otp");
-          setFormError(null);
-          setLocation("/login/pin");
+  const onSubmit = async (data: PhoneForm) => {
+    setFormError(null);
+    const nationalNumber = selectedCountry.iso === 'GM' ? `${networkPrefix}${data.phone}` : data.phone;
+    const lengthToValidate = selectedCountry.iso === 'GM' ? data.phone.length : nationalNumber.length;
+    if (lengthToValidate < selectedCountry.min || lengthToValidate > selectedCountry.max) {
+      setFormError(`Enter a ${selectedCountry.min === selectedCountry.max ? selectedCountry.min : `${selectedCountry.min}–${selectedCountry.max}`} digit ${selectedCountry.name} phone number.`);
+      return;
+    }
+    const phoneNumber = `${selectedCountry.dial}${nationalNumber}`;
+    setIsSubmitting(true);
+    try {
+      const result = await apiRequestJson<{ token: string; isNewUser: boolean; phoneVerified: boolean }>('/auth/register-without-otp', {
+        method: 'POST', body: JSON.stringify({ phoneNumber }),
+      });
+      setToken(result.token);
+      sessionStorage.setItem('kaira_pending_phone', phoneNumber);
+      sessionStorage.removeItem('kaira_dev_otp');
+      localStorage.setItem('kaira_last_phone', phoneNumber);
+      localStorage.setItem('kaira_last_country_iso', selectedCountry.iso);
+      setLocation(sessionStorage.getItem("kaira_pending_invitation_token") ? "/invite/accept" : "/login/name");
+    } catch (error) {
+      const candidate = error as { status?: number; message?: string; data?: { error?: { code?: string } } };
+      const code = candidate.data?.error?.code;
+      if (candidate.status === 409 && code === 'pin_login_required') {
+        sessionStorage.setItem('kaira_pending_phone', phoneNumber);
+        localStorage.setItem('kaira_last_phone', phoneNumber);
+        setLocation('/login/pin');
+        return;
+      }
+      if (candidate.status === 409 && code === 'otp_recovery_required') {
+        try {
+          const recovery = await apiRequestJson<{ devOtp?: string | null }>('/auth/request-otp', {
+            method: 'POST', body: JSON.stringify({ phoneNumber }),
+          });
+          sessionStorage.setItem('kaira_pending_phone', phoneNumber);
+          if (recovery.devOtp) sessionStorage.setItem('kaira_dev_otp', recovery.devOtp);
+          else sessionStorage.removeItem('kaira_dev_otp');
+          setLocation('/login/otp');
+          return;
+        } catch (recoveryError) {
+          setFormError(recoveryError instanceof Error ? recoveryError.message : 'This existing account needs SMS recovery. Please contact Kaira support if the code cannot be sent.');
           return;
         }
-        setFormError(error.message || "Kaira Africa could not start sign-in. Please check your connection and try again.");
-      },
-    },
-  });
-
-  const onSubmit = (data: PhoneForm) => {
-    setFormError(null);
-    requestOtp.mutate({ data: { phoneNumber: `+220${networkPrefix}${data.phone}` } });
+      }
+      setFormError(candidate.message || 'Kaira Africa could not complete registration. Please check your connection and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -167,7 +163,7 @@ export default function PhoneAuthPage() {
 
           <div>
             <h2 className="font-display text-3xl font-bold text-white leading-tight mb-3">
-              <GambiaFlag width={30} height={20} className="mr-2 align-middle" /> Built for<br />The Gambia
+              <span className="mr-2 align-middle" aria-hidden="true">🇬🇲</span> Built for<br />Africa and the world
             </h2>
             <p className="text-sidebar-foreground/70 text-base leading-relaxed">
               {BRAND.tagline}
@@ -216,7 +212,7 @@ export default function PhoneAuthPage() {
                 <div className="h-1.5 w-8 rounded-full bg-muted" />
                 <div className="h-1.5 w-8 rounded-full bg-muted" />
               </div>
-              <span className="text-xs text-muted-foreground ml-1">Step 1 of 3</span>
+              <span className="text-xs text-muted-foreground ml-1">Step 1 of 2</span>
             </div>
 
             <div className="mb-6 sm:mb-8">
@@ -227,11 +223,11 @@ export default function PhoneAuthPage() {
                 Enter your phone number
               </h1>
               <p className="text-muted-foreground text-sm">
-                We'll send a verification code to confirm your identity.
+                New users can register without SMS for now. Returning users can sign in with their PIN; existing accounts without a PIN may still use SMS recovery.
               </p>
               {isInvitationSignIn && (
                 <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-primary" role="status">
-                  You are signing in to accept a team invitation. Use the Gambian phone number the invitation was sent to.
+                  You are signing in to accept a team invitation. Choose the country and enter the phone number the invitation was sent to.
                 </p>
               )}
             </div>
@@ -243,34 +239,43 @@ export default function PhoneAuthPage() {
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Gambian Phone Number</FormLabel>
+                      <FormLabel>Phone Number</FormLabel>
                       <FormControl>
-                        <div className="flex">
-                          <div className="flex items-center gap-2 px-2 border border-r-0 border-input rounded-l-md bg-muted text-sm font-medium whitespace-nowrap">
-                            <GambiaFlag width={28} height={20} />
-                            <span className="text-muted-foreground">+220</span>
+                        <div className="flex min-w-0 gap-2">
+                          <Select value={selectedCountry.iso} onValueChange={(iso) => {
+                            const next = PHONE_COUNTRIES.find((country) => country.iso === iso);
+                            if (next) { setSelectedCountry(next); field.onChange(''); setFormError(null); }
+                          }}>
+                            <SelectTrigger aria-label="Country and calling code" className="h-11 w-[48%] min-w-0 shrink-0 px-2">
+                              <SelectValue>
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <span>{selectedCountry.flag}</span><span className="truncate">{selectedCountry.name}</span>
+                                  <span className="shrink-0 text-muted-foreground">{selectedCountry.dial}</span>
+                                </span>
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent className="max-h-72">
+                              {PHONE_COUNTRIES.map((country) => <SelectItem key={country.iso} value={country.iso}>
+                                <span className="inline-flex items-center gap-2"><span>{country.flag}</span><span>{country.name}</span><span className="text-muted-foreground">{country.dial}</span></span>
+                              </SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          {selectedCountry.iso === 'GM' && (
                             <Select value={networkPrefix || 'none'} onValueChange={(value) => setNetworkPrefix(value === 'none' ? '' : value)}>
-                              <SelectTrigger className="h-9 w-[116px] border-0 bg-transparent px-1 font-bold focus:ring-0">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {networks.map((network) => (
-                                  <SelectItem key={network.prefix || 'none'} value={network.prefix || 'none'}>
-                                    {network.name} {network.prefix ? `(${network.prefix})` : '(7 digits)'}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
+                              <SelectTrigger aria-label="Gambian mobile network prefix" className="h-11 w-[112px] shrink-0 px-2"><SelectValue /></SelectTrigger>
+                              <SelectContent>{networks.map((network) => <SelectItem key={network.prefix || 'none'} value={network.prefix || 'none'}>{network.name} {network.prefix ? `(${network.prefix})` : '(7 digits)'}</SelectItem>)}</SelectContent>
                             </Select>
-                          </div>
-                          <Input type="tel" inputMode="numeric" placeholder="*******" maxLength={7}
-                            className="rounded-l-none flex-1 tracking-[0.3em] font-semibold"
+                          )}
+                          <Input type="tel" inputMode="numeric" placeholder={selectedCountry.iso === 'GM' ? '*******' : 'Phone digits'}
+                            maxLength={selectedCountry.iso === 'GM' ? 7 : selectedCountry.max}
+                            className="min-w-0 flex-1 tracking-wider font-semibold"
                             autoComplete="tel-national" autoFocus {...field}
-                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, selectedCountry.iso === 'GM' ? 7 : selectedCountry.max))} />
                         </div>
                       </FormControl>
                       <FormMessage />
                       <p className="text-xs text-muted-foreground mt-1">
-                        Select your network, then enter your 7-digit number. Gamtel uses its seven-digit number format.
+                        Gambia is preselected. Choose another country to apply its calling code, then enter the national digits without the leading zero. For Gambia, choose your mobile network and enter the seven subscriber digits.
                       </p>
                     </FormItem>
                   )}
@@ -287,12 +292,12 @@ export default function PhoneAuthPage() {
                   type="submit"
                   size="lg"
                   className="w-full font-semibold"
-                  disabled={requestOtp.isPending}
+                  disabled={isSubmitting}
                 >
-                  {requestOtp.isPending ? (
+                  {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                      Sending code…
+                      Creating account…
                     </span>
                   ) : (
                     <span className="flex items-center gap-2">

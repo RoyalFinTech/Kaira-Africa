@@ -4,7 +4,7 @@ import { ShieldCheck, Eye, EyeOff, CircleHelp } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KairaLogo } from "@/components/common/KairaLogo";
 import { RoyalFinTechCredit } from "@/components/common/RoyalFinTechCredit";
-import { GambiaFlag } from "@/components/common/GambiaFlag";
+import { PHONE_COUNTRIES, DEFAULT_PHONE_COUNTRY, type PhoneCountry } from "@/lib/phone-countries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiRequestJson, setToken } from "@/lib/api-client";
@@ -19,23 +19,33 @@ const NETWORKS = [
   { prefix: "87", name: "Africell" },
   { prefix: "83", name: "QCell" },
   { prefix: "86", name: "Comium" },
-  { prefix: "none", name: "Gamtel (9xxxxxx)" },
+  { prefix: "none", name: "Gamtel" },
 ];
 
-function splitGambianPhone(value: string) {
+function splitInternationalPhone(value: string, preferredIso: string | null) {
   const digits = value.replace(/\D/g, "");
-  const national = digits.startsWith("220") ? digits.slice(3) : digits;
-  const network = NETWORKS.find((item) => item.prefix !== "none" && national.startsWith(item.prefix));
-  if (network) return { prefix: network.prefix, subscriber: national.slice(2, 9) };
-  return { prefix: "none", subscriber: national.slice(0, 7) };
+  const preferred = PHONE_COUNTRIES.find((country) => country.iso === preferredIso);
+  const country = preferred && digits.startsWith(preferred.dial.slice(1))
+    ? preferred
+    : [...PHONE_COUNTRIES].sort((a, b) => b.dial.length - a.dial.length)
+        .find((item) => digits.startsWith(item.dial.slice(1))) ?? DEFAULT_PHONE_COUNTRY;
+  let national = digits.startsWith(country.dial.slice(1)) ? digits.slice(country.dial.length - 1) : "";
+  let prefix = "none";
+  if (country.iso === "GM") {
+    const network = NETWORKS.find((item) => item.prefix !== "none" && national.startsWith(item.prefix));
+    if (network) { prefix = network.prefix; national = national.slice(2); }
+  }
+  return { country, prefix, subscriber: national };
 }
 
 export default function PinLoginPage() {
   const [, setLocation] = useLocation();
   const initialPhone = sessionStorage.getItem("kaira_pending_phone") || localStorage.getItem("kaira_last_phone") || "";
-  const initial = useMemo(() => splitGambianPhone(initialPhone), []);
-  const hasRememberedPhone = Boolean(initialPhone && /^\d{7}$/.test(initial.subscriber));
+  const preferredCountry = localStorage.getItem("kaira_last_country_iso");
+  const initial = useMemo(() => splitInternationalPhone(initialPhone, preferredCountry), []);
+  const hasRememberedPhone = Boolean(initialPhone && initial.subscriber.length >= initial.country.min && initial.subscriber.length <= initial.country.max);
   const [showPhoneEditor, setShowPhoneEditor] = useState(!hasRememberedPhone);
+  const [selectedCountry, setSelectedCountry] = useState<PhoneCountry>(initial.country);
   const [networkPrefix, setNetworkPrefix] = useState(initial.prefix);
   const [subscriberNumber, setSubscriberNumber] = useState(initial.subscriber);
   const [pin, setPin] = useState("");
@@ -45,12 +55,13 @@ export default function PinLoginPage() {
   const pinInputRef = useRef<HTMLInputElement>(null);
   const submitLockRef = useRef(false);
 
-  const fullPhone = useMemo(() => `+220${networkPrefix === "none" ? "" : networkPrefix}${subscriberNumber}`, [networkPrefix, subscriberNumber]);
-  const completePhone = networkPrefix === "none" ? /^\d{7}$/.test(subscriberNumber) : /^\d{7}$/.test(subscriberNumber);
+  const fullPhone = useMemo(() => `${selectedCountry.dial}${selectedCountry.iso === "GM" && networkPrefix !== "none" ? networkPrefix : ""}${subscriberNumber}`, [selectedCountry, networkPrefix, subscriberNumber]);
+  const completePhone = selectedCountry.iso === "GM" ? /^\d{7}$/.test(subscriberNumber) : subscriberNumber.length >= selectedCountry.min && subscriberNumber.length <= selectedCountry.max;
 
   useEffect(() => {
     // Remember only the phone number, never the PIN.
     if (initialPhone) {
+      setSelectedCountry(initial.country);
       setNetworkPrefix(initial.prefix);
       setSubscriberNumber(initial.subscriber);
     }
@@ -61,7 +72,7 @@ export default function PinLoginPage() {
     submitLockRef.current = true;
     setError(null);
     if (!completePhone) {
-      setError("Enter the seven subscriber digits for your selected Gambian network.");
+      setError("Enter a valid phone number for the selected country.");
       submitLockRef.current = false;
       return;
     }
@@ -80,6 +91,7 @@ export default function PinLoginPage() {
       });
       setToken(result.token);
       localStorage.setItem("kaira_last_phone", result.user.phone || fullPhone);
+      localStorage.setItem("kaira_last_country_iso", selectedCountry.iso);
       sessionStorage.removeItem("kaira_pending_phone");
       sessionStorage.removeItem("kaira_dev_otp");
       reportKairaFeedback({
@@ -127,11 +139,11 @@ export default function PinLoginPage() {
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="w-fit rounded-xl bg-white p-2 shadow-lg ring-1 ring-white/40"><KairaLogo width={118} className="sm:w-[150px]" /></div>
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E9CA78]/50 bg-black/25 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#F5D986] sm:text-xs lg:hidden">
-            <GambiaFlag width={23} height={15} /> The Gambia
+            <span aria-hidden="true">🇬🇲</span> The Gambia
           </div>
         </div>
         <div className="relative z-10 mt-5 max-w-lg space-y-3 lg:my-auto lg:py-14 lg:space-y-5">
-          <div className="hidden w-fit items-center gap-2 rounded-full border border-[#E9CA78]/50 bg-black/20 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#F5D986] lg:inline-flex"><GambiaFlag width={24} height={16} /> Built for The Gambia</div>
+          <div className="hidden w-fit items-center gap-2 rounded-full border border-[#E9CA78]/50 bg-black/20 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#F5D986] lg:inline-flex"><span aria-hidden="true">🇬🇲</span> Built for The Gambia</div>
           <h2 className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl lg:text-3xl xl:text-4xl">Welcome back to your business.</h2>
           <p className="hidden max-w-md text-sm leading-6 text-white/85 sm:block sm:text-base">Your customers, daily ledger and inventory are right where you left them. Sign in securely and get back to work.</p>
           <div className="hidden flex-wrap gap-2 pt-1 sm:flex">{["Sales & expenses", "Inventory", "Customer records"].map((label) => <span key={label} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">{label}</span>)}</div>
@@ -145,35 +157,41 @@ export default function PinLoginPage() {
           <div className="mb-5 flex items-center justify-center gap-2 text-sm !text-[#53645b] sm:mb-6"><ShieldCheck className="h-4 w-4 text-primary" /> Secure returning-user sign-in</div>
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-3xl sm:mb-5" aria-hidden="true">👋</div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight !text-[#172a20] sm:text-3xl">Your business is waiting.</h1>
-          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 !text-[#53645b]">{hasRememberedPhone ? "Enter your six-digit PIN to securely continue to your Kaira Africa dashboard." : "Enter your Gambian phone number and six-digit PIN to securely sign in."}</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 !text-[#53645b]">{hasRememberedPhone ? "Enter your six-digit PIN to securely continue to your Kaira Africa dashboard." : "Enter your international phone number and six-digit PIN to securely sign in."}</p>
           {sessionStorage.getItem("kaira_pending_invitation_token") && (
             <p className="mx-auto mt-3 max-w-sm rounded-lg border border-primary/20 bg-primary/5 p-3 text-left text-xs leading-5 text-primary" role="status">
-              You are signing in to accept a team invitation. Make sure this is the Gambian phone number the invitation was sent to; you can change it below.
+              You are signing in to accept a team invitation. Make sure this is the phone number the invitation was sent to; you can change the country below.
             </p>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-5 text-left sm:mt-7">
             {showPhoneEditor ? (
               <fieldset disabled={submitting} className="space-y-2">
-                <legend className="text-sm font-semibold">Gambian phone number</legend>
-                <div className="flex min-w-0 overflow-hidden rounded-xl border border-input bg-background shadow-sm transition focus-within:ring-2 focus-within:ring-ring/30">
-                  <div className="flex shrink-0 items-center gap-2 border-r border-input bg-muted/70 px-2.5 sm:px-3">
-                    <GambiaFlag width={25} height={17} />
-                    <span className="text-sm font-semibold text-foreground">+220</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
+                <legend className="text-sm font-semibold">Phone number</legend>
+                <div className="space-y-2">
+                  <Select value={selectedCountry.iso} onValueChange={(iso) => {
+                    const next = PHONE_COUNTRIES.find((country) => country.iso === iso);
+                    if (next) { setSelectedCountry(next); setSubscriberNumber(""); setError(null); }
+                  }}>
+                    <SelectTrigger aria-label="Country and calling code" className="h-11 w-full px-3">
+                      <SelectValue><span className="inline-flex items-center gap-2"><span>{selectedCountry.flag}</span><span>{selectedCountry.name}</span><span className="text-muted-foreground">{selectedCountry.dial}</span></span></SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="max-h-72">{PHONE_COUNTRIES.map((country) => <SelectItem key={country.iso} value={country.iso}>
+                      <span className="inline-flex items-center gap-2"><span>{country.flag}</span><span>{country.name}</span><span className="text-muted-foreground">{country.dial}</span></span>
+                    </SelectItem>)}</SelectContent>
+                  </Select>
+                  {selectedCountry.iso === "GM" && (
                     <Select value={networkPrefix} onValueChange={(value) => { setNetworkPrefix(value); setError(null); }}>
-                      <SelectTrigger aria-label="Mobile network" className="h-9 w-full rounded-none border-0 bg-transparent px-2 text-xs font-semibold shadow-none focus:ring-0 sm:h-10 sm:px-3 sm:text-sm">
-                        <SelectValue placeholder="Choose network" />
-                      </SelectTrigger>
+                      <SelectTrigger aria-label="Gambian mobile network" className="h-10 w-full"><SelectValue /></SelectTrigger>
                       <SelectContent>{NETWORKS.map((network) => <SelectItem key={network.prefix} value={network.prefix}>{network.name}{network.prefix !== "none" ? ` (${network.prefix})` : ""}</SelectItem>)}</SelectContent>
                     </Select>
-                    <div className="px-2 pb-2 sm:px-3">
-                      <Input type="tel" inputMode="numeric" autoComplete="tel-national" value={subscriberNumber} onChange={(event) => { setSubscriberNumber(event.target.value.replace(/\D/g, "").slice(0, 7)); setError(null); }} placeholder="7-digit number" maxLength={7} className="h-9 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 sm:text-lg" aria-label="Seven digit phone number" required />
-                    </div>
-                  </div>
+                  )}
+                  <Input type="tel" inputMode="numeric" autoComplete="tel-national" value={subscriberNumber}
+                    onChange={(event) => { setSubscriberNumber(event.target.value.replace(/\D/g, "").slice(0, selectedCountry.iso === "GM" ? 7 : selectedCountry.max)); setError(null); }}
+                    placeholder={selectedCountry.iso === "GM" ? "7-digit subscriber number" : "National phone number"}
+                    maxLength={selectedCountry.iso === "GM" ? 7 : selectedCountry.max} className="h-10" aria-label="National phone number" required />
                 </div>
-                <p className="text-xs leading-5 text-muted-foreground">Select the network linked to your account. Your number is saved on this device for faster sign-in.</p>
+                <p className="text-xs leading-5 text-muted-foreground">Choose your country and enter the national digits. The calling code is added automatically.</p>
               </fieldset>
             ) : (
               <div className="rounded-xl border border-[#b8d5c5] bg-[#f3f8f5] p-4">

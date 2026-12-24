@@ -163,7 +163,10 @@ export async function apiRequestJson<T>(
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message = readableErrorMessage(payload) || `Request failed (${response.status})`;
-    throw new Error(message);
+    const apiError = new Error(message) as Error & { status: number; data: unknown };
+    apiError.status = response.status;
+    apiError.data = payload;
+    throw apiError;
   }
   return payload as T;
 }

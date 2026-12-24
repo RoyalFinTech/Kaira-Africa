@@ -704,3 +704,13 @@ Work sequentially. Do not start Phase 3 until Phase 2's exit gate is satisfied. 
 ## 2026-12-24 — Phase 3 implementation started
 
 The user explicitly authorized proceeding to Phase 3 while deferring their Phase 2 laptop walkthrough until later (temporary internet access constraint). Phase 2 remains deployed and technically validated; hands-on user acceptance is pending, not claimed. Phase 3 active branch: `feat/phase-3-advanced-statistical-analysis`. Initial backend statistical analysis endpoint and test foundation added for descriptive summaries, sample variance/standard deviation, linear trend projections, amount/count correlation, privacy-suppressed optional CRM demographic distributions, and CRM field completeness. Work remains in progress; complete diagnostics, backtesting/uncertainty, sampling and quality-control capabilities, frontend UI, tests, CI and deployment before closing Phase 3.
+
+
+## 2026-12-24 — Mobile dropdown, statistical navigation and OTP-free registration
+
+- **PR #288 deployed:** commit `fe9467fc26b48f171204e69cc974f8843bb1d9c8`; frontend deployment `dep-dcmfb7q9lscs73f4np40` and API deployment `dep-dcmfb7q9lscs73f4nom0` are LIVE on exact SHA. Checks passed: typecheck/build, install/typecheck/build/test and Docker. Mobile dropdown scroll still needs real-device user acceptance.
+- Currency selector menus now have a bounded scrollable options viewport and touch-pan support. Statistical Analysis has a dedicated desktop-protected route `/statistical-analysis` and hamburger entry under DATA & FINANCE; Phase 3 panel remains on Data Intelligence.
+- **PR #289 pending:** temporary OTP-free signup for new numbers, explicit unverified phone state, PIN-first setup, duplicate phone rejection, rate limiting, legacy OTP recovery, and unchanged admin auth. Migration 0032 backfills existing OTP-verified accounts. CI and fresh PostgreSQL acceptance tests are still running; no merge or deployment claimed yet.
+- Security note: phone ownership for newly registered accounts is unverified until SMS verification is restored. Existing accounts cannot be claimed via phone entry alone. Do not disable legacy OTP recovery for accounts without PIN until an alternative recovery mechanism exists.
+
+- **International signup added to PR #289:** Gambia remains the default; remaining countries are alphabetically sorted. Calling code follows selected country; national number length is checked; PIN login accepts the same country selection. Includes Sierra Leone, Nigeria, US, Canada and the countries represented by the currency picker. Backend normalization stores the calling code and national digits separately. Gambia network prefixes remain selectable.

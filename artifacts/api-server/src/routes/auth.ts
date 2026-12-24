@@ -61,7 +61,7 @@ import {
 } from "../repositories/admin-password-resets";
 import { recordAuthEvent } from "../repositories/auth-audit";
 import { NotFoundError, BadRequestError, UnauthorizedError, ForbiddenError, HttpError } from "../lib/http-errors";
-import { normalizeGambianPhone } from "../lib/phone";
+import { normalizeInternationalPhone } from "../lib/phone";
 import { generateOtp, hashOtp, OTP_TTL_MINUTES, OTP_RESEND_COOLDOWN_SECONDS } from "../lib/otp";
 import { generateSessionToken, hashToken, hashResetToken, tokenKind } from "../lib/tokens";
 import { hashPassword, verifyPassword, validatePasswordComplexity } from "../lib/password";
@@ -99,7 +99,7 @@ const SetPinBody = z.object({
 function pinPhoneKey(req: Request): string {
   const raw = String((req.body as Record<string, unknown> | undefined)?.phoneNumber ?? "");
   try {
-    const { countryCode, number } = normalizeGambianPhone(raw);
+    const { countryCode, number } = normalizeInternationalPhone(raw);
     return `${countryCode}${number}`;
   } catch {
     // Invalid input still receives an IP-based limit; normalizing here must not
@@ -438,10 +438,10 @@ router.post(
   async (req, res) => {
     const parsed = PinLoginBody.safeParse(req.body);
     if (!parsed.success) {
-      throw new BadRequestError("Enter a valid Gambian phone number and six-digit PIN.");
+      throw new BadRequestError("Enter a valid international phone number and six-digit PIN.");
     }
     const { phoneNumber, pin } = parsed.data;
-    const { countryCode, number } = normalizeGambianPhone(phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(phoneNumber);
     const user = await getUserByPhone(countryCode, number);
     const validPin = Boolean(
       user?.pinHash && await verifyPin(user.pinHash, pin),
@@ -493,18 +493,64 @@ router.post(
 
 // ─── Phone + OTP (business users) ───────────────────────────────────────────
 
+// ─── Temporary OTP-free signup (new phone numbers only) ─────────────────────
+router.post(
+  "/auth/register-without-otp",
+  rateLimit({ scope: "signup_no_otp_ip", windowMs: 60 * 60 * 1000, max: 5, keyFn: ipKey, message: "Too many signup attempts from this device." }),
+  rateLimit({ scope: "signup_no_otp_phone", windowMs: 60 * 60 * 1000, max: 3, keyFn: requestBodyKey("phoneNumber"), message: "Too many signup attempts for this number." }),
+  async (req, res) => {
+    const parsed = z.object({ phoneNumber: z.string().min(1).max(32) }).safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError("Enter a valid international phone number.");
+    const { countryCode, number } = normalizeInternationalPhone(parsed.data.phoneNumber);
+    const existing = await getUserByPhone(countryCode, number);
+    if (existing?.pinHash) throw new HttpError(409, "pin_login_required", "This number already has an account. Sign in with your six-digit PIN.");
+    if (existing) throw new HttpError(409, "otp_recovery_required", "This number already has an account without a PIN. Use existing account recovery verification or contact support; a new account cannot be created with this number.");
+
+    let user: User;
+    try {
+      const [created] = await db.insert(users).values({
+        phoneCountryCode: countryCode, phoneNumber: number, role: "owner", status: "active", phoneVerifiedAt: null,
+      }).returning();
+      user = created;
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") throw new HttpError(409, "account_exists", "An account already uses this number. Please sign in instead.");
+      throw error;
+    }
+    const rawToken = generateSessionToken("usr");
+    await createUserSession({
+      userId: user.id, tokenHash: hashToken(rawToken),
+      expiresAt: new Date(Date.now() + USER_SESSION_TTL_MS),
+      userAgent: req.header("user-agent") ?? null, ipAddress: req.ip ?? null,
+    });
+    await recordAuthEvent({
+      actorType: "user", actorId: user.id, event: "signup_phone_unverified",
+      success: true, ipAddress: req.ip, userAgent: req.header("user-agent"),
+      metadata: { phone: `${countryCode}${number}`, verification: "pending" },
+    });
+    const refreshedUser = (await getUserById(user.id))!;
+    res.status(201).json({ token: rawToken, isNewUser: true, phoneVerified: false, user: await serializeUser(refreshedUser) });
+  },
+);
+
 router.post(
   "/auth/request-otp",
   rateLimit({ scope: "otp_request_ip", windowMs: 60 * 60 * 1000, max: 8, keyFn: ipKey, message: "Too many OTP requests from this device." }),
   rateLimit({ scope: "otp_request_phone", windowMs: 60 * 60 * 1000, max: 5, keyFn: requestBodyKey("phoneNumber"), message: "Too many OTP requests for this number." }),
   validate({ body: RequestOtpBody }),
   async (req, res) => {
-    const { countryCode, number } = normalizeGambianPhone(req.body.phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(req.body.phoneNumber);
 
     // Returning users with a configured PIN must use PIN sign-in instead of
     // receiving a fresh OTP on every visit. Accounts without a PIN can still
     // recover through verified SMS and configure one from their profile.
     const existingUser = await getUserByPhone(countryCode, number);
+    if (!existingUser) {
+      throw new HttpError(
+        410,
+        "otp_signup_disabled",
+        "SMS OTP is temporarily disabled for new registrations. Create your account first, then verify the number from account settings when available.",
+      );
+    }
     if (existingUser?.pinHash) {
       throw new HttpError(
         409,
@@ -563,7 +609,7 @@ router.post(
   rateLimit({ scope: "otp_verify_ip", windowMs: 15 * 60 * 1000, max: 10, keyFn: ipKey, message: "Too many attempts from this device." }),
   validate({ body: VerifyOtpBody }),
   async (req, res) => {
-    const { countryCode, number } = normalizeGambianPhone(req.body.phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(req.body.phoneNumber);
     const phoneKey = `${countryCode}${number}`;
 
     const otp = await getActiveOtp(countryCode, number);
@@ -598,6 +644,7 @@ router.post(
     await consumeOtp(otp.id);
 
     const { user, isNewUser } = await findOrCreateUserByPhone(countryCode, number);
+    if (!user.phoneVerifiedAt) await db.update(users).set({ phoneVerifiedAt: new Date() }).where(eq(users.id, user.id));
     await touchLastLogin(user.id);
 
     const rawToken = generateSessionToken("usr");

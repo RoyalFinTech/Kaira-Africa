@@ -154,6 +154,38 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
 
   await startTestServer();
 
+  // OTP requests are disabled for unknown numbers; signup does not require SMS.
+  const unknownOtpRequest = await request("/api/auth/request-otp", {
+    phoneNumber: `+220${randomPhone()}`,
+  });
+  assert.equal(unknownOtpRequest.status, 410);
+  await unknownOtpRequest.body?.cancel();
+
+  // OTP-free signup creates only a brand-new, explicitly unverified account.
+  const unverifiedPhone = randomPhone();
+  testPhoneNumbers.push(unverifiedPhone);
+  const signupResponse = await request("/api/auth/register-without-otp", {
+    phoneNumber: `+220${unverifiedPhone}`,
+  });
+  assert.equal(signupResponse.status, 201);
+  const signup = await signupResponse.json() as { token: string; user: { id: string; phone: string } };
+  assert.ok(signup.token.startsWith("usr_"));
+  testUserIds.push(signup.user.id);
+  assert.equal(signup.user.phone, `+220${unverifiedPhone}`);
+  const [unverifiedUser] = await db.select({
+    phoneVerifiedAt: users.phoneVerifiedAt,
+  }).from(users).where(eq(users.id, signup.user.id));
+  assert.equal(unverifiedUser?.phoneVerifiedAt, null);
+  const duplicateSignup = await request("/api/auth/register-without-otp", {
+    phoneNumber: `+220${unverifiedPhone}`,
+  });
+  assert.equal(duplicateSignup.status, 409);
+  const duplicateError = await duplicateSignup.json() as { error?: { code?: string } };
+  assert.equal(duplicateError.error?.code, "otp_recovery_required");
+  const recoveryOtp = await request("/api/auth/request-otp", { phoneNumber: `+220${unverifiedPhone}` });
+  assert.equal(recoveryOtp.status, 200);
+  await recoveryOtp.body?.cancel();
+
   // Expired codes do not create users or sessions.
   const expiredPhone = randomPhone();
   testPhoneNumbers.push(expiredPhone);
@@ -251,6 +283,9 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
   assert.equal(verified.user.role, "owner");
   assert.equal(verified.user.businessId, null);
   testUserIds.push(verified.user.id);
+  const [otpVerifiedUser] = await db.select({ phoneVerifiedAt: users.phoneVerifiedAt })
+    .from(users).where(eq(users.id, verified.user.id));
+  assert.ok(otpVerifiedUser?.phoneVerifiedAt, "successful OTP verification marks the phone verified");
 
   const [consumedOtp] = await db
     .select({ consumedAt: otpVerifications.consumedAt })
@@ -310,6 +345,13 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
   assert.notEqual(afterPinChange.pinHash, afterPinSetup.pinHash);
   assert.equal(await verifyPin(afterPinChange.pinHash, firstPin), false);
   assert.equal(await verifyPin(afterPinChange.pinHash, "739251"), true);
+
+  const noOtpSignupForPinAccount = await request("/api/auth/register-without-otp", {
+    phoneNumber: phoneKey,
+  });
+  assert.equal(noOtpSignupForPinAccount.status, 409);
+  const pinAccountSignupError = await noOtpSignupForPinAccount.json() as { error?: { code?: string } };
+  assert.equal(pinAccountSignupError.error?.code, "pin_login_required");
 
   // Returning users with a configured PIN must use PIN login, not get a
   // newly issued OTP. This branch exits before the SMS provider is called.
