@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { crossRate,convertFxAmount } from "../src/services/fx-rates.service";
+import { crossRate,convertFxAmount } from "../src/lib/fx-conversion";
 
 test("cross rates derive correctly from a shared USD base",()=>{
  assert.equal(crossRate({USD:1,EUR:.9,NGN:1500},"NGN","EUR"),.9/1500);

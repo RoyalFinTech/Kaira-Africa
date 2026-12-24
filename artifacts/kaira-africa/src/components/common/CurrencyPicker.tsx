@@ -89,5 +89,5 @@ const GLOBAL:CurrencyPickerOption[]=[
 {value:"SGD",flag:"🇸🇬",label:"SGD — Singapore dollar"} ,
 {value:"HKD",flag:"🇭🇰",label:"HKD — Hong Kong dollar"} ,
 ];
-export const COMMON_CURRENCIES:CurrencyPickerOption[]=AFRICAN;
+export const COMMON_CURRENCIES:CurrencyPickerOption[]=[...AFRICAN,...GLOBAL];
 export const TRANSACTION_CURRENCIES:CurrencyPickerOption[]=[...AFRICAN,...GLOBAL];

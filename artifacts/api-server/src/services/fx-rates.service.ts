@@ -2,6 +2,7 @@ import { and, desc, eq, lte } from "drizzle-orm";
 import { db, fxRateSnapshots, type FxRateSnapshot } from "@workspace/db";
 import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
 import { HttpError } from "../lib/http-errors";
+import { logger } from "../lib/logger";
 
 const PROVIDER = "ExchangeRate-API Open Access";
 const PROVIDER_URL = "https://open.er-api.com/v6/latest/USD";
@@ -12,19 +13,7 @@ type ProviderPayload = {
 };
 export type FxSnapshotResult={snapshot:FxRateSnapshot;stale:boolean};
 
-export function crossRate(rates:Record<string,number>,from:string,to:string):number|null{
- const source=rates[from],target=rates[to];
- if(!Number.isFinite(source)||source<=0||!Number.isFinite(target)||target<=0)return null;
- const rate=target/source;
- return Number.isFinite(rate)&&rate>0?rate:null;
-}
-export function convertFxAmount(amount:number,rate:number,targetCurrency:string):number{
- if(!Number.isFinite(amount)||amount<0||!Number.isFinite(rate)||rate<=0)throw new Error("Invalid amount or exchange rate.");
- const exponent=targetCurrency==="XAF"||targetCurrency==="XOF"||targetCurrency==="BIF"||targetCurrency==="DJF"||targetCurrency==="GNF"||targetCurrency==="KMF"||targetCurrency==="RWF"||targetCurrency==="UGX"||targetCurrency==="JPY"?0:2;
- const minor=Math.round(amount*rate*10**exponent);
- if(!Number.isSafeInteger(minor))throw new Error("Converted amount exceeds safe monetary precision.");
- return minor/10**exponent;
-}
+import { crossRate,convertFxAmount } from "../lib/fx-conversion";
 async function fetchProviderSnapshot():Promise<FxRateSnapshot>{
  const response=await fetch(PROVIDER_URL,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new HttpError(503,"fx_provider_unavailable","The exchange-rate provider is temporarily unavailable.");
@@ -69,5 +58,5 @@ export async function getHistoricalFxSnapshot(date:string):Promise<FxRateSnapsho
  return row;
 }
 export async function refreshFxRatesIfDue():Promise<void>{
- try{await getLatestFxSnapshot();}catch(error){/* startup must remain healthy when the optional external feed is down */ void error;}
+ try{await getLatestFxSnapshot();}catch(error){logger.warn({error:error instanceof Error?error.message:"unknown"},"FX snapshot refresh did not complete; cached rates remain subject to the stale-rate policy");}
 }
