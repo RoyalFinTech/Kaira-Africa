@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { Activity, Calculator } from "lucide-react";
+import { Activity, Calculator, FileSpreadsheet, FileText } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiRequestBlob } from "@/lib/api-client";
 import { calculateSubgroupChart, parseSubgroups } from "./subgroup-control-chart";
 import type { SubgroupChartResult } from "./subgroup-control-chart";
 
@@ -16,8 +17,59 @@ export function SubgroupControlChartPanel(){
  const [raw,setRaw]=useState(initial);
  const [result,setResult]=useState<SubgroupChartResult|null>(null);
  const [error,setError]=useState("");
+ const [exporting,setExporting]=useState<"pdf"|"xlsx"|null>(null);
+ const [exportError,setExportError]=useState("");
  const groups=useMemo(()=>parseSubgroups(raw),[raw]);
  const calculate=()=>{setError("");try{setResult(calculateSubgroupChart(groups,kind));}catch(e){setResult(null);setError(e instanceof Error?e.message:"Unable to calculate subgroup chart.");}};
+ const exportResult=async(format:"pdf"|"xlsx")=>{
+  if(!result)return;
+  setExporting(format);setExportError("");
+  try{
+   const labels=result.points.map(point=>point.label);
+   const repeated=(value:number)=>labels.map(()=>value);
+   const meanValues=result.points.map(point=>point.mean);
+   const dispersionValues=result.points.map(point=>point.dispersion);
+   const meanLimits=result.meanLimits,dispersionLimits=result.dispersionLimits;
+   const limitRows=result.points.map(point=>[
+    point.label,point.mean,point.dispersion,
+    meanLimits.control.lower,meanLimits.warning.lower,meanLimits.center,meanLimits.warning.upper,meanLimits.control.upper,
+    dispersionLimits.control.lower,dispersionLimits.warning.lower,dispersionLimits.center,dispersionLimits.warning.upper,dispersionLimits.control.upper
+   ]);
+   const tables=[
+    {name:"Subgroup chart observations and limits",columns:["Subgroup","Mean","Range or sample SD","X-bar LCL","X-bar LWL","X-bar CL","X-bar UWL","X-bar UCL","Variability LCL","Variability LWL","Variability CL","Variability UWL","Variability UCL"],rows:limitRows},
+    {name:"Signal review",columns:["Chart","Rule","Subgroups","Review note"],rows:result.signals.map(item=>[item.chart,item.signal.rule,item.signal.indices.join(", "),item.signal.message])}
+   ];
+   const charts=[
+    {title:"X-bar subgroup means",type:"line" as const,labels,series:[
+     {name:"Subgroup mean",values:meanValues},{name:"UCL",values:repeated(meanLimits.control.upper)},{name:"UWL",values:repeated(meanLimits.warning.upper)},{name:"Centre",values:repeated(meanLimits.center)},{name:"LWL",values:repeated(meanLimits.warning.lower)},{name:"LCL",values:repeated(meanLimits.control.lower)}
+    ]},
+    {title:kind==="xbar-r"?"Subgroup ranges":"Subgroup sample standard deviations",type:"line" as const,labels,series:[
+     {name:kind==="xbar-r"?"Range":"Sample SD",values:dispersionValues},{name:"UCL",values:repeated(dispersionLimits.control.upper)},{name:"UWL",values:repeated(dispersionLimits.warning.upper)},{name:"Centre",values:repeated(dispersionLimits.center)},{name:"LWL",values:repeated(dispersionLimits.warning.lower)},{name:"LCL",values:repeated(dispersionLimits.control.lower)}
+    ]}
+   ];
+   const generatedAt=new Date().toISOString();
+   const day=generatedAt.slice(0,10);
+   const summary=[
+    "Manual subgroup worksheet; observations were entered by the user and are not fetched from Kaira Africa business records.",
+    "Chart method: "+result.method,
+    "Subgroup count: "+result.points.length+"; subgroup size: "+result.subgroupSize+".",
+    "Within-subgroup sigma estimate: "+result.sigmaEstimate+".",
+    "Signals detected: "+result.signals.length+"."
+   ];
+   const recommendations=result.signals.map(item=>item.chart+" — "+item.signal.rule+" at subgroups "+item.signal.indices.join(", ")+": "+item.signal.message);
+   recommendations.push("Signals are investigation prompts, not proof of assignable causes or automatic process diagnoses.");
+   recommendations.push("Control limits assume independent, representative rational subgroups and an adequately stable process. Warning limits use an approximate two-sigma calculation.");
+   const blob=await apiRequestBlob("/reports/export/"+format,{
+    title:"Kaira Africa "+(kind==="xbar-r"?"X-bar/R":"X-bar/S")+" Subgroup Control Chart",
+    generatedAt,filters:{startDate:day,endDate:day,timezone:"Africa/Banjul",currency:"N/A"},
+    summary,tables,charts,recommendations
+   });
+   const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+   anchor.href=url;anchor.download="kaira-africa-"+kind+"-subgroup-control-chart."+format;
+   document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  }catch(e){setExportError(e instanceof Error?e.message:"Unable to export subgroup worksheet.");}
+  finally{setExporting(null);}
+ };
  return <Card className="border-primary/20">
   <CardHeader><CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary"/> Subgroup control charts</CardTitle><CardDescription>Use repeated measurements collected under comparable conditions within each subgroup. Enter 8–100 equal-sized subgroups, with 2–10 observations in each.</CardDescription></CardHeader>
   <CardContent className="space-y-4">
@@ -28,10 +80,11 @@ export function SubgroupControlChartPanel(){
    {error&&<p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
    {result&&<div className="space-y-4">
     <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Subgroup size</p><p className="font-semibold">{result.subgroupSize}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Subgroups</p><p className="font-semibold">{result.points.length}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Within-subgroup sigma estimate</p><p className="font-semibold tabular-nums">{fmt(result.sigmaEstimate)}</p></div></div>
-    <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[560px] text-sm"><thead className="bg-muted/60"><tr><th className="px-3 py-2 text-left">Subgroup</th><th className="px-3 py-2 text-right">Mean</th><th className="px-3 py-2 text-right">{kind==="xbar-r"?"Range":"Sample SD"}</th></tr></thead><tbody>{result.points.map((point,index)=><tr key={point.label+"-"+index} className="border-t"><td className="px-3 py-2">{point.label}</td><td className="px-3 py-2 text-right tabular-nums">{fmt(point.mean)}</td><td className="px-3 py-2 text-right tabular-nums">{fmt(point.dispersion)}</td></tr>)}</tbody></table></div>
+    <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[560px] text-sm"><caption className="sr-only">Subgroup observations supporting both control charts</caption><thead className="bg-muted/60"><tr><th scope="col" className="px-3 py-2 text-left">Subgroup</th><th scope="col" className="px-3 py-2 text-right">Mean</th><th scope="col" className="px-3 py-2 text-right">{kind==="xbar-r"?"Range":"Sample SD"}</th></tr></thead><tbody>{result.points.map((point,index)=><tr key={point.label+"-"+index} className="border-t"><th scope="row" className="px-3 py-2 text-left font-medium">{point.label}</th><td className="px-3 py-2 text-right tabular-nums">{fmt(point.mean)}</td><td className="px-3 py-2 text-right tabular-nums">{fmt(point.dispersion)}</td></tr>)}</tbody></table></div>
     <Chart title="X-bar chart" data={result.points.map(p=>({label:p.label,value:p.mean}))} center={result.meanLimits.center} warning={result.meanLimits.warning} control={result.meanLimits.control} seriesKey="value"/>
     <Chart title={kind==="xbar-r"?"R chart":"S chart"} data={result.points.map(p=>({label:p.label,value:p.dispersion}))} center={result.dispersionLimits.center} warning={result.dispersionLimits.warning} control={result.dispersionLimits.control} seriesKey="value"/>
     <div className="rounded-lg border p-3"><h4 className="mb-2 text-sm font-semibold">Signal review</h4>{result.signals.length?<ul className="space-y-2 text-sm">{result.signals.map((item,index)=><li key={item.chart+item.signal.rule+index} className="rounded-md bg-amber-500/5 p-2"><strong>{item.chart} · {item.signal.rule}</strong><p className="text-xs text-muted-foreground">Subgroups {item.signal.indices.join(", ")}. {item.signal.message}</p></li>)}</ul>:<p className="text-sm text-muted-foreground">No implemented control-limit or supplementary run-rule signals were detected. Continue monitoring; absence of a signal does not prove process stability.</p>}</div>
+    <div className="flex flex-wrap items-center gap-2 border-t pt-3"><Button size="sm" onClick={()=>void exportResult("pdf")} disabled={exporting!==null}><FileText className="mr-2 h-4 w-4"/>{exporting==="pdf"?"Creating PDF…":"Export PDF"}</Button><Button size="sm" variant="outline" onClick={()=>void exportResult("xlsx")} disabled={exporting!==null}><FileSpreadsheet className="mr-2 h-4 w-4"/>{exporting==="xlsx"?"Creating Excel…":"Export Excel"}</Button>{exportError&&<p role="alert" className="w-full text-xs text-destructive">{exportError}</p>}</div>
     <p className="text-xs text-muted-foreground">{result.method} Warning limits use an approximate two-sigma calculation. Limits assume independent, representative rational subgroups and an adequately stable process. Signals are prompts for investigation, not proof of assignable causes.</p>
    </div>}
   </CardContent>
