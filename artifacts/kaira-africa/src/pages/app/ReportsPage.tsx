@@ -74,21 +74,7 @@ export default function ReportsPage() {
   };
 
   const handleExport = async (report: (typeof reports)[number], format: 'pdf' | 'xlsx') => {
-    const today = new Date().toISOString().slice(0, 10);
-    const start = new Date();
-    start.setUTCDate(1);
-    const startDate = start.toISOString().slice(0, 10);
-    const body = {
-      title: report.name,
-      generatedAt: report.generatedAt || new Date().toISOString(),
-      filters: { startDate, endDate: today, timezone: 'Africa/Banjul', currency: 'ALL' },
-      summary: [report.description, 'Report type: ' + report.type, 'Period: ' + (report.period || 'not specified'), 'Status: ' + report.status],
-      tables: [{ name: 'Report details', columns: ['Field', 'Value'], rows: [['Report name', report.name], ['Report type', report.type], ['Period', report.period || 'not specified'], ['Generated at', report.generatedAt || 'not available'], ['Description', report.description]] }],
-      charts: [],
-      recommendations: ['Use the Data Intelligence workspace for the full statistical, demographic and chart-rich analysis report.']
-    };
-    try {
-      const blob = await apiRequestBlob('/reports/export/' + format, body);
+    try {\n      const blob = await apiRequestBlob('/reports/' + report.id + '/export/' + format);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
