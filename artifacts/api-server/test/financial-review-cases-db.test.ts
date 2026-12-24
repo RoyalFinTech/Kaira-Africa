@@ -40,6 +40,20 @@ async function createOwner() {
   return { user, business, token };
 }
 
+async function createReviewer(businessId: string) {
+  const [user] = await db.insert(users).values({
+    phoneCountryCode: "+220", phoneNumber: phoneNumber(), role: "admin", businessId,
+  }).returning({ id: users.id });
+  userIds.push(user.id);
+  const token = generateSessionToken("usr");
+  await createUserSession({
+    userId: user.id, tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    userAgent: "kaira-phase4-case-reviewer-ci", ipAddress: "127.0.0.1",
+  });
+  return { user, token };
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json());
@@ -85,6 +99,7 @@ test("financial exception cases support tenant-safe assignment, evidence, approv
 }, async () => {
   const owner = await createOwner();
   const outsider = await createOwner();
+  const reviewer = await createReviewer(owner.business.id);
   const [tx] = await db.insert(transactions).values({
     businessId: owner.business.id, reference: `CI-CASE-${owner.business.id}`,
     amountMinor: 12500, currency: "GMD", type: "payment",
@@ -156,8 +171,14 @@ test("financial exception cases support tenant-safe assignment, evidence, approv
   const commentsBody = await comments.json() as { comments: Array<{ id: string }> };
   assert.equal(commentsBody.comments.length, 1);
 
-  const resolved = await request(`cases/${caseId}/resolve`, owner.token, "POST", {
-    decision: "resolved", reason: "Evidence was reviewed and the exception was explained; no source correction was required.",
+  const selfApproval = await request(`cases/${caseId}/resolve`, owner.token, "POST", {
+    decision: "resolved", reason: "Creator cannot approve their own exception case.",
+  });
+  assert.equal(selfApproval.status, 409);
+  await selfApproval.body?.cancel();
+
+  const resolved = await request(`cases/${caseId}/resolve`, reviewer.token, "POST", {
+    decision: "resolved", reason: "Independent reviewer verified the evidence; no source correction was required.",
   });
   assert.equal(resolved.status, 200);
   const resolvedBody = await resolved.json() as { reviewCase: { status: string; resolutionReason: string }; financialRecordsModified: boolean };

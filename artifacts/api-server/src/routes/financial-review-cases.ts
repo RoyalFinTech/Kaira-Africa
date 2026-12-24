@@ -313,7 +313,7 @@ router.post(
     try {
       await client.query("BEGIN");
       const found = await client.query(
-        `SELECT id, status, severity, title, resolution_reason AS "resolutionReason"
+        `SELECT id, status, created_by AS "createdBy", severity, title, resolution_reason AS "resolutionReason"
            FROM financial_review_cases
           WHERE business_id = $1 AND id = $2
           FOR UPDATE`,
@@ -323,10 +323,14 @@ router.post(
         await client.query("ROLLBACK");
         return res.status(404).json({ error: "Review case not found in this business." });
       }
-      const before = found.rows[0] as { status: string };
+      const before = found.rows[0] as { status: string; createdBy: string };
       if (before.status !== "pending_approval") {
         await client.query("ROLLBACK");
         return res.status(409).json({ error: "Move the case to pending approval before resolving or dismissing it." });
+      }
+      if (before.createdBy === req.user!.id) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "The case creator cannot approve or dismiss their own case. A different owner/admin must make the final decision." });
       }
       const updated = await client.query(
         `UPDATE financial_review_cases
