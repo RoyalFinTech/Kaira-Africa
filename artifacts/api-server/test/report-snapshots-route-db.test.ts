@@ -5,7 +5,8 @@ import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
 import { businesses, db, pool, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
-import reportsRouter from "../src/routes/reports";\nimport reportExportsRouter from "../src/routes/report-exports";
+import reportsRouter from "../src/routes/reports";
+import reportExportsRouter from "../src/routes/report-exports";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
@@ -37,7 +38,8 @@ async function createOwner() {
 async function startServer() {
   const app = express();
   app.use(express.json());
-  app.use("/api", reportsRouter);\n  app.use("/api", reportExportsRouter);
+  app.use("/api", reportsRouter);
+  app.use("/api", reportExportsRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -129,7 +131,8 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
 
   const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.reportId, report.id));
   assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "xlsx"]);
-\n  const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
+
+  const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
   assert.equal(outsiderResponse.status, 404);
   await outsiderResponse.body?.cancel();
 

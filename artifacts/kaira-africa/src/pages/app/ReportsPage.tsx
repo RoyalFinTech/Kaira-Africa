@@ -74,7 +74,8 @@ export default function ReportsPage() {
   };
 
   const handleExport = async (report: (typeof reports)[number], format: 'pdf' | 'xlsx') => {
-    try {\n      const blob = await apiRequestBlob('/reports/' + report.id + '/export/' + format);
+    try {
+      const blob = await apiRequestBlob('/reports/' + report.id + '/export/' + format);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
