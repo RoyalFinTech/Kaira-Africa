@@ -1002,10 +1002,10 @@ try {
   assert.ok(pinLogoStats.visibleWidth >= 100 && pinLogoStats.visibleHeight >= 40, 'Kaira logo must be clearly visible in the PIN card: ' + JSON.stringify(pinLogoStats));
   await pinPage.getByLabel('Six-digit sign-in PIN').waitFor({ state: 'visible', timeout: 10_000 });
   console.log('CENTERED PIN CARD AND SIX-DIGIT INPUT VERIFIED:', JSON.stringify(pinLogoStats));
-  const networkSelector = pinPage.getByRole('combobox', { name: 'Mobile network' });
+  const networkSelector = pinPage.getByRole('combobox', { name: 'Gambian mobile network' });
   await networkSelector.click();
   await pinPage.getByRole('option', { name: /Africell/ }).click();
-  const phoneInput = pinPage.getByLabel('Seven digit phone number');
+  const phoneInput = pinPage.getByLabel('National phone number');
   await phoneInput.fill('1234567');
   await pinPage.getByLabel('Six-digit sign-in PIN').fill('482951');
 
@@ -1024,7 +1024,7 @@ try {
   await pinPage.getByPlaceholder('*******').fill('1234567');
   await pinPage.getByRole('button', { name: 'Continue' }).click();
   await pinPage.waitForURL((url) => url.pathname === '/login/pin', { timeout: 10_000 });
-  assert.equal(await pinPage.getByLabel('Seven digit phone number').count(), 0, 'Returning-user PIN screen should not require re-entering the phone number');
+  assert.equal(await pinPage.getByLabel('National phone number').count(), 0, 'Returning-user PIN screen should not require re-entering the phone number');
   assert.equal(await pinPage.getByTestId('remembered-pin-phone').innerText(), 'Account ending •••• 4567', 'Returning-user PIN screen must mask the remembered phone number');
   assert.equal(await pinPage.getByRole('heading', { name: /verification code/i }).count(), 0, 'Returning user with PIN must skip the OTP screen');
   await pinPage.getByLabel('Six-digit sign-in PIN').fill('482951');
