@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Calculator, Sigma, Percent, FlaskConical, Gauge } from "lucide-react";
+import { Calculator } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
