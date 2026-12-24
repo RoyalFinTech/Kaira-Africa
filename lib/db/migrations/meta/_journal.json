@@ -35,6 +35,7 @@
     {"idx":30,"version":"7","when":1798118400000,"tag":"0030_safe_staged_data_imports","breakpoints":true},
     {"idx":31,"version":"7","when":1798119000000,"tag":"0031_fx_rate_snapshots","breakpoints":true},
     {"idx":32,"version":"7","when":1798119600000,"tag":"0032_temporary_otp_free_signup","breakpoints":true},
-    {"idx":33,"version":"7","when":1798123200000,"tag":"0033_financial_reconciliation_audit","breakpoints":true}
+    {"idx":33,"version":"7","when":1798123200000,"tag":"0033_financial_reconciliation_audit","breakpoints":true},
+    {"idx":34,"version":"7","when":1798126800000,"tag":"0034_financial_duplicate_reviews","breakpoints":true}
   ]
 }
