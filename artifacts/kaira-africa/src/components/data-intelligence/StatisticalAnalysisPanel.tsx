@@ -5,6 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { apiRequestJson } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { StatisticalProcessControlPanel } from "./StatisticalProcessControlPanel";
 
 type Forecast = { periodsAhead:number; value:number; lower95:number|null; upper95:number|null };
 type Analysis = {
@@ -25,7 +26,7 @@ export function StatisticalAnalysisPanel() {
   const [months,setMonths]=useState(12);
   const query=useQuery({queryKey:["data-intelligence","statistical-analysis",months],queryFn:()=>apiRequestJson<Analysis>(`/analytics/statistical-analysis?months=${months}`),staleTime:60_000});
   const data=query.data;
-  return <section className="space-y-4" aria-labelledby="statistical-analysis-heading">
+  return <section className="space-y-4" aria-labelledby="statistical-analysis-heading">\n    <StatisticalProcessControlPanel />
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 id="statistical-analysis-heading" className="text-lg font-semibold flex items-center gap-2"><Sigma className="h-5 w-5 text-primary"/> Phase 3 · Advanced Statistical Analysis</h2><p className="text-sm text-muted-foreground">Transparent descriptive statistics, time-series diagnostics and review flags.</p></div>
       <div className="flex gap-2" role="group" aria-label="Statistical analysis period">{[6,12,24,36].map(value=><Button key={value} size="sm" variant={months===value?"default":"outline"} onClick={()=>setMonths(value)}>{value} months</Button>)}</div>
