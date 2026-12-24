@@ -163,7 +163,7 @@ export default function PhoneAuthPage() {
 
           <div>
             <h2 className="font-display text-3xl font-bold text-white leading-tight mb-3">
-              <GambiaFlag width={30} height={20} className="mr-2 align-middle" /> Built for<br />Africa and the world
+              <span className="mr-2 align-middle" aria-hidden="true">🇬🇲</span> Built for<br />Africa and the world
             </h2>
             <p className="text-sidebar-foreground/70 text-base leading-relaxed">
               {BRAND.tagline}
