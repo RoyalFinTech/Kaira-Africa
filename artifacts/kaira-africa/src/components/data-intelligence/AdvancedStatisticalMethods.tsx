@@ -4,13 +4,13 @@ import { apiRequestBlob } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const parse = (s:string) => s.split(/[\\s,;]+/).filter(Boolean).map(Number);
+const parse = (s:string) => s.split(/[\s,;]+/).filter(Boolean).map(Number);
 const valid = (a:number[]) => a.length>0 && a.every(Number.isFinite);
 const mean = (a:number[]) => a.reduce((x,y)=>x+y,0)/a.length;
 const variance = (a:number[]) => a.length>1?a.reduce((s,x)=>s+(x-mean(a))**2,0)/(a.length-1):null;
 const erf = (x:number) => { const sign=x<0?-1:1,z=Math.abs(x),t=1/(1+0.3275911*z); return sign*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-z*z)); };
 const normalCdf = (z:number) => (1+erf(z/Math.SQRT2))/2;
-const logGamma = (z:number) => { const p=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7]; if(z<0.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z); let x=0.9999999999998099; const q=z-1; p.forEach((v,i)=>x+=v/(q+i+1)); const t=q+7.5; return 0.5*Math.log(2*Math.PI)+(q+0.5)*Math.log(t)-t+Math.log(x); };
+const logGamma = (z:number): number => { const p=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7]; if(z<0.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z); let x=0.9999999999998099; const q=z-1; p.forEach((v,i)=>x+=v/(q+i+1)); const t=q+7.5; return 0.5*Math.log(2*Math.PI)+(q+0.5)*Math.log(t)-t+Math.log(x); };
 const betaCf=(a:number,b:number,x:number)=>{const max=200,eps=3e-14,fp=1e-300;let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<fp)d=fp;d=1/d;let h=d;for(let m=1;m<=max;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<fp)d=fp;c=1+aa/c;if(Math.abs(c)<fp)c=fp;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<fp)d=fp;c=1+aa/c;if(Math.abs(c)<fp)c=fp;d=1/d;const delta=d*c;h*=delta;if(Math.abs(delta-1)<eps)break;}return h;};
 const regBeta=(x:number,a:number,b:number)=>{if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(logGamma(a+b)-logGamma(a)-logGamma(b)+a*Math.log(x)+b*Math.log1p(-x));return x<(a+1)/(a+b+2)?bt*betaCf(a,b,x)/a:1-bt*betaCf(b,a,1-x)/b;};
 const tCdf=(t:number,df:number)=>{const x=df/(df+t*t),tail=0.5*regBeta(x,df/2,0.5);return t>=0?1-tail:tail;};
