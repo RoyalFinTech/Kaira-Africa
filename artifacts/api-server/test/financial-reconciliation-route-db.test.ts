@@ -72,6 +72,15 @@ after(async () => {
   try {
     if (server) await new Promise<void>((resolve, reject) =>
       server!.close(error => error ? reject(error) : resolve()));
+    for (const businessId of businessIds) {
+      await pool.query(
+        `UPDATE financial_reconciliation_links
+            SET reversed_at = now(), reversed_by = created_by,
+                reversal_reason = 'CI fixture cleanup'
+          WHERE business_id = $1 AND reversed_at IS NULL AND created_by IS NOT NULL`,
+        [businessId],
+      );
+    }
     for (const id of userIds) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
     for (const id of businessIds) await db.delete(businesses).where(eq(businesses.id, id));
     for (const id of userIds) await db.delete(users).where(eq(users.id, id));
@@ -141,6 +150,23 @@ test("explicit reconciliation links are exact, tenant-scoped, reversible and aud
   assert.equal(eventBody.events.length, 2);
   assert.ok(eventBody.events.every(event => event.eventType === "reconciliation_link_created" && event.afterState));
   assert.equal(eventBody.immutable, true);
+
+  await assert.rejects(
+    pool.query("UPDATE transactions SET amount_minor = 1001 WHERE id = $1", [tx.id]),
+    /Reverse active reconciliation links|reconciliation/i,
+  );
+  await assert.rejects(
+    pool.query("UPDATE daily_ledger_entries SET amount_minor = 601 WHERE id = $1", [ledgerA.id]),
+    /Reverse active reconciliation links|reconciliation/i,
+  );
+  await assert.rejects(
+    pool.query("UPDATE financial_reconciliation_links SET amount_minor = 601 WHERE id = $1", [firstBody.link.id]),
+    /immutable|one-time reversal/i,
+  );
+  await assert.rejects(
+    pool.query("DELETE FROM financial_reconciliation_links WHERE id = $1", [firstBody.link.id]),
+    /cannot be deleted|reverse the link/i,
+  );
 
   const reversed = await request(`links/${firstBody.link.id}/reverse`, owner.token, "POST", {
     reason: "Original receipt was entered against the wrong till",

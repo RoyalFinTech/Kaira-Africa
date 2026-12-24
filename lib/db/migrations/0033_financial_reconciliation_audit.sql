@@ -77,3 +77,105 @@ DROP TRIGGER IF EXISTS financial_audit_events_immutable ON financial_audit_event
 CREATE TRIGGER financial_audit_events_immutable
   BEFORE UPDATE OR DELETE ON financial_audit_events
   FOR EACH ROW EXECUTE FUNCTION prevent_financial_audit_event_mutation();
+
+-- Active reconciliation allocations freeze the financial identity of source rows.
+-- A reviewer must reverse the link before changing/deleting either source.
+CREATE OR REPLACE FUNCTION prevent_active_reconciliation_source_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF TG_TABLE_NAME = 'transactions' AND EXISTS (
+      SELECT 1 FROM financial_reconciliation_links
+       WHERE business_id = OLD.business_id AND transaction_id = OLD.id AND reversed_at IS NULL
+    ) THEN
+      RAISE EXCEPTION 'Reverse active reconciliation links before deleting a transaction'
+        USING ERRCODE = '55000';
+    END IF;
+    IF TG_TABLE_NAME = 'daily_ledger_entries' AND EXISTS (
+      SELECT 1 FROM financial_reconciliation_links
+       WHERE business_id = OLD.business_id AND ledger_entry_id = OLD.id AND reversed_at IS NULL
+    ) THEN
+      RAISE EXCEPTION 'Reverse active reconciliation links before deleting a ledger entry'
+        USING ERRCODE = '55000';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  IF TG_TABLE_NAME = 'transactions' AND EXISTS (
+    SELECT 1 FROM financial_reconciliation_links
+     WHERE business_id = OLD.business_id AND transaction_id = OLD.id AND reversed_at IS NULL
+  ) AND (
+    NEW.business_id IS DISTINCT FROM OLD.business_id OR
+    NEW.amount_minor IS DISTINCT FROM OLD.amount_minor OR
+    NEW.currency IS DISTINCT FROM OLD.currency OR
+    NEW.status IS DISTINCT FROM OLD.status
+  ) THEN
+    RAISE EXCEPTION 'Reverse active reconciliation links before changing transaction amount, currency, business or status'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF TG_TABLE_NAME = 'daily_ledger_entries' AND EXISTS (
+    SELECT 1 FROM financial_reconciliation_links
+     WHERE business_id = OLD.business_id AND ledger_entry_id = OLD.id AND reversed_at IS NULL
+  ) AND (
+    NEW.business_id IS DISTINCT FROM OLD.business_id OR
+    NEW.amount_minor IS DISTINCT FROM OLD.amount_minor OR
+    NEW.currency IS DISTINCT FROM OLD.currency OR
+    NEW.status IS DISTINCT FROM OLD.status
+  ) THEN
+    RAISE EXCEPTION 'Reverse active reconciliation links before changing ledger amount, currency, business or status'
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS transactions_reconciliation_source_guard ON transactions;
+CREATE TRIGGER transactions_reconciliation_source_guard
+  BEFORE UPDATE OR DELETE ON transactions
+  FOR EACH ROW EXECUTE FUNCTION prevent_active_reconciliation_source_mutation();
+
+DROP TRIGGER IF EXISTS daily_ledger_reconciliation_source_guard ON daily_ledger_entries;
+CREATE TRIGGER daily_ledger_reconciliation_source_guard
+  BEFORE UPDATE OR DELETE ON daily_ledger_entries
+  FOR EACH ROW EXECUTE FUNCTION prevent_active_reconciliation_source_mutation();
+
+-- A link is immutable except for one transition from active to reversed.
+CREATE OR REPLACE FUNCTION protect_financial_reconciliation_link()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    -- Permit FK-driven cleanup only when a source/business row is being
+    -- deleted after all active allocations have first been reversed.
+    IF pg_trigger_depth() <= 1 THEN
+      RAISE EXCEPTION 'Financial reconciliation links cannot be deleted; reverse the link instead'
+        USING ERRCODE = '55000';
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  IF OLD.reversed_at IS NOT NULL OR NEW.reversed_at IS NULL OR NEW.reversed_by IS NULL
+     OR NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.business_id IS DISTINCT FROM OLD.business_id
+     OR NEW.transaction_id IS DISTINCT FROM OLD.transaction_id
+     OR NEW.ledger_entry_id IS DISTINCT FROM OLD.ledger_entry_id
+     OR NEW.amount_minor IS DISTINCT FROM OLD.amount_minor
+     OR NEW.currency IS DISTINCT FROM OLD.currency
+     OR NEW.created_by IS DISTINCT FROM OLD.created_by
+     OR NEW.reason IS DISTINCT FROM OLD.reason
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'Reconciliation links are immutable; only a one-time reversal is allowed'
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS financial_reconciliation_links_protected ON financial_reconciliation_links;
+CREATE TRIGGER financial_reconciliation_links_protected
+  BEFORE UPDATE OR DELETE ON financial_reconciliation_links
+  FOR EACH ROW EXECUTE FUNCTION protect_financial_reconciliation_link();
