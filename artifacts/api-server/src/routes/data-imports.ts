@@ -180,11 +180,17 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       const supportedCurrency = SUPPORTED_CURRENCY_CODES.includes(currency as typeof SUPPORTED_CURRENCY_CODES[number]);
       if (!supportedCurrency) errors.push("currency must be a supported ISO 4217 currency code.");
       const exponent = supportedCurrency ? CURRENCY_MINOR_UNIT_EXPONENTS[currency] : 2;
-      const amountPattern = exponent === 0 ? /^\\d+$/ : new RegExp("^\\d+(?:\\.\\d{1," + exponent + "})?$");
+      const amountPattern = exponent === 0 ? /^\d+$/ : new RegExp("^\\d+(?:\\.\\d{1," + exponent + "})?$");
       for (const field of ["unitCost", "salePrice"]) {
         const value = mapped[field] === undefined || mapped[field] === "" ? 0 : Number(mapped[field]);
         const raw = String(mapped[field] ?? "");
-        if (!Number.isFinite(value) || value < 0 || (raw && !/^\d+(?:\.\d{1,2})?$/.test(raw)) || !Number.isSafeInteger(toMinorUnits(value, currency))) errors.push(`${field} must be a non-negative amount with no more than 2 decimal places.`);
+        let safeMinor = false;
+        if (supportedCurrency && Number.isFinite(value) && value >= 0) {
+          try { safeMinor = Number.isSafeInteger(toMinorUnits(value, currency)); } catch { safeMinor = false; }
+        }
+        if (!Number.isFinite(value) || value < 0 || (raw && !amountPattern.test(raw)) || !safeMinor) {
+          errors.push(`${field} must be a non-negative amount with no more than ${exponent} decimal places for ${currency}.`);
+        }
       }
     }
 
