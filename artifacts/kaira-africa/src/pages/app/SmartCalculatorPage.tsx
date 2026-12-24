@@ -183,7 +183,7 @@ export default function SmartCalculatorPage() {
           <span className="rounded-xl bg-primary/10 p-3 text-primary"><ArrowLeftRight className="h-6 w-6" /></span>
           <span className="min-w-0"><span className="block font-semibold text-foreground">Currency Exchange</span><span className="mt-1 block text-sm leading-5 text-muted-foreground">Convert GMD, SLE, NGN, CFA francs and global currencies with dated reference rates.</span></span>
         </span>
-        <Button type="button" className="shrink-0">Open exchange calculator <ArrowLeftRight className="ml-2 h-4 w-4" /></Button>
+        <span className="inline-flex shrink-0 items-center justify-center rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors group-hover:bg-primary/90">Open exchange calculator <ArrowLeftRight className="ml-2 h-4 w-4" /></span>
       </Link>
       <div className="flex rounded-xl border bg-card p-1">
           <Button variant={mode === 'standard' ? 'default' : 'ghost'} onClick={() => setMode('standard')} className="flex-1 sm:flex-none"><Calculator className="mr-2 h-4 w-4" /> Standard</Button>
