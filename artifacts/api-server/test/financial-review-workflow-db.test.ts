@@ -121,11 +121,21 @@ test("duplicate candidate decisions are revalidated, append-only and tenant-scop
       createdAt: new Date(createdAt.getTime() + 120_000),
     },
   ]).returning({ id: transactions.id });
+  const [invalidReference] = await db.insert(transactions).values({
+    businessId: owner.business.id, customerId: null,
+    reference: `   `, amountMinor: 100, currency: "GMD",
+    type: "payment", status: "completed", paymentMethod: "cash",
+    createdAt: new Date(createdAt.getTime() + 180_000),
+  }).returning({ id: transactions.id });
   const [ledgerA, ledgerB, ledgerC] = await db.insert(dailyLedgerEntries).values([
     { businessId: owner.business.id, entryType: "sale", description: "Matched till A", amountMinor: 600, currency: "GMD", status: "recorded" },
     { businessId: owner.business.id, entryType: "sale", description: "Matched till B", amountMinor: 400, currency: "GMD", status: "recorded" },
     { businessId: owner.business.id, entryType: "sale", description: "Partial till C", amountMinor: 1000, currency: "GMD", status: "recorded" },
   ]).returning({ id: dailyLedgerEntries.id });
+  const [invalidDescription] = await db.insert(dailyLedgerEntries).values({
+    businessId: owner.business.id, entryType: "sale", description: "   ",
+    amountMinor: 100, currency: "GMD", status: "recorded",
+  }).returning({ id: dailyLedgerEntries.id });
   await db.insert(dailyLedgerEntries).values({
     businessId: outsider.business.id, entryType: "sale", description: "Other tenant",
     amountMinor: 500, currency: "USD", status: "recorded",
@@ -158,11 +168,26 @@ test("duplicate candidate decisions are revalidated, append-only and tenant-scop
   assert.equal(transactionMatched?.recordCount, "1");
   assert.equal(transactionPartial?.recordCount, "1");
   assert.equal(transactionUnmatched?.recordCount, "1");
+  assert.equal(statusBody.byCurrency.find(row => row.source === "transaction" && row.currency === "GMD" && row.status === "exception")?.recordCount, "1");
+  assert.equal(statusBody.byCurrency.find(row => row.source === "ledger" && row.currency === "GMD" && row.status === "exception")?.recordCount, "1");
   assert.equal(transactionPartial?.allocatedMinor, "400");
   assert.equal(transactionPartial?.outstandingMinor, "1100");
   assert.equal(statusBody.safeguards.matchingRequiresExplicitLink, true);
   assert.equal(statusBody.safeguards.currencyConversionApplied, false);
   assert.equal(statusBody.safeguards.financialSourceRecordsModified, false);
+
+  const available = await request("available-sources", owner.token);
+  assert.equal(available.status, 200);
+  const availableBody = await available.json() as {
+    transactions: Array<{ id: string; remainingMinor: string }>;
+    ledgerEntries: Array<{ id: string; remainingMinor: string }>;
+    coverage: { limitPerSource: number };
+  };
+  assert.equal(availableBody.coverage.limitPerSource, 250);
+  assert.ok(!availableBody.transactions.some(row => row.id === candidateA.id));
+  assert.ok(!availableBody.transactions.some(row => row.id === invalidReference.id));
+  assert.ok(availableBody.ledgerEntries.some(row => row.id === ledgerC.id && row.remainingMinor === "600"));
+  assert.ok(!availableBody.ledgerEntries.some(row => row.id === invalidDescription.id));
 
   const review = await request("duplicate-reviews", owner.token, "POST", {
     transactionIds: [candidateA.id, candidateB.id],

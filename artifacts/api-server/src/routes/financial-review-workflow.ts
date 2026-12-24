@@ -37,7 +37,7 @@ router.get(
                 t.amount_minor::numeric AS amount,
                 COALESCE(a.allocated, 0)::numeric AS allocated,
                 CASE
-                  WHEN t.amount_minor <= 0 OR COALESCE(a.allocated, 0) > t.amount_minor THEN 'exception'
+                  WHEN t.amount_minor <= 0 OR COALESCE(a.allocated, 0) > t.amount_minor OR NULLIF(btrim(t.reference), '') IS NULL THEN 'exception'
                   WHEN COALESCE(a.allocated, 0) = 0 THEN 'unmatched'
                   WHEN COALESCE(a.allocated, 0) < t.amount_minor THEN 'partially_matched'
                   ELSE 'matched'
@@ -51,7 +51,7 @@ router.get(
                 d.amount_minor::numeric AS amount,
                 COALESCE(a.allocated, 0)::numeric AS allocated,
                 CASE
-                  WHEN d.amount_minor <= 0 OR COALESCE(a.allocated, 0) > d.amount_minor THEN 'exception'
+                  WHEN d.amount_minor <= 0 OR COALESCE(a.allocated, 0) > d.amount_minor OR NULLIF(btrim(d.description), '') IS NULL THEN 'exception'
                   WHEN COALESCE(a.allocated, 0) = 0 THEN 'unmatched'
                   WHEN COALESCE(a.allocated, 0) < d.amount_minor THEN 'partially_matched'
                   ELSE 'matched'
@@ -84,6 +84,70 @@ router.get(
         amountDateSimilarityCreatesNoMatch: true,
         currencyConversionApplied: false,
         financialSourceRecordsModified: false,
+      },
+    });
+  },
+);
+
+/** Recent eligible source records for the explicit link form. */
+router.get(
+  "/audit-reconciliation/available-sources",
+  requireUser,
+  requireRole("owner", "admin"),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    const [transactions, ledgerEntries] = await Promise.all([
+      pool.query(
+        `SELECT t.id, t.reference, t.amount_minor::text AS "amountMinor",
+                t.currency, t.type, t.created_at AS "createdAt",
+                (t.amount_minor::numeric - COALESCE(a.allocated, 0))::text AS "remainingMinor"
+           FROM transactions t
+           LEFT JOIN (
+             SELECT transaction_id, SUM(amount_minor)::numeric AS allocated
+               FROM financial_reconciliation_links
+              WHERE business_id = $1 AND reversed_at IS NULL
+              GROUP BY transaction_id
+           ) a ON a.transaction_id = t.id
+          WHERE t.business_id = $1 AND t.status = 'completed'
+            AND t.amount_minor > 0
+            AND NULLIF(btrim(t.reference), '') IS NOT NULL
+            AND t.amount_minor::numeric > COALESCE(a.allocated, 0)
+          ORDER BY t.created_at DESC
+          LIMIT 251`,
+        [businessId],
+      ),
+      pool.query(
+        `SELECT d.id, d.description, d.amount_minor::text AS "amountMinor",
+                d.currency, d.entry_type AS "entryType", d.created_at AS "createdAt",
+                (d.amount_minor::numeric - COALESCE(a.allocated, 0))::text AS "remainingMinor"
+           FROM daily_ledger_entries d
+           LEFT JOIN (
+             SELECT ledger_entry_id, SUM(amount_minor)::numeric AS allocated
+               FROM financial_reconciliation_links
+              WHERE business_id = $1 AND reversed_at IS NULL
+              GROUP BY ledger_entry_id
+           ) a ON a.ledger_entry_id = d.id
+          WHERE d.business_id = $1 AND d.amount_minor > 0
+            AND NULLIF(btrim(d.description), '') IS NOT NULL
+            AND d.amount_minor::numeric > COALESCE(a.allocated, 0)
+          ORDER BY d.created_at DESC
+          LIMIT 251`,
+        [businessId],
+      ),
+    ]);
+    res.json({
+      transactions: transactions.rows.slice(0, 250),
+      ledgerEntries: ledgerEntries.rows.slice(0, 250),
+      coverage: {
+        transactionRowsTruncated: transactions.rows.length > 250,
+        ledgerRowsTruncated: ledgerEntries.rows.length > 250,
+        limitPerSource: 250,
+      },
+      safeguards: {
+        onlyCompletedTransactions: true,
+        fullyAllocatedRecordsExcluded: true,
+        invalidReferenceOrDescriptionExcluded: true,
+        noImplicitMatching: true,
       },
     });
   },
