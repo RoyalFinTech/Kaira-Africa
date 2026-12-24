@@ -60,7 +60,7 @@ function signals(values:number[],limits:LimitSet):ChartSignal[] {
     const low=run.map((v,i)=>({v,i})).filter(p=>p.v<limits.warning.lower);
     if(high.length>=2||low.length>=2){
       const selected=high.length>=2?high:low;
-      found.push({rule:"Two of three points beyond 2σ on the same side",indices:selected.map(p=>end-1+p.i+1),message:"Repeated warning-zone points may indicate a shift. Investigate before making process adjustments."});
+      found.push({rule:"Two of three points beyond 2σ on the same side",indices:selected.map(p=>end-1+p.i),message:"Repeated warning-zone points may indicate a shift. Investigate before making process adjustments."});
       break;
     }
   }
