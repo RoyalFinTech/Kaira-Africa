@@ -28,6 +28,8 @@ tags:
     description: Analytics and insights
   - name: reports
     description: Report generation
+  - name: data-imports
+    description: Safe staged CSV imports
 
 paths:
   /healthz:
@@ -1008,6 +1010,133 @@ paths:
               schema:
                 $ref: "#/components/schemas/Report"
 
+
+  /data-imports:
+    get:
+      operationId: listDataImports
+      tags: [data-imports]
+      summary: List recent staged imports for the current business
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Business-scoped import batches
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  batches:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DataImportBatch"
+  /data-imports/preview:
+    post:
+      operationId: createDataImportPreview
+      tags: [data-imports]
+      summary: Parse and stage a bounded CSV file without changing business records
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataImportPreviewInput"
+      responses:
+        "201":
+          description: Staged preview created
+        "400":
+          description: Invalid CSV or upload limit exceeded
+  /data-imports/{id}:
+    get:
+      operationId: getDataImport
+      tags: [data-imports]
+      summary: Get a staged import and its validation rows
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Staged import details
+        "404":
+          description: Import not found for the current business
+  /data-imports/{id}/validate:
+    post:
+      operationId: validateDataImport
+      tags: [data-imports]
+      summary: Map source columns and validate each staged row
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataImportMappingInput"
+      responses:
+        "200":
+          description: Row-level validation results
+        "400":
+          description: Invalid mapping
+  /data-imports/{id}/commit:
+    post:
+      operationId: commitDataImport
+      tags: [data-imports]
+      summary: Explicitly confirm and atomically import valid customer or inventory rows
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataImportConfirmInput"
+      responses:
+        "200":
+          description: Confirmed import result
+        "409":
+          description: Import is not validated or has already been committed
+  /data-imports/{id}/cancel:
+    post:
+      operationId: cancelDataImport
+      tags: [data-imports]
+      summary: Cancel an uncommitted staged import
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Staged import cancelled
+        "409":
+          description: A committed import cannot be cancelled
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1914,6 +2043,43 @@ components:
         - type
         - status
         - createdAt
+
+
+    DataImportBatch:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        targetType: { type: string, enum: [customers, inventory] }
+        status: { type: string, enum: [preview, validated, committed, cancelled] }
+        rowCount: { type: integer }
+        validCount: { type: integer }
+        invalidCount: { type: integer }
+        duplicateCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [id, fileName, targetType, status, rowCount, createdAt]
+
+    DataImportPreviewInput:
+      type: object
+      properties:
+        fileName: { type: string, maxLength: 180 }
+        targetType: { type: string, enum: [customers, inventory] }
+        csvContent: { type: string, description: "UTF-8 CSV text; maximum 1 MB and 5,000 data rows." }
+      required: [fileName, targetType, csvContent]
+
+    DataImportMappingInput:
+      type: object
+      properties:
+        mapping:
+          type: object
+          additionalProperties: { type: string }
+      required: [mapping]
+
+    DataImportConfirmInput:
+      type: object
+      properties:
+        confirm: { type: boolean, const: true }
+      required: [confirm]
 
     ReportRequest:
       type: object
