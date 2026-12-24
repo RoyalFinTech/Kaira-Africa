@@ -14,6 +14,7 @@ import { KairaLogo } from "@/components/common/KairaLogo";
 import { formatCurrency } from "@/lib/utils";
 import { StatisticalAnalysisPanel } from "@/components/data-intelligence/StatisticalAnalysisPanel";
 import { FxConverterCard } from "@/components/data-intelligence/FxConverterCard";
+import { FinancialReconciliationPanel } from "@/components/data-intelligence/FinancialReconciliationPanel";
 
 type Period = "week" | "month" | "quarter" | "year";
 type CurrencyRevenue = { currency: string; total: number };
@@ -106,7 +107,7 @@ export default function DataIntelligencePage() {
               </div>
               <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Data Intelligence</h1>
               <p className="mt-2 text-sm leading-6 text-muted-foreground sm:text-base">
-                A central view of your business performance and data sources. This first release connects to Kaira’s existing analytics services; deeper data preparation and audit workflows will be introduced in later phases.
+                A central view of business performance, safe data preparation, statistical analysis and financial integrity. Audit and reconciliation now uses explicit reviewed links and preserves an immutable decision history.
               </p>
             </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Analytics reporting period">
@@ -164,6 +165,7 @@ export default function DataIntelligencePage() {
           </Card>
         </section>
         <StatisticalAnalysisPanel />
+        <FinancialReconciliationPanel />
         <FxConverterCard />
         <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
           <Card>
@@ -199,11 +201,11 @@ export default function DataIntelligencePage() {
             <CardContent className="space-y-3 text-sm">
               <div className="rounded-lg bg-emerald-500/10 p-3">
                 <p className="font-medium text-foreground">Available now</p>
-                <p className="mt-1 text-muted-foreground">Phase 1 business intelligence, Phase 2 safe staged imports, and Phase 3 advanced statistical analysis: descriptive statistics, variance, correlation, regression, trend diagnostics and preliminary forecasts.</p>
+                <p className="mt-1 text-muted-foreground">Phases 1–3: business intelligence, safe staged imports and advanced statistical analysis. Phase 4: read-only integrity checks, duplicate-candidate review, explicit transaction-to-ledger links, reconciliation status and immutable audit events.</p>
               </div>
               <div className="rounded-lg bg-muted p-3">
-                <p className="font-medium text-foreground">Next phase · Phase 4</p>
-                <p className="mt-1 text-muted-foreground">Audit and reconciliation: transaction checks, duplicate detection, financial reconciliation, audit trails and risk flags.</p>
+                <p className="font-medium text-foreground">Next phase · Phase 5</p>
+                <p className="mt-1 text-muted-foreground">Reporting and intelligence: polished PDF/Excel reporting, interactive management charts and carefully qualified AI-assisted explanations and business recommendations.</p>
               </div>
               <p className="text-xs leading-5 text-muted-foreground">This dashboard is analytical and read-only. It does not edit transactions, certify accounts, or replace an independent audit.</p>
             </CardContent>
@@ -213,7 +215,7 @@ export default function DataIntelligencePage() {
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-semibold">Business data sources</h2>
-            <p className="text-sm text-muted-foreground">Open the existing Kaira modules to review their underlying records. Source-by-source ingestion and audit coverage will be verified as later phases are built.</p>
+            <p className="text-sm text-muted-foreground">Open the existing Kaira modules to review their underlying records. Phase 4 reconciliation only marks records matched when an authorized reviewer creates an explicit link.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {destinations.map((item) => (
