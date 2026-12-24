@@ -180,7 +180,7 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       for (const field of ["unitCost", "salePrice"]) {
         const value = mapped[field] === undefined || mapped[field] === "" ? 0 : Number(mapped[field]);
         const raw = String(mapped[field] ?? "");
-        if (!Number.isFinite(value) || value < 0 || (raw && !/^\\d+(?:\\.\\d{1,2})?$/.test(raw)) || !Number.isSafeInteger(toMinorUnits(value, currency))) errors.push(`${field} must be a non-negative amount with no more than 2 decimal places.`);
+        if (!Number.isFinite(value) || value < 0 || (raw && !/^\d+(?:\.\d{1,2})?$/.test(raw)) || !Number.isSafeInteger(toMinorUnits(value, currency))) errors.push(`${field} must be a non-negative amount with no more than 2 decimal places.`);
       }
     }
 
