@@ -942,3 +942,12 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - The image is being promoted into the frontend public assets as `artifacts/kaira-africa/public/kaira-social-preview.png`; app logo/PWA assets remain unchanged.
 - Social metadata will point og:image, og:image:secure_url and twitter:image to `https://kaira-africa-frontend.onrender.com/kaira-social-preview.png`, with explicit 1200×630 dimensions and descriptive alt text.
 - Local PWA verifier and live branding smoke test now validate the exact landscape URL, PNG signature, and 1200×630 dimensions. Await exact-head CI and Render frontend deployment verification before declaring complete.
+
+
+## 2026-12-24 — WhatsApp JPEG social-preview correction
+
+- User uploaded the optimized 1200×630 JPEG to `artifacts/kaira-africa/public/kaira-social-preview-1200x630.jpg` (161,888 bytes; JPEG SOI signature verified).
+- Root cause found after WhatsApp test: deployed HTML still advertised the previous PNG URL and `image/png`, so WhatsApp was not being directed to the new JPEG.
+- Branch `fix/whatsapp-jpeg-social-preview` switches og:image, og:image:secure_url and twitter:image to `https://kaira-africa-frontend.onrender.com/kaira-social-preview-1200x630.jpg`, and declares `image/jpeg` with 1200×630 dimensions.
+- Local PWA verification and live branding smoke test now validate JPEG signature and parse JPEG frame dimensions; app logo, manifest icons, splash and service-worker behavior remain unchanged.
+- Await exact-head CI, merge and Render verification; then retest WhatsApp unfurling.
