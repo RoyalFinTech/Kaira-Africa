@@ -10,7 +10,7 @@ import { StatisticalProcessControlPanel } from "./StatisticalProcessControlPanel
 type Forecast = { periodsAhead:number; value:number; lower95:number|null; upper95:number|null };
 type Analysis = {
   generatedAt:string; periodMonths:number;
-  methodology:{version:string;dateBasis:string;currencyPolicy:string;filters:{from:string;toExclusive:string;transactionStatus:string;transactionType:string};trendMethod:string;forecastMethod:string;seasonalityMethod:string;qualityMethods:string};
+  methodology:{version:string;dateBasis:string;currencyPolicy:string;filters:{from:string;toExclusive:string;startDate:string;endDate:string;timezone:string;currency:string;transactionStatus:string;transactionType:string};trendMethod:string;forecastMethod:string;seasonalityMethod:string;qualityMethods:string};
   snapshot:{signatureAlgorithm:string;signature:string;signatureScope:string;sourceWatermarks:{customerRecords:{records:number;lastCreatedAt:string|null};transactionRecords:{records:number;lastCreatedAt:string|null}}};
   sample:{populationRecords:number|null;observedRecords:number;targetPopulationDefined:boolean;samplingFrame:string;samplingMethod:string;samplingWarning:string};
   byCurrency:Array<{currency:string;series:Array<{month:string;amount:number;count:number}>;descriptive:{count:number;mean:number|null;median:number|null;mode:number|null;varianceSample:number|null;standardDeviationSample:number|null;q1:number|null;q3:number|null};completedPaymentCount:{mean:number|null};trend:{available:boolean;reason:string|null;slope:number|null;rSquared:number|null;residualStandardError:number|null;durbinWatson:number|null;backtest:{available:boolean;observations:number;mae:number|null;naiveMae:number|null;maeImprovementPercent:number|null;mapePercent:number|null;mapeObservations:number;method:string};forecast:Forecast[]};amountCountCorrelation:number|null;seasonality:{available:boolean;reason:string|null;observations:number;lag12Correlation:number|null;seasonalAmplitude:number|null;seasonalAmplitudePercentOfMean:number|null;monthlyAverages:Array<{month:string;monthNumber:number;average:number;observations:number}>;note:string};outlierReview:{flaggedMonths:string[];note:string}}>;
@@ -24,20 +24,21 @@ const currency = (value:number,currencyCode:string) => new Intl.NumberFormat(und
 
 export function StatisticalAnalysisPanel() {
   const [months,setMonths]=useState(12);
+  const [startDate,setStartDate]=useState("");
+  const [endDate,setEndDate]=useState("");
   const [timezone,setTimezone]=useState("Africa/Banjul");
   const [currencyFilter,setCurrencyFilter]=useState("ALL");
   const [exporting,setExporting]=useState<"pdf"|"xlsx"|null>(null);
   const [exportError,setExportError]=useState("");
-  const query=useQuery({queryKey:["data-intelligence","statistical-analysis",months],queryFn:()=>apiRequestJson<Analysis>(`/analytics/statistical-analysis?months=${months}`),staleTime:60_000});
+  const query=useQuery({queryKey:["data-intelligence","statistical-analysis",months,startDate,endDate,timezone,currencyFilter],queryFn:()=>{const params=new URLSearchParams({months:String(months),timezone,currency:currencyFilter});if(startDate&&endDate){params.set("startDate",startDate);params.set("endDate",endDate);}return apiRequestJson<Analysis>("/analytics/statistical-analysis?"+params.toString());},enabled:(!startDate&&!endDate)||Boolean(startDate&&endDate),staleTime:60_000});
   const data=query.data;
 
   const exportReport = async (format:"pdf"|"xlsx") => {
     if (!data) return;
     setExportError(""); setExporting(format);
     try {
-      const startDate=data.methodology.filters.from.slice(0,10);
-      const end=new Date(data.methodology.filters.toExclusive); end.setUTCDate(end.getUTCDate()-1);
-      const endDate=end.toISOString().slice(0,10);
+      const reportStartDate=data.methodology.filters.startDate;
+      const reportEndDate=data.methodology.filters.endDate;
       const selected=data.byCurrency.filter(item=>currencyFilter==="ALL"||item.currency===currencyFilter);
       const tables: Array<{name:string;columns:string[];rows:Array<Array<string|number|null>>}> = [];
       selected.forEach(item=>tables.push({name:item.currency+" monthly observations",columns:["Month","Payment amount ("+item.currency+")","Payment count"],rows:item.series.map(row=>[row.month,row.amount,row.count])}));
@@ -57,7 +58,7 @@ export function StatisticalAnalysisPanel() {
       });
       Object.entries(data.dataQuality.completeness).forEach(([field,item])=>{if(item.completeRate!==null&&item.completeRate<80)recommendations.push("Improve CRM "+field+" completeness ("+item.completeRate+"% currently complete).");});
       recommendations.push("Interpret statistical signals with operational context; projections do not establish causation or population representativeness.");
-      const blob=await apiRequestBlob("/reports/export/"+format,{title:"Kaira Africa Statistical Analysis Report",generatedAt:data.generatedAt,filters:{startDate,endDate,timezone,currency:currencyFilter},summary,tables,charts,recommendations});
+      const blob=await apiRequestBlob("/reports/export/"+format,{title:"Kaira Africa Statistical Analysis Report",generatedAt:data.generatedAt,filters:{startDate:reportStartDate,endDate:reportEndDate,timezone:data.methodology.filters.timezone,currency:data.methodology.filters.currency},summary,tables,charts,recommendations});
       const url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download="kaira-africa-statistical-report."+format;document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
     } catch(error) { setExportError(error instanceof Error?error.message:"Unable to generate report file."); }
     finally { setExporting(null); }
@@ -70,10 +71,14 @@ export function StatisticalAnalysisPanel() {
     </div>
 
     {data&&<Card><CardHeader><CardTitle>Export complete analysis report</CardTitle><CardDescription>Download the same analysed tables and chart series shown below, with the selected timezone and currency scope.</CardDescription></CardHeader><CardContent className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-xs"><span className="text-muted-foreground">Start date</span><input type="date" className="h-9 rounded-md border bg-background px-2 text-sm" value={startDate} max={endDate||undefined} onChange={event=>setStartDate(event.target.value)}/></label>
+      <label className="grid gap-1 text-xs"><span className="text-muted-foreground">End date</span><input type="date" className="h-9 rounded-md border bg-background px-2 text-sm" value={endDate} min={startDate||undefined} onChange={event=>setEndDate(event.target.value)}/></label>
       <label className="grid gap-1 text-xs"><span className="text-muted-foreground">Report timezone</span><select className="h-9 rounded-md border bg-background px-2 text-sm" value={timezone} onChange={event=>setTimezone(event.target.value)}><option value="Africa/Banjul">Africa/Banjul (GMT)</option><option value="Africa/Lagos">Africa/Lagos (WAT)</option><option value="Africa/Accra">Africa/Accra (GMT)</option><option value="UTC">UTC</option><option value="Europe/London">Europe/London</option></select></label>
       <label className="grid gap-1 text-xs"><span className="text-muted-foreground">Currency</span><select className="h-9 rounded-md border bg-background px-2 text-sm" value={currencyFilter} onChange={event=>setCurrencyFilter(event.target.value)}><option value="ALL">All currencies (separate series)</option>{data.byCurrency.map(item=><option key={item.currency} value={item.currency}>{item.currency}</option>)}</select></label>
       <Button size="sm" onClick={()=>void exportReport("pdf")} disabled={exporting!==null}><FileText className="mr-2 h-4 w-4"/>{exporting==="pdf"?"Creating PDF…":"Download PDF"}</Button>
       <Button size="sm" variant="outline" onClick={()=>void exportReport("xlsx")} disabled={exporting!==null}><FileSpreadsheet className="mr-2 h-4 w-4"/>{exporting==="xlsx"?"Creating Excel…":"Download Excel"}</Button>
+      {Boolean(startDate)!==Boolean(endDate)&&<p role="alert" className="w-full text-sm text-destructive">Choose both a start date and an end date to apply a custom reporting period.</p>}
+      {query.isFetching&&<p className="w-full text-xs text-muted-foreground">Updating analysis for the selected date, timezone and currency filters…</p>}
       {exportError&&<p role="alert" className="w-full text-sm text-destructive">{exportError}</p>}
       <p className="w-full text-xs text-muted-foreground">Includes observation tables, demographics, completeness, trend and seasonal series, findings and recommendations. Small demographic groups remain suppressed.</p>
     </CardContent></Card>}
