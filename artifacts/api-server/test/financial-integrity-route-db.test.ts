@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { businesses, dailyLedgerEntries, db, pool, transactions, users } from "@workspace/db";
+import { businesses, customers, dailyLedgerEntries, db, pool, transactions, users } from "@workspace/db";
 import financialIntegrityRouter from "../src/routes/financial-integrity";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
@@ -90,18 +90,22 @@ test("financial integrity endpoint enforces auth, owner/admin role and business 
   const owner = await createOwner();
   const outsider = await createOwner();
   const staffToken = await createStaff(owner.business.id);
+  const [customer] = await db.insert(customers).values({
+    businessId: owner.business.id, firstName: "CI", lastName: "Integrity",
+    country: "The Gambia", city: "Banjul",
+  }).returning({ id: customers.id });
   const createdAt = new Date();
 
   await db.insert(transactions).values([
     {
       businessId: owner.business.id, reference: `CI-INTEGRITY-A-${owner.business.id}`,
       amountMinor: 12500, currency: "GMD", type: "payment", status: "completed",
-      paymentMethod: "cash", createdAt,
+      paymentMethod: "cash", customerId: customer.id, createdAt,
     },
     {
       businessId: owner.business.id, reference: `CI-INTEGRITY-B-${owner.business.id}`,
       amountMinor: 12500, currency: "GMD", type: "payment", status: "completed",
-      paymentMethod: "cash", createdAt: new Date(createdAt.getTime() + 60_000),
+      paymentMethod: "cash", customerId: customer.id, createdAt: new Date(createdAt.getTime() + 60_000),
     },
     {
       businessId: outsider.business.id, reference: `CI-INTEGRITY-OUT-${outsider.business.id}`,
