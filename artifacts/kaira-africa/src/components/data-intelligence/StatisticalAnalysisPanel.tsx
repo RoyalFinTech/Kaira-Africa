@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Activity, AlertTriangle, BarChart3, LineChart, Sigma } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, LineChart, Sigma, FileText, FileSpreadsheet } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { apiRequestJson } from "@/lib/api-client";
+import { apiRequestJson, apiRequestBlob } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatisticalProcessControlPanel } from "./StatisticalProcessControlPanel";
@@ -24,13 +24,59 @@ const currency = (value:number,currencyCode:string) => new Intl.NumberFormat(und
 
 export function StatisticalAnalysisPanel() {
   const [months,setMonths]=useState(12);
+  const [timezone,setTimezone]=useState("Africa/Banjul");
+  const [currencyFilter,setCurrencyFilter]=useState("ALL");
+  const [exporting,setExporting]=useState<"pdf"|"xlsx"|null>(null);
+  const [exportError,setExportError]=useState("");
   const query=useQuery({queryKey:["data-intelligence","statistical-analysis",months],queryFn:()=>apiRequestJson<Analysis>(`/analytics/statistical-analysis?months=${months}`),staleTime:60_000});
   const data=query.data;
+
+  const exportReport = async (format:"pdf"|"xlsx") => {
+    if (!data) return;
+    setExportError(""); setExporting(format);
+    try {
+      const startDate=data.methodology.filters.from.slice(0,10);
+      const end=new Date(data.methodology.filters.toExclusive); end.setUTCDate(end.getUTCDate()-1);
+      const endDate=end.toISOString().slice(0,10);
+      const selected=data.byCurrency.filter(item=>currencyFilter==="ALL"||item.currency===currencyFilter);
+      const tables: Array<{name:string;columns:string[];rows:Array<Array<string|number|null>>}> = [];
+      selected.forEach(item=>tables.push({name:item.currency+" monthly observations",columns:["Month","Payment amount ("+item.currency+")","Payment count"],rows:item.series.map(row=>[row.month,row.amount,row.count])}));
+      Object.entries(data.demographics).forEach(([field,rows])=>tables.push({name:"Demographics - "+field,columns:[field,"Observed records"],rows:rows.map(row=>[row.value,row.count])}));
+      tables.push({name:"CRM data completeness",columns:["Field","Missing records","Completeness percent"],rows:Object.entries(data.dataQuality.completeness).map(([field,item])=>[field,item.missing,item.completeRate])});
+      selected.forEach(item=>{if(item.seasonality.available)tables.push({name:item.currency+" seasonal averages",columns:["Month","Average amount","Observations"],rows:item.seasonality.monthlyAverages.map(row=>[row.month,row.average,row.observations])});});
+      const charts:Array<{title:string;type:"line"|"bar"|"pie";labels:string[];series:Array<{name:string;values:number[]}>}>=[];
+      selected.forEach(item=>{
+        charts.push({title:item.currency+" monthly payment trend",type:"line",labels:item.series.map(row=>row.month),series:[{name:item.currency,values:item.series.map(row=>row.amount)}]});
+        if(item.seasonality.available)charts.push({title:item.currency+" seasonal month averages",type:"bar",labels:item.seasonality.monthlyAverages.map(row=>row.month),series:[{name:"Average",values:item.seasonality.monthlyAverages.map(row=>row.average)}]});
+      });
+      const summary=["CRM records observed: "+data.sample.observedRecords+". This is the stored CRM extract, not a probability sample.","Demographic cells below "+data.privacy.minimumGroupSize+" records are suppressed.","Currencies are analysed separately; no implicit FX conversion."].concat(selected.map(item=>item.currency+" mean "+(item.descriptive.mean??"not available")+", median "+(item.descriptive.median??"not available")+", trend R-squared "+(item.trend.rSquared??"not available")+"."));
+      const recommendations:string[]=[];
+      selected.forEach(item=>{
+        if(item.outlierReview.flaggedMonths.length)recommendations.push("Review potential "+item.currency+" IQR outlier months: "+item.outlierReview.flaggedMonths.join(", ")+".");
+        if(item.trend.backtest.available&&item.trend.backtest.maeImprovementPercent!==null&&item.trend.backtest.maeImprovementPercent<0)recommendations.push(item.currency+" trend underperformed the naïve baseline in backtesting; do not rely on this forecast without further investigation.");
+      });
+      Object.entries(data.dataQuality.completeness).forEach(([field,item])=>{if(item.completeRate!==null&&item.completeRate<80)recommendations.push("Improve CRM "+field+" completeness ("+item.completeRate+"% currently complete).");});
+      recommendations.push("Interpret statistical signals with operational context; projections do not establish causation or population representativeness.");
+      const blob=await apiRequestBlob("/reports/export/"+format,{title:"Kaira Africa Statistical Analysis Report",generatedAt:data.generatedAt,filters:{startDate,endDate,timezone,currency:currencyFilter},summary,tables,charts,recommendations});
+      const url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download="kaira-africa-statistical-report."+format;document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+    } catch(error) { setExportError(error instanceof Error?error.message:"Unable to generate report file."); }
+    finally { setExporting(null); }
+  };
+
   return <section className="space-y-4" aria-labelledby="statistical-analysis-heading">\n    <StatisticalProcessControlPanel />
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 id="statistical-analysis-heading" className="text-lg font-semibold flex items-center gap-2"><Sigma className="h-5 w-5 text-primary"/> Phase 3 · Advanced Statistical Analysis</h2><p className="text-sm text-muted-foreground">Transparent descriptive statistics, time-series diagnostics and review flags.</p></div>
       <div className="flex gap-2" role="group" aria-label="Statistical analysis period">{[6,12,24,36].map(value=><Button key={value} size="sm" variant={months===value?"default":"outline"} onClick={()=>setMonths(value)}>{value} months</Button>)}</div>
     </div>
+
+    {data&&<Card><CardHeader><CardTitle>Export complete analysis report</CardTitle><CardDescription>Download the same analysed tables and chart series shown below, with the selected timezone and currency scope.</CardDescription></CardHeader><CardContent className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-xs"><span className="text-muted-foreground">Report timezone</span><select className="h-9 rounded-md border bg-background px-2 text-sm" value={timezone} onChange={event=>setTimezone(event.target.value)}><option value="Africa/Banjul">Africa/Banjul (GMT)</option><option value="Africa/Lagos">Africa/Lagos (WAT)</option><option value="Africa/Accra">Africa/Accra (GMT)</option><option value="UTC">UTC</option><option value="Europe/London">Europe/London</option></select></label>
+      <label className="grid gap-1 text-xs"><span className="text-muted-foreground">Currency</span><select className="h-9 rounded-md border bg-background px-2 text-sm" value={currencyFilter} onChange={event=>setCurrencyFilter(event.target.value)}><option value="ALL">All currencies (separate series)</option>{data.byCurrency.map(item=><option key={item.currency} value={item.currency}>{item.currency}</option>)}</select></label>
+      <Button size="sm" onClick={()=>void exportReport("pdf")} disabled={exporting!==null}><FileText className="mr-2 h-4 w-4"/>{exporting==="pdf"?"Creating PDF…":"Download PDF"}</Button>
+      <Button size="sm" variant="outline" onClick={()=>void exportReport("xlsx")} disabled={exporting!==null}><FileSpreadsheet className="mr-2 h-4 w-4"/>{exporting==="xlsx"?"Creating Excel…":"Download Excel"}</Button>
+      {exportError&&<p role="alert" className="w-full text-sm text-destructive">{exportError}</p>}
+      <p className="w-full text-xs text-muted-foreground">Includes observation tables, demographics, completeness, trend and seasonal series, findings and recommendations. Small demographic groups remain suppressed.</p>
+    </CardContent></Card>}
     {query.isLoading?<Card><CardContent className="py-8 text-sm text-muted-foreground">Calculating business-scoped statistical summaries…</CardContent></Card>:query.isError?<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">Statistical analysis is temporarily unavailable. Existing business records have not been changed.</div>:data&&<>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card><CardHeader className="pb-2"><CardDescription>CRM records observed</CardDescription><CardTitle className="text-2xl tabular-nums">{data.sample.observedRecords.toLocaleString()}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Records in this workspace; not an independently measured population</CardContent></Card>
