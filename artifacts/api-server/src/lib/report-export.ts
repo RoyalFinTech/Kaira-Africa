@@ -48,18 +48,34 @@ export function createXlsxReport(report:ReportExport):Buffer{
 }
 function pdfEscape(value:unknown){return safeText(value).replace(/([\\()])/g,"\\$1");}
 export function createPdfReport(report:ReportExport):Buffer{
- const pages:string[][]=[];let lines=[ "KAIRA AFRICA  |  BUSINESS INTELLIGENCE", report.title, "Generated: "+report.generatedAt, "Date range: "+report.filters.startDate+" to "+report.filters.endDate, "Timezone: "+report.filters.timezone+"  |  Currency: "+report.filters.currency, "", "KEY FINDINGS", ...report.summary.map(x=>"• "+x), "", "RECOMMENDATIONS", ...report.recommendations.map(x=>"• "+x), "" ];
- for(const table of report.tables){lines.push(table.name,table.columns.join("  |  "));for(const row of table.rows)lines.push(row.map(v=>String(v??"")).join("  | "));lines.push("");}
- for(const chart of report.charts){lines.push("CHART: "+chart.title+" ("+chart.type+")");for(const series of chart.series)lines.push(series.name+": "+chart.labels.map((label,i)=>label+"="+(series.values[i]??"")).join(", "));lines.push("");}
- while(lines.length){pages.push(lines.splice(0,43));}
+ const pages:Array<{stream:string}>=[];
+ const textLines=[ "KAIRA AFRICA  |  BUSINESS INTELLIGENCE", report.title, "Generated: "+report.generatedAt, "Date range: "+report.filters.startDate+" to "+report.filters.endDate, "Timezone: "+report.filters.timezone+"  |  Currency: "+report.filters.currency, "", "KEY FINDINGS", ...report.summary.map(x=>"- "+x), "", "RECOMMENDATIONS", ...report.recommendations.map(x=>"- "+x), "" ];
+ for(const table of report.tables){textLines.push(table.name,table.columns.join("  | "));for(const row of table.rows)textLines.push(row.map(v=>String(v??"")).join("  | "));textLines.push("");}
+ while(textLines.length){const lines=textLines.splice(0,43);let stream="BT /F1 9 Tf 42 800 Td 12 TL ";lines.forEach((line,i)=>{stream+=(i===0?"("+pdfEscape(line)+") Tj":"T* ("+pdfEscape(line)+") Tj")+" ";});stream+=" ET";pages.push({stream});}
+ for(const chart of report.charts){
+  const values=chart.series.flatMap(s=>s.values),min=Math.min(0,...values),max=Math.max(1,...values),range=max-min||1;
+  let stream="BT /F1 14 Tf 42 800 Td ("+pdfEscape(chart.title)+") Tj ET ";
+  stream+="0.35 w 50 155 m 555 155 l S 50 155 m 50 700 l S ";
+  if(chart.type==="pie"&&chart.series[0]){
+   const vals=chart.series[0].values,total=vals.reduce((a,b)=>a+Math.max(0,b),0)||1,cx=300,cy=430,r=170;let angle=-Math.PI/2;
+   vals.forEach((value,i)=>{const next=angle+Math.max(0,value)/total*Math.PI*2;const pts=Array.from({length:Math.max(2,Math.ceil((next-angle)/(Math.PI/18)))+1},(_,j)=>{const a=angle+(next-angle)*j/(Math.max(2,Math.ceil((next-angle)/(Math.PI/18))));return[cx+r*Math.cos(a),cy+r*Math.sin(a)];});stream+="0.8 w "+cx.toFixed(2)+" "+cy.toFixed(2)+" m "+pts.map(pt=>pt[0].toFixed(2)+" "+pt[1].toFixed(2)+" l").join(" ")+" h S ";angle=next;});
+   chart.labels.forEach((label,i)=>{stream+="BT /F1 8 Tf 55 "+(120-i*12)+" Td ("+pdfEscape(label+" · "+(vals[i]??0))+") Tj ET ";});
+  }else{
+   const count=Math.max(1,chart.labels.length),step=480/count;
+   chart.series.forEach((series,si)=>{
+    const coords=series.values.map((v,i)=>[65+i*step+step/2,170+(v-min)/range*470]);
+    if(chart.type==="bar"){coords.forEach((pt,i)=>{const base=155,h=Math.max(1,pt[1]-base);stream+=pt[0].toFixed(2)+" "+base+" "+Math.max(2,step*.55).toFixed(2)+" "+h.toFixed(2)+" re S ";});}
+    else if(coords.length){stream+=coords[0][0].toFixed(2)+" "+coords[0][1].toFixed(2)+" m "+coords.slice(1).map(pt=>pt[0].toFixed(2)+" "+pt[1].toFixed(2)+" l").join(" ")+" S ";}
+   });
+   chart.labels.forEach((label,i)=>{stream+="BT /F1 7 Tf "+(60+i*step).toFixed(2)+" 138 Td ("+pdfEscape(label)+") Tj ET ";});
+   chart.series.forEach((series,i)=>{stream+="BT /F1 8 Tf 65 "+(115-i*12)+" Td ("+pdfEscape(series.name)+") Tj ET ";});
+  }
+  pages.push({stream});
+ }
  const objects:string[]=[];const add=(s:string)=>{objects.push(s);return objects.length;};
  const catalogId=add(""),pagesId=add(""),fontId=add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),pageIds:number[]=[];
- for(const pageLines of pages){let stream="BT /F1 9 Tf 42 800 Td 12 TL ";for(let i=0;i<pageLines.length;i++){const text=pdfEscape(pageLines[i]);stream+=(i===0? "("+text+") Tj":"T* ("+text+") Tj")+" ";}stream+=" ET";
- const contentId=add("<< /Length "+Buffer.byteLength(stream,"latin1")+" >>\nstream\n"+stream+"\nendstream");
- const pageId=add("<< /Type /Page /Parent "+(pagesId)+" 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 "+fontId+" 0 R >> >> /Contents "+contentId+" 0 R >>");pageIds.push(pageId);
- }
+ for(const page of pages){const contentId=add("<< /Length "+Buffer.byteLength(page.stream,"latin1")+" >>\nstream\n"+page.stream+"\nendstream");const pageId=add("<< /Type /Page /Parent "+pagesId+" 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 "+fontId+" 0 R >> >> /Contents "+contentId+" 0 R >>");pageIds.push(pageId);}
  objects[catalogId-1]="<< /Type /Catalog /Pages "+pagesId+" 0 R >>";objects[pagesId-1]="<< /Type /Pages /Kids ["+pageIds.map(id=>id+" 0 R").join(" ")+"] /Count "+pageIds.length+" >>";
- let output="%PDF-1.4\n",offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(output,"latin1"));output+=(i+1)+" 0 obj\n"+objects[i]+"\nendobj\n";}
- const xref=Buffer.byteLength(output,"latin1");output+="xref\n0 "+(objects.length+1)+"\n0000000000 65535 f \n"+offsets.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+(objects.length+1)+" /Root "+catalogId+" 0 R >>\nstartxref\n"+xref+"\n%%EOF";
- return Buffer.from(output,"latin1");
+ let output="%PDF-1.4\n";const offsets=[0];for(let i=0;i<objects.length;i++){offsets.push(Buffer.byteLength(output,"latin1"));output+=(i+1)+" 0 obj\n"+objects[i]+"\nendobj\n";}
+ const xref=Buffer.byteLength(output,"latin1");output+="xref\n0 "+(objects.length+1)+"\n0000000000 65535 f \n"+offsets.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+(objects.length+1)+" /Root "+catalogId+" 0 R >>\nstartxref\n"+xref+"\n%%EOF";return Buffer.from(output,"latin1");
 }
