@@ -25,7 +25,7 @@ export function StatisticalAnalysisPanel() {
   const data=query.data;
   return <section className="space-y-4" aria-labelledby="statistical-analysis-heading">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 id="statistical-analysis-heading" className="text-lg font-semibold flex items-center gap-2"><Sigma className="h-5 w-5 text-primary"/> Statistical analysis & quality control</h2><p className="text-sm text-muted-foreground">Transparent descriptive statistics, time-series diagnostics and review flags.</p></div>
+      <div><h2 id="statistical-analysis-heading" className="text-lg font-semibold flex items-center gap-2"><Sigma className="h-5 w-5 text-primary"/> Phase 3 · Advanced Statistical Analysis</h2><p className="text-sm text-muted-foreground">Transparent descriptive statistics, time-series diagnostics and review flags.</p></div>
       <div className="flex gap-2" role="group" aria-label="Statistical analysis period">{[6,12,24,36].map(value=><Button key={value} size="sm" variant={months===value?"default":"outline"} onClick={()=>setMonths(value)}>{value} months</Button>)}</div>
     </div>
     {query.isLoading?<Card><CardContent className="py-8 text-sm text-muted-foreground">Calculating business-scoped statistical summaries…</CardContent></Card>:query.isError?<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">Statistical analysis is temporarily unavailable. Existing business records have not been changed.</div>:data&&<>
