@@ -815,3 +815,18 @@ The first read-only backend slice is on branch `feat/phase-4-readonly-financial-
 - The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
 - PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
 - The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.
+
+
+## Release checkpoint — Data Intelligence Phase 4 technical close / Phase 5 active (24 December 2026)
+
+PR #315 (“Add immutable reconciliation snapshots and Phase 4 risk review UI”) was merged with exact-head guard. PR head `3f63a5aa08ce1b1b1920c3a27844d9048ab74058`; merge/main SHA `99b473a3e921718a3c1be26f851c485fd7e3d8f4`.
+
+- Exact-head Backend CI `51637466716`: passed shared/API/frontend typechecks, frontend/API builds, fresh PostgreSQL migrations, PostgreSQL-backed acceptance tests, built API health and production Docker image build.
+- Exact-head Work Management Build Checks `51637466513`: passed.
+- Render frontend `dep-dcmlorjl550s73cio7jg` and API `dep-dcmlorjl550s73cio730`: both LIVE on the exact merge SHA. API `/ready` returned HTTP 200.
+- Phase 4 delivered read-only integrity/risk indicators, explicit transaction-to-ledger reconciliation links and status rollups, append-only audit history, owner/admin exception cases, immutable REPEATABLE READ reconciliation snapshots and Data Intelligence review controls. Final case decision requires a different owner/admin from the case creator.
+- Risk indicators remain explainable heuristics, not fraud findings. Currency scopes are separate; financial amounts use integer minor units. No automatic financial correction or silent source-record mutation is allowed.
+- Phase 4 technical exit gate is CLOSED. Authenticated owner/admin UI walkthrough remains pending; do not imply user acceptance from CI/deployment.
+- Phase 5 Reporting and Intelligence is now ACTIVE. First design the report catalogue, scopes/filters and acceptance criteria; then build PDF/Excel exports, interactive charts/drill-downs, saved report history and evidence-grounded AI explanations/recommendations. Enforce tenant/role access, exact minor-unit calculations, no implicit FX, privacy suppression, provenance, uncertainty and export auditing. AI recommendations are advisory and must never mutate financial records.
+- Phase 2 and Phase 3 hands-on user/device acceptance remain deferred by the user; Phase 4 hands-on UI acceptance remains pending. Keep these separate from technical release gates.
+

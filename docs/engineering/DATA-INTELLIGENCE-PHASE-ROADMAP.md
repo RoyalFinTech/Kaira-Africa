@@ -173,3 +173,35 @@ The user explicitly instructed Royal FinTech to proceed to Phase 3 now because t
 - The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
 - PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
 - The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.
+
+
+## Authoritative release update — 24 December 2026 (Phase 4 close / Phase 5 start)
+
+### Phase 4 — Audit and reconciliation: TECHNICAL GATE CLOSED / DEPLOYED
+
+- PR #315 merged as `99b473a3e921718a3c1be26f851c485fd7e3d8f4`; exact PR head `3f63a5aa08ce1b1b1920c3a27844d9048ab74058`.
+- Backend CI run `51637466716` and Work Management Build Checks run `51637466513` passed on the exact head. Coverage includes workspace/shared/API/frontend typechecks, frontend/API builds, fresh PostgreSQL migrations, PostgreSQL-backed acceptance tests, built API health and production Docker build.
+- Frontend Render deployment `dep-dcmlorjl550s73cio7jg` and API deployment `dep-dcmlorjl550s73cio730` are both LIVE on the exact merge SHA. API `/ready` returned HTTP 200.
+- Delivered: read-only financial integrity indicators; conservative duplicate-payment review candidates; explicit reconciliation links and per-currency matched/unmatched/partial/exception status; append-only audit events; owner/admin review cases; immutable reconciliation-run snapshots; transparent risk indicators; review UI; case notes and workflow; independent final approval (creator cannot decide their own case).
+- Safety: server-derived tenant scope and owner/admin authorization; exact minor units; no implicit FX; review-only risk heuristics; no automatic fraud determinations or financial corrections; immutable audit/snapshot history; no silent source-record writes.
+- User acceptance is not implied by CI or deployment. Authenticated owner/admin visual walkthrough of Phase 4 UI remains pending.
+
+### Phase 5 — Reporting and intelligence: ACTIVE
+
+Start with a design/acceptance-test slice, then implement incrementally:
+1. Business-scoped report catalogue and filters (period, date range, currency, feature/source, status), with explicit timezone and currency semantics.
+2. PDF and Excel exports for financial summaries, CRM, inventory, savings/investment and reconciliation/audit reports; preserve exact minor-unit values, avoid cross-currency aggregation, include generation time, filters, source coverage and methodology.
+3. Interactive charts and drill-downs whose totals reconcile to the underlying scoped records; accessible desktop-first presentation with clear mobile guidance consistent with the existing desktop-only analysis policy.
+4. Saved report definitions/history and controlled sharing/download permissions; log report generation and sensitive export actions where appropriate.
+5. Grounded AI-assisted explanations and business recommendations tied to displayed source metrics, with provenance, uncertainty, limitations and a clear separation between observed facts and suggestions. AI output must not invent data, certify forecasts, or perform financial writes.
+6. PostgreSQL-backed tests for tenant isolation, role permissions, date boundaries, exact arithmetic, multi-currency separation, privacy/small-cell suppression, export integrity and reproducibility.
+
+Phase 5 is active as the next workstream; no Phase 5 reporting/export implementation is claimed by this checkpoint. Phase 6 remains planned as the final integrated QA, security, responsive/device acceptance, migration and production-release gate.
+
+### Acceptance tracking
+
+- Phase 2 Safe Data Imports: technically implemented/deployed; user's authenticated desktop walkthrough remains deferred.
+- Phase 3 Advanced Statistical Analysis: technical gate closed/deployed; user's authenticated desktop/mobile acceptance remains deferred.
+- Phase 4 Audit and Reconciliation: technical gate closed/deployed; authenticated owner/admin UI acceptance remains pending.
+- Keep implementation, automated tests, exact-head CI, deployment and user acceptance as separate statuses.
+
