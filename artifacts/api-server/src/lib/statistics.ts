@@ -26,7 +26,7 @@ export function correlation(x:number[],y:number[]){
 const MONTH_NAMES=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] as const;
 /** Descriptive annual-cycle diagnostics; not a seasonal significance test. */
 export function seasonalityDiagnostics(series:Array<{month:string;amount:number}>){
- const clean=series.filter(row=>/^\\d{4}-(0[1-9]|1[0-2])$/.test(row.month)&&Number.isFinite(row.amount));
+ const clean=series.filter(row=>{const parts=row.month.split("-");const year=Number(parts[0]),month=Number(parts[1]);return parts.length===2&&parts[0]?.length===4&&parts[1]?.length===2&&Number.isInteger(year)&&month>=1&&month<=12&&Number.isFinite(row.amount);});
  if(clean.length<24)return{available:false,reason:"At least 24 consecutive monthly observations are required to compare two annual cycles.",observations:clean.length,lag12Correlation:null,seasonalAmplitude:null,seasonalAmplitudePercentOfMean:null,monthlyAverages:[] as Array<{month:string;monthNumber:number;average:number;observations:number}>,note:"Descriptive screening only; no seasonal effect is inferred from fewer than two full years."};
  const buckets=Array.from({length:12},()=>[] as number[]);
  for(const row of clean){const month=Number(row.month.slice(5,7));buckets[month-1].push(row.amount);}
