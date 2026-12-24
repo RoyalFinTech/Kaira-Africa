@@ -110,7 +110,7 @@ test("inventory import preserves currency and exact minor-unit values", { skip: 
   const previewResponse = await request("POST", "/api/data-imports/preview", owner.token, {
     fileName: "inventory.csv",
     targetType: "inventory",
-    csvContent: "product_name,sku,quantity,currency,unit_cost,sale_price\\nLaptop,SKU-CI-001,3,GMD,12.34,20.50",
+    csvContent: "product_name,sku,quantity,currency,unit_cost,sale_price\nLaptop,SKU-CI-001,3,GMD,12.34,20.50",
   });
   assert.equal(previewResponse.status, 201);
   const preview = await previewResponse.json() as { batch: { id: string } };
