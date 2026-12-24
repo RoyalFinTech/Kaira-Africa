@@ -29,6 +29,7 @@ import {
   User,
   Calculator,
   Link2,
+  Sigma,
 } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
 import { ProfileAvatar } from '@/components/common/ProfileAvatar';
@@ -56,6 +57,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
     section: 'DATA & FINANCE',
     items: [
       { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
+      { label: 'Statistical Analysis', href: '/statistical-analysis', icon: Sigma },
       { label: 'Currency Exchange', href: '/currency-exchange', icon: ArrowLeftRight },
     ],
   },
