@@ -9,6 +9,7 @@ import { logger } from "./lib/logger";
 import { startTaskReminderScheduler } from "./services/task-reminders.service";
 import { startTaskReminderEmailOutboxWorker } from "./services/task-reminder-email-outbox.service";
 import { startMeetingReminderScheduler } from "./services/work-meeting-reminders.service";
+import { refreshFxRatesIfDue } from "./services/fx-rates.service";
 import { isEmailDeliveryConfigured, verifyEmailTransport } from "./services/email.service";
 
 app.listen(env.PORT, (err) => {
@@ -20,6 +21,9 @@ app.listen(env.PORT, (err) => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, "Server listening");
   startTaskReminderScheduler();
   startMeetingReminderScheduler();
+  void refreshFxRatesIfDue();
+  const fxRefreshTimer = setInterval(() => { void refreshFxRatesIfDue(); }, 6 * 60 * 60 * 1000);
+  fxRefreshTimer.unref();
   startTaskReminderEmailOutboxWorker();
   if (isEmailDeliveryConfigured()) {
     void verifyEmailTransport().then((verified) => {
