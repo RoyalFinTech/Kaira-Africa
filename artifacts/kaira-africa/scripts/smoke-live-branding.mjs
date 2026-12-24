@@ -534,7 +534,7 @@ try {
       return;
     }
 
-    if (pathname.endsWith('/api/auth/request-otp') && method === 'POST') {
+    if (pathname.endsWith('/api/auth/register-without-otp') && method === 'POST') {
       // Known returning user with PIN: test the real redirect decision without
       // creating a production OTP or touching a real user record.
       await route.fulfill({
