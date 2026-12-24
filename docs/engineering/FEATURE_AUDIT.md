@@ -640,3 +640,20 @@ A final review of the edited workspace pages found remaining light-gradient hero
 
 
 **Desktop-only data analysis access (2026-12-22):** PR #278 was merged as `062606106dfb30b7b8db27f753dcebc3e1ccd8b2`. Exact-head `typecheck-and-build`, `install-typecheck-build-test` (including fresh-DB migrations, API tests and health boot), and `docker-build` checks all passed. Render frontend deploy `dep-dclfev0u01pc73drqclg` reached `live` on the exact merge SHA. Protected `/data-intelligence`, `/analytics`, `/reports`, and `/ai-reports` now display a polite desktop/laptop instruction below 1024 CSS px; analysis components do not mount at those widths. This is viewport-width gating, not physical-device detection. Authenticated browser and physical-device verification remain user/device acceptance tasks.
+
+
+## Planned statistical data collection and quality-control workstream — 24 December 2026
+
+The user requested that the statistics/data-analysis roadmap include a full data-collection and statistical-quality-control system. The existing roadmap records Data Intelligence Phase 1 as implemented and Phase 2 as safe staged data import/validation discovery; it does not yet define a numbered Phase 3. Therefore, record this as the proposed next statistical-analysis workstream (tentatively Phase 3, subject to confirming the existing phase plan), not as an already implemented feature.
+
+Scope to design and implement when this phase is reached:
+- **Demographic data:** configurable, purpose-limited demographic variables; age bands rather than unnecessary exact birth dates where possible; geography at an appropriate aggregation level; optional/unknown responses; clear consent, privacy notice, retention and access controls. Avoid collecting sensitive attributes unless a lawful, explicit business purpose and safeguards are established.
+- **Sampling design:** define target population, sampling frame, unit of analysis, inclusion/exclusion rules, sample method, sample size rationale, strata/clusters, weights and non-response tracking. Preserve reproducible sample metadata and distinguish a sample from the full population.
+- **Collection operations:** survey/form and field collection setup, enumerator/source metadata, timestamps, location precision controls, device/source tracking where justified, versioned instruments and collection status.
+- **Data-quality controls:** required/optional rules, type/range/domain validation, duplicates, missingness, outliers, consistency and cross-field checks, skip-logic validation, timestamp/order checks, source verification, sample coverage and bias indicators. Use configurable thresholds and explainable rule results.
+- **Quality dashboard:** completeness, validity, uniqueness, consistency, timeliness, accuracy/verification and representativeness indicators; drill-down to flagged records; issue severity, owner, resolution notes, review history and exportable audit trail.
+- **Statistical analysis and prediction:** descriptive distributions and cross-tabs, confidence intervals where assumptions permit, trend/control charts, process capability only when suitable specification limits and assumptions exist, anomaly detection and carefully validated forecasts. Clearly label estimates, assumptions, uncertainty and model limitations; never present predictions as observed facts or quality certification.
+- **Workflow:** data dictionary/instrument setup → sampling plan → collection/import staging → validation and quality scoring → exception review/correction → approved analysis → report/export. Raw source data must remain preserved and corrections auditable.
+- **Security and governance:** business-scoped access, role permissions, purpose limitation, minimization, encryption/private storage, retention/deletion policy, audit events and safe aggregation to reduce re-identification risk.
+
+Do not start this statistical implementation during the current mobile notice correction. First complete the safe staged import foundation and confirm the numbered phase placement with the roadmap. No schema, collection form, predictive model or production data flow is implemented by this planning entry.
