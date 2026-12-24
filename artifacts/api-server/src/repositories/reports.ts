@@ -34,7 +34,7 @@ const REPORT_LABELS: Record<string, string> = {
  */
 export async function generateReport(
   businessId: string,
-  input: { type: Report["type"]; period: string; startDate?: string; endDate?: string },
+  input: { type: Report["type"]; period: string; startDate?: string; endDate?: string; actorUserId?: string },
 ): Promise<Report> {
   let description: string;
 
@@ -73,6 +73,8 @@ export async function generateReport(
     .insert(reports)
     .values({
       businessId,
+      createdBy: input.actorUserId ?? null,
+      filters: { period: input.period, ...(input.startDate ? { startDate: input.startDate } : {}), ...(input.endDate ? { endDate: input.endDate } : {}) },
       name: REPORT_LABELS[input.type] ?? "Report",
       description,
       type: input.type,

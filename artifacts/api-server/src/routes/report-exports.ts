@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { requireUser, requireBusiness } from "../middlewares/auth";
+import { db, reportExportEvents } from "@workspace/db";
 import { createPdfReport, createXlsxReport, type ReportExport } from "../lib/report-export";
 const router: IRouter = Router();
 const cell = z.union([z.string().max(500), z.number().finite(), z.null()]);
@@ -14,7 +15,8 @@ const schema = z.object({
 }).strict();
 function validTimezone(timezone:string){try{new Intl.DateTimeFormat("en",{timeZone:timezone}).format();return true;}catch{return false;}}
 router.post("/reports/export/:format",requireUser,async(req,res)=>{
- requireBusiness(req);
+ const businessId = requireBusiness(req);
+ const actorUserId = req.user?.id;
  const format=req.params.format;
  if(format!=="pdf"&&format!=="xlsx"){res.status(400).json({error:"Format must be pdf or xlsx."});return;}
  const parsed=schema.safeParse(req.body);
@@ -25,6 +27,8 @@ router.post("/reports/export/:format",requireUser,async(req,res)=>{
  if(report.charts.some(chart=>chart.series.some(series=>series.values.length!==chart.labels.length))){res.status(400).json({error:"Every chart series must have one numeric value for each label."});return;}
  const filename="kaira-africa-report-"+report.filters.startDate+"-to-"+report.filters.endDate+"."+format;
  const output=format==="pdf"?createPdfReport(report):createXlsxReport(report);
+ if (!actorUserId) { res.status(401).json({error:"User session is required."}); return; }
+ await db.insert(reportExportEvents).values({ businessId, actorUserId, format, title: report.title, filters: report.filters, action: "generated_and_served" });
  res.setHeader("Content-Type",format==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
  res.setHeader("Content-Disposition",'attachment; filename="'+filename+'"');res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Content-Type-Options","nosniff");res.send(output);
 });
