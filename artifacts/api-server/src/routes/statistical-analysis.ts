@@ -8,7 +8,7 @@ const router:IRouter=Router();
 const MIN_CELL=5;
 router.get("/analytics/statistical-analysis",requireUser,async(req,res)=>{
  const rawMonths=String(req.query.months??"12");
- if(!/^\\d+$/.test(rawMonths)||Number(rawMonths)<3||Number(rawMonths)>36){res.status(400).json({error:"months must be a whole number between 3 and 36."});return;}
+ if(!/^\d+$/.test(rawMonths)||Number(rawMonths)<3||Number(rawMonths)>36){res.status(400).json({error:"months must be a whole number between 3 and 36."});return;}
  const businessId=requireBusiness(req),months=Number(rawMonths),end=new Date(),start=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth()-months+1,1));
  const monthBucket=sql`date_trunc('month', ${transactions.createdAt} AT TIME ZONE 'UTC')`;
  const [monthly,quality,country,city,gender,occupation,customerType]=await Promise.all([
