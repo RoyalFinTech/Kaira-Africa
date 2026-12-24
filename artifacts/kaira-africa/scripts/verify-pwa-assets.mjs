@@ -38,27 +38,27 @@ assert(maskableSvg.includes('<svg') && maskableSvg.includes('viewBox="0 0 180 18
   'maskable SVG must be a valid scalable Kaira mark');
 
 const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const officialLogoUrl = 'https://kaira-africa-frontend.onrender.com/kaira-logo.png';
+const socialPreviewUrl = 'https://kaira-africa-frontend.onrender.com/kaira-social-preview.png';
 for (const tag of [
   '<meta property="og:image" content="',
   '<meta property="og:image:secure_url" content="',
   '<meta name="twitter:image" content="',
 ]) {
-  const start = indexHtml.indexOf(tag);
-  assert(start >= 0 && indexHtml.slice(start, start + 500).includes(officialLogoUrl),
-    `${tag} must reference the official Kaira Africa logo`);
+  const tagStart = indexHtml.indexOf(tag);
+  assert(tagStart >= 0 && indexHtml.slice(tagStart, tagStart + 500).includes(socialPreviewUrl),
+    `${tag} must reference the public Kaira Africa landscape social preview`);
 }
-assert(indexHtml.includes('name="twitter:image:alt"') && indexHtml.includes('Official 3D Kaira Africa logo'),
-  'Twitter preview must have descriptive official-logo alt text');
-assert(indexHtml.includes('property="og:image:width" content="1254"')
-  && indexHtml.includes('property="og:image:height" content="1254"'),
-  'social metadata must declare the official logo dimensions');
+assert(indexHtml.includes('name="twitter:image:alt"') && indexHtml.includes('Kaira Africa landscape business-management platform social preview'),
+  'Twitter preview must have descriptive landscape social-preview alt text');
+assert(indexHtml.includes('property="og:image:width" content="1200"')
+  && indexHtml.includes('property="og:image:height" content="630"'),
+  'social metadata must declare the 1200x630 landscape preview dimensions');
 
-const shareLogo = await readFile(publicFile('kaira-logo.png'));
-const shareDimensions = readPngDimensions(shareLogo, 'kaira-logo.png');
-assert(shareDimensions.width === 1254 && shareDimensions.height === 1254,
-  `official social logo dimensions are ${shareDimensions.width}x${shareDimensions.height}, expected 1254x1254`);
-assert(shareLogo.length <= 2.5 * 1024 * 1024, 'official social logo must remain below 2.5 MiB for reliable crawler delivery');
+const socialPreview = await readFile(publicFile('kaira-social-preview.png'));
+const socialDimensions = readPngDimensions(socialPreview, 'kaira-social-preview.png');
+assert(socialDimensions.width === 1200 && socialDimensions.height === 630,
+  `landscape social preview dimensions are ${socialDimensions.width}x${socialDimensions.height}, expected 1200x630`);
+assert(socialPreview.length <= 2.5 * 1024 * 1024, 'landscape social preview must remain below 2.5 MiB for reliable crawler delivery');
 
 const worker = await readFile(publicFile('sw.js'), 'utf8');
 for (const asset of ['kaira-icon-192.png', 'kaira-icon-512.png', 'kaira-maskable.svg']) {

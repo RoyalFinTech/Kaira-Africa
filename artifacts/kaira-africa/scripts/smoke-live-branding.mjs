@@ -80,7 +80,7 @@ async function waitForDeployedSplashBundle() {
       assert.ok(secureSocialImageMatch, 'Public HTML must include a secure Open Graph image URL');
       assert.ok(twitterImageMatch, 'Public HTML must include a Twitter image URL');
       const socialImageUrl = new URL(socialImageMatch[1], baseUrl);
-      assert.equal(socialImageUrl.href, baseUrl + '/kaira-logo.png', 'Social preview must use the stable, query-free official logo URL');
+      assert.equal(socialImageUrl.href, baseUrl + '/kaira-social-preview.png', 'Social preview must use the stable, query-free official logo URL');
       assert.equal(secureSocialImageMatch[1], socialImageUrl.href, 'Secure Open Graph image must match og:image');
       assert.equal(twitterImageMatch[1], socialImageUrl.href, 'Twitter image must match og:image');
       const socialImageResponse = await fetch(socialImageUrl, { cache: 'no-store' });
@@ -88,8 +88,8 @@ async function waitForDeployedSplashBundle() {
       assert.match(socialImageResponse.headers.get('content-type') || '', /image\/png/i, 'Social-preview image must be served as PNG');
       const socialImageBytes = Buffer.from(await socialImageResponse.arrayBuffer());
       assert.equal(socialImageBytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'Social-preview URL must return a valid PNG');
-      assert.equal(socialImageBytes.readUInt32BE(16), 1254, 'Official social-preview image width must match the source logo');
-      assert.equal(socialImageBytes.readUInt32BE(20), 1254, 'Official social-preview image height must match the source logo');
+      assert.equal(socialImageBytes.readUInt32BE(16), 1200, 'Landscape social-preview image width must be 1200px');
+      assert.equal(socialImageBytes.readUInt32BE(20), 630, 'Landscape social-preview image height must be 630px');
       console.log('PUBLIC SOCIAL PREVIEW VERIFIED:', JSON.stringify({
         imageUrl: socialImageUrl.href,
         bytes: socialImageBytes.length,
