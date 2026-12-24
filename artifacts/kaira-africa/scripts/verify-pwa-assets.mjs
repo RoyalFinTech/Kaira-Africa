@@ -38,26 +38,14 @@ assert(maskableSvg.includes('<svg') && maskableSvg.includes('viewBox="0 0 180 18
   'maskable SVG must be a valid scalable Kaira mark');
 
 const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const socialImageTags = [
-  'property="og:image"',
-  'property="og:image:secure_url"',
-  'name="twitter:image"',
-];
-for (const tag of socialImageTags) {
-  const match = indexHtml.match(new RegExp(`<meta\\s+${tag.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-assert(indexHtml.includes('property="og:image"') && indexHtml.includes('/kaira-social-preview.png'),
-  'Open Graph metadata must reference the branded landscape social preview');
-assert(indexHtml.includes('name="twitter:image"') && indexHtml.includes('/kaira-social-preview.png'),
-  'Twitter metadata must reference the branded landscape social preview');
-assert(indexHtml.includes('name="twitter:image:alt"') && indexHtml.includes('Kaira Africa business management platform'),
-  'Twitter preview must have descriptive image alt text');
-
-const shareCard = await readFile(publicFile('kaira-social-preview.png'));
-const shareDimensions = readPngDimensions(shareCard, 'kaira-social-preview.png');
-assert(shareDimensions.width === 1200 && shareDimensions.height === 630,
-  'social preview must be 1200x630');
-assert(shareCard.length <= 800 * 1024, 'social preview must remain below 800 KiB for reliable crawler delivery');')}\\s+content="([^"]+)"`));
-  assert(match && match[1].includes('/kaira-logo.png'),
+const officialLogoUrl = 'https://kaira-africa-frontend.onrender.com/kaira-logo.png?rev=20261224-official-logo';
+for (const tag of [
+  '<meta property="og:image" content="',
+  '<meta property="og:image:secure_url" content="',
+  '<meta name="twitter:image" content="',
+]) {
+  const start = indexHtml.indexOf(tag);
+  assert(start >= 0 && indexHtml.slice(start, start + 500).includes(officialLogoUrl),
     `${tag} must reference the official Kaira Africa logo`);
 }
 assert(indexHtml.includes('name="twitter:image:alt"') && indexHtml.includes('Official 3D Kaira Africa logo'),
