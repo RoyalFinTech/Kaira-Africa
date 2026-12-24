@@ -224,7 +224,7 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
   if (batch.validCount < 1) throw new BadRequestError("There are no valid rows to import.");
 
 
-  await db.transaction(async (tx) => {
+  const importedCount = await db.transaction(async (tx) => {
     // Atomically claim this batch inside the same transaction as the inserts.
     const [claimed] = await tx.update(dataImportBatches).set({
       status: "committed",
@@ -282,6 +282,7 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
       eq(dataImportRows.businessId, businessId),
       inArray(dataImportRows.id, validRows.map((row) => row.id)),
     ));
+    return validRows.length;
   });
 
   await recordActivitySafely({
@@ -292,10 +293,10 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
     entityType: "data_import",
     entityId: batch.id,
     entityName: batch.fileName,
-    description: `${displayName(req.user!)} confirmed ${validRows.length} ${batch.targetType} records from ${batch.fileName}.`,
+    description: `${displayName(req.user!)} confirmed ${importedCount} ${batch.targetType} records from ${batch.fileName}.`,
     status: "success",
   });
-  res.json({ batchId: batch.id, importedCount: validRows.length, skippedCount: batch.rowCount - validRows.length, status: "committed" });
+  res.json({ batchId: batch.id, importedCount, skippedCount: batch.rowCount - importedCount, status: "committed" });
 });
 
 router.post("/data-imports/:id/cancel", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {

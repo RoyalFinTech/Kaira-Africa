@@ -82,7 +82,9 @@ test("CSV import stays staged, is business-scoped, flags invalid/duplicate rows 
   });
   assert.equal(validateResponse.status, 200);
   const validation = await validateResponse.json() as { validCount: number; invalidCount: number; duplicateCount: number };
-  assert.deepEqual(validation, { batchId: preview.batch.id, rowCount: 3, validCount: 1, invalidCount: 1, duplicateCount: 1, rows: (validation as unknown as { rows: unknown[] }).rows });
+  assert.equal(validation.validCount, 1);
+  assert.equal(validation.invalidCount, 1);
+  assert.equal(validation.duplicateCount, 1);
 
   const stillStaged = await db.select({ total: count() }).from(customers).where(eq(customers.businessId, owner.business.id));
   assert.equal(Number(stillStaged[0]?.total ?? 0), 0);

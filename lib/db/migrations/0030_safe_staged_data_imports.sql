@@ -40,7 +40,7 @@ CREATE INDEX IF NOT EXISTS data_import_rows_business_batch_idx ON data_import_ro
 REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM PUBLIC;
 ALTER TABLE data_import_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE data_import_rows ENABLE ROW LEVEL SECURITY;
-DO $
+DO $data_import_roles$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
     EXECUTE 'REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM anon';
@@ -49,4 +49,4 @@ BEGIN
     EXECUTE 'REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM authenticated';
   END IF;
 END
-$;
+$data_import_roles$;
