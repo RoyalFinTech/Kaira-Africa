@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS fx_rate_snapshots (
   base_currency char(3) NOT NULL DEFAULT 'USD' CHECK (base_currency = 'USD'),
   rate_date date NOT NULL,
   rates jsonb NOT NULL CHECK (jsonb_typeof(rates) = 'object'),
+  fallback_dates jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(fallback_dates) = 'object'),
   provider text NOT NULL,
   provider_updated_at timestamptz NOT NULL,
   next_update_at timestamptz NOT NULL,

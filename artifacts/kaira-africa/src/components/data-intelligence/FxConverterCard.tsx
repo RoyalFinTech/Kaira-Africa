@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { CurrencyPicker,TRANSACTION_CURRENCIES } from "@/components/common/CurrencyPicker";
 import { apiRequestJson } from "@/lib/api-client";
 
-type Quote={amount:number;currency:string;convertedAmount:number;currencyTo:string;rate:number;rateDate:string;provider:string;providerUpdatedAt:string|null;fetchedAt:string|null;nextUpdateAt:string|null;stale:boolean;historical:boolean;attribution:{label:string;url:string}|null;note:string};
+type Quote={amount:number;currency:string;convertedAmount:number;currencyTo:string;rate:number;rateDate:string;sourceRateDate:string;targetRateDate:string;provider:string;providerUpdatedAt:string|null;fetchedAt:string|null;nextUpdateAt:string|null;stale:boolean;historical:boolean;attribution:{label:string;url:string}|null;note:string};
 function money(value:number,currency:string){try{return new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:currency==="XOF"||currency==="XAF"||currency==="BIF"||currency==="DJF"||currency==="GNF"||currency==="KMF"||currency==="RWF"||currency==="UGX"||currency==="JPY"?0:2}).format(value);}catch{return value.toLocaleString()+" "+currency;}}
 export function FxConverterCard(){
  const [amount,setAmount]=useState("100");
@@ -38,6 +38,7 @@ export function FxConverterCard(){
     <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Converted estimate</p>
     <p className="text-2xl font-bold tabular-nums">{money(quote.convertedAmount,quote.currencyTo)}</p>
     <p className="text-sm text-muted-foreground">{money(quote.amount,quote.currency)} · Rate: 1 {quote.currency} = {quote.rate.toLocaleString(undefined,{maximumSignificantDigits:10})} {quote.currencyTo}</p>
+    <p className="text-xs text-muted-foreground">Source rate dates: {quote.currency} {quote.sourceRateDate} · {quote.currencyTo} {quote.targetRateDate}</p>
     <p className="text-xs text-muted-foreground">Rate date: {quote.rateDate}{quote.providerUpdatedAt?" · Provider updated: "+new Date(quote.providerUpdatedAt).toLocaleString():""}</p>
     {quote.stale&&<p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4"/>Cached rate is stale. Treat this estimate with caution.</p>}
     <p className="text-xs leading-5 text-muted-foreground">{quote.note}</p>

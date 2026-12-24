@@ -6,6 +6,7 @@ export const fxRateSnapshots = pgTable("fx_rate_snapshots",{
  baseCurrency:char("base_currency",{length:3}).notNull().default("USD"),
  rateDate:date("rate_date",{mode:"string"}).notNull(),
  rates:jsonb("rates").$type<Record<string,number>>().notNull(),
+ fallbackDates:jsonb("fallback_dates").$type<Record<string,string>>().notNull().default({}),
  provider:text("provider").notNull(),
  providerUpdatedAt:timestamp("provider_updated_at",{withTimezone:true}).notNull(),
  nextUpdateAt:timestamp("next_update_at",{withTimezone:true}).notNull(),
