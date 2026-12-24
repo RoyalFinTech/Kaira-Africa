@@ -9,8 +9,8 @@
 
 | Phase | Agreed name | Current status |
 |---|---|---|
-| 1 | Data Intelligence foundation | Implemented and deployed; mobile notice branding correction now merged and awaiting Render verification |
-| 2 | Safe staged data import foundation | **NEXT — discovery complete, implementation not started** |
+| 1 | Data Intelligence foundation | Implemented and deployed; branded mobile notice LIVE and user-confirmed |
+| 2 | Safe staged data import foundation | **DEPLOYED — awaiting user acceptance before Phase 3** |
 | 3 | Advanced statistical analysis | Planned |
 | 4 | Audit and reconciliation | Planned |
 | 5 | Reporting and intelligence | Planned |
@@ -20,7 +20,7 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 
 ## Phase 1 — Data Intelligence foundation
 
-**Status: IMPLEMENTED / DEPLOYED; mobile notice branding correction merged, Render verification pending.**
+**Status: IMPLEMENTED / DEPLOYED; branded mobile notice LIVE and user-confirmed.**
 
 - Protected Data Intelligence and related analytics/report destinations.
 - Authenticated, business-scoped, read-only revenue, customer and transaction analytics.
@@ -32,7 +32,7 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 
 ## Phase 2 — Safe staged data import foundation
 
-**Status: IN PROGRESS — implementation branch `feat/phase-2-safe-staged-data-import`; not yet merged or deployed.**
+**Status: IMPLEMENTED AND DEPLOYED — user acceptance pending.**
 
 - Initial supported file format is CSV (UTF-8), maximum 1 MB and 5,000 data rows; XLSX is explicitly not supported in this first release.
 - Initial approved targets are CRM customers and inventory products. Transaction and ledger imports remain out of scope until Phase 4 reconciliation safeguards are designed.
@@ -49,7 +49,7 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 - Derive business scope server-side; enforce existing membership and database RLS. Never trust a client-supplied business ID.
 - Exit tests: malformed uploads, duplicate/conflict cases, partial failures, retries, safe monetary precision, idempotency, tenant isolation and proof of no production writes before confirmation. Verify any migration/storage policy and private access.
 
-**Phase 2 exit gate:** CSV preview/mapping/validation/history/explicit commit and cancellation are complete; PostgreSQL integration tests prove no writes before confirmation, tenant isolation, duplicate handling, atomic/idempotent commit and minor-unit precision; exact-head CI and Docker pass; API and frontend are deployed on the exact merge SHA; authenticated browser smoke and user acceptance are recorded. Only then begin Phase 3.
+**Phase 2 exit gate:** implementation, PostgreSQL acceptance tests, exact-head CI, Docker, Render frontend/API deployment and migration have passed on commit `913e4eaf1aa649dfced55b9b01a180f0628eeb30`. The remaining gate is the user's authenticated desktop walkthrough and acceptance. Do not begin Phase 3 until that acceptance is received.
 
 ## Phase 3 — Advanced statistical analysis
 
