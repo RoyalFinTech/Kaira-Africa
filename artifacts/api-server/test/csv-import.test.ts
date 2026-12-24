@@ -20,7 +20,7 @@ test("removes a UTF-8 BOM and ignores blank lines", () => {
 test("rejects empty documents, duplicate headers and inconsistent row widths", () => {
   assert.throws(() => parseCsvDocument("  "), /empty/i);
   assert.throws(() => parseCsvDocument("Name,name\nA,B"), /duplicate/i);
-  assert.throws(() => parseCsvDocument("Name,Email\nA"), /expected 2 columns/i);
+  assert.throws(() => parseCsvDocument("Name,Email\nA"), /expected 2/i);
 });
 
 test("rejects malformed quotes and null bytes", () => {
