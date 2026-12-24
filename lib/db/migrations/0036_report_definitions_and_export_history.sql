@@ -1,9 +1,7 @@
 -- Phase 5: persist reusable report definitions and append-only export history.
 ALTER TABLE reports
   ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES users(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS filters jsonb NOT NULL DEFAULT '{}'::jsonb,
-  ADD COLUMN IF NOT EXISTS method_version text,
-  ADD COLUMN IF NOT EXISTS snapshot_signature text;
+  ADD COLUMN IF NOT EXISTS filters jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS reports_business_created_idx
   ON reports (business_id, created_at DESC);
