@@ -12,8 +12,8 @@
 | 1 | Data Intelligence foundation | Implemented and deployed; branded mobile notice LIVE and user-confirmed |
 | 2 | Safe staged data import foundation | **DEPLOYED — hands-on user acceptance deferred by user until laptop internet is available; implementation gate passed and work may proceed** |
 | 3 | Advanced statistical analysis | **IMPLEMENTATION COMPLETE / DEPLOYED — technical exit gate passed; hands-on user acceptance deferred** |
-| 4 | Audit and reconciliation | **ACTIVE — implementation may begin** |
-| 5 | Reporting and intelligence | Planned |
+| 4 | Audit and reconciliation | **TECHNICAL GATE CLOSED / DEPLOYED — authenticated owner/admin UI acceptance pending** |
+| 5 | Reporting and intelligence | **ACTIVE — design and acceptance-test slice underway** |
 | 6 | Quality assurance and deployment | Planned as the final dedicated release-hardening phase; continuous tests still apply in every phase |
 
 A phase marked planned is not implemented. CI success alone does not mean a phase is deployed or accepted.
@@ -128,7 +128,7 @@ Implemented and tested: descriptive statistics and sample variance/standard devi
 
 ## Phase control and reporting rules
 
-1. **One active implementation phase at a time.** Phase 2 is deployed and technically validated; the user explicitly deferred their device walkthrough until laptop internet is available and authorized Phase 3 to proceed meanwhile. Keep Phase 2 acceptance pending, not accepted. Phase 3 technical implementation is closed; Phase 4 Audit and Reconciliation is now the active implementation phase. User/device acceptance for Phases 2 and 3 remains pending and must be completed later.
+1. **One active implementation phase at a time.** Phase 2 is deployed and technically validated; the user explicitly deferred their device walkthrough until laptop internet is available and authorized Phase 3 to proceed meanwhile. Keep Phase 2 acceptance pending, not accepted. Phase 3 technical implementation is closed; Phase 4 Audit and Reconciliation technical gate is closed; Phase 5 Reporting and Intelligence is the active implementation phase. User/device acceptance for Phases 2 and 3 remains pending and must be completed later.
 2. Keep a phase checklist with separate statuses: planned, in progress, coded, unit-tested, PostgreSQL-tested, exact-head CI passed, merged, Render LIVE on exact SHA, authenticated browser verified and user/device accepted.
 3. At the end of every phase update this file, `FEATURE_AUDIT.md`, `ENGINEERING_SOURCE_OF_TRUTH.md` and the dated continuation handover.
 4. Do not label planned work as built, tested or deployed. Never claim a deployment based only on a merge.

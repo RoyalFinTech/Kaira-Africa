@@ -830,3 +830,12 @@ PR #315 (“Add immutable reconciliation snapshots and Phase 4 risk review UI”
 - Phase 5 Reporting and Intelligence is now ACTIVE. First design the report catalogue, scopes/filters and acceptance criteria; then build PDF/Excel exports, interactive charts/drill-downs, saved report history and evidence-grounded AI explanations/recommendations. Enforce tenant/role access, exact minor-unit calculations, no implicit FX, privacy suppression, provenance, uncertainty and export auditing. AI recommendations are advisory and must never mutate financial records.
 - Phase 2 and Phase 3 hands-on user/device acceptance remain deferred by the user; Phase 4 hands-on UI acceptance remains pending. Keep these separate from technical release gates.
 
+
+
+## Phase 5 design checkpoint — 24 December 2026
+
+- PR #316 merged as `552d4e888bcc798132927160596015176af2bace`; this is the current main baseline for Phase 5 design work.
+- Existing report infrastructure is a report-summary catalogue, not a file-export pipeline: `GET /reports` lists business-scoped report rows; `POST /reports/generate` persists a generated summary; `downloadUrl` is intentionally null. The existing Reports UI accurately disables export rather than presenting a fake download.
+- Existing analytics include period-based revenue/customer/transaction summaries and revenue-by-currency; legacy financial analytics are GMD-denominated where stated. Phase 5 must not reuse a single-currency total as a multi-currency report.
+- Initial Phase 5 design artifact: `PHASE-5-REPORTING-INTELLIGENCE-DESIGN.md`. It defines report scopes, date/timezone/currency semantics, export integrity, permissions, auditability, interactive chart/drill-down behavior and grounded AI explanation constraints.
+- No Phase 5 export, report schema migration, saved report definition or AI-report feature is claimed implemented yet. Start implementation only against the design and acceptance criteria; keep each deliverable independently testable and deployable.

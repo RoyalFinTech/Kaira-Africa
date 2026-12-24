@@ -1010,3 +1010,12 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - **Phase 5 — Reporting and intelligence: ACTIVE (planning/design gate).** Next implementation should deliver business-scoped PDF/Excel reports, interactive charts, report filters/date ranges/currency separation, source/methodology and watermark disclosures, and grounded AI-assisted explanations/business recommendations with explicit evidence and uncertainty. Export and reporting must respect tenant/role permissions, exact minor-unit arithmetic, privacy suppression and auditability. AI must not invent facts or silently change records. Begin with a scoped design and acceptance tests; do not claim features before implementation and deployment.
 - Keep the six-phase roadmap authoritative. Phase 6 remains the final integrated QA/deployment-hardening phase. Do not confuse technical implementation closure with user acceptance.
 
+
+
+## Current continuation checkpoint — 24 December 2026 (Phase 5 design)
+
+- Current main verified after PR #316: `552d4e888bcc798132927160596015176af2bace`.
+- Phase 4 is technically closed and deployed; owner/admin authenticated UI walkthrough remains pending. Phase 2 and Phase 3 user/device acceptance also remain deferred.
+- Phase 5 Reporting and Intelligence is active. Repository inspection found existing `/reports` list/generate summary endpoints and a Reports page, but no real export pipeline: report `downloadUrl` remains null and the UI disables export. Existing analytics have period-based aggregates; some financial aggregates are explicitly GMD-only. Do not label summary persistence as PDF/Excel export.
+- Read `docs/engineering/PHASE-5-REPORTING-INTELLIGENCE-DESIGN.md` before implementing. First code slice should add explicit date-range/timezone/currency-aware report definitions and tests, then produce real PDF/Excel artifacts with tenant-scoped access and audited downloads. Keep cross-currency totals separate and financial values exact in minor units.
+- AI explanations are advisory and must be generated from the same displayed, provenance-bearing report snapshot; no fabricated data, sensitive row-level disclosure or financial writes.
