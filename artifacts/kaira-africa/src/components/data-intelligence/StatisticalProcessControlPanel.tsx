@@ -46,7 +46,7 @@ export function StatisticalProcessControlPanel() {
         generatedAt:new Date().toISOString(),
         filters:{startDate:today,endDate:today,timezone:"Africa/Banjul",currency:"ALL"},
         summary:[
-          "Method: "Individuals (I) chart. "+result.method,
+          "Method: Individuals (I) chart. "+result.method,
           "Centre line "+result.centerLine+"; UCL "+result.controlLimits.upper+"; LCL "+result.controlLimits.lower+".",
           "Upper warning limit "+result.warningLimits.upper+"; lower warning limit "+result.warningLimits.lower+".",
           "Estimated sigma "+result.sigmaEstimate+"; average moving range "+result.averageMovingRange+"."
