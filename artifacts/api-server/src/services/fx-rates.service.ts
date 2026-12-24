@@ -49,8 +49,8 @@ async function fetchLatestSnapshot():Promise<FxRateSnapshot> {
  const payload=await providerGet("/v1/rates/latest/USD");
  const parsed=parseRates(payload.data!,["USD"]);
  const nextUpdateAt=new Date(Date.parse(parsed.rateDate+"T00:00:00.000Z")+24*60*60*1000);
- await db.insert(fxRateSnapshots).values({baseCurrency:"USD",rateDate:parsed.rateDate,rates:parsed.rates,fallbackDates:parsed.fallbackDates,provider:PROVIDER,providerUpdatedAt:parsed.providerUpdatedAt,nextUpdateAt})
-  .onConflictDoNothing({target:[fxRateSnapshots.baseCurrency,fxRateSnapshots.rateDate]});
+ await db.insert(fxRateSnapshots).values({baseCurrency:"USD",rateDate:parsed.rateDate,rates:parsed.rates,fallbackDates:parsed.fallbackDates,provider:PROVIDER,providerUpdatedAt:parsed.providerUpdatedAt,nextUpdateAt,fetchedAt:new Date()})
+  .onConflictDoUpdate({target:[fxRateSnapshots.baseCurrency,fxRateSnapshots.rateDate],set:{rates:parsed.rates,fallbackDates:parsed.fallbackDates,provider:PROVIDER,providerUpdatedAt:parsed.providerUpdatedAt,nextUpdateAt,fetchedAt:new Date()}});
  const [saved]=await db.select().from(fxRateSnapshots).where(and(eq(fxRateSnapshots.baseCurrency,"USD"),eq(fxRateSnapshots.rateDate,parsed.rateDate))).limit(1);
  if(!saved)throw new HttpError(503,"fx_snapshot_persist_failed","The latest FX snapshot could not be stored safely.");
  return saved;
