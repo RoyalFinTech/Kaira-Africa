@@ -154,6 +154,28 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
 
   await startTestServer();
 
+  // OTP-free signup creates only a brand-new, explicitly unverified account.
+  const unverifiedPhone = randomPhone();
+  testPhoneNumbers.push(unverifiedPhone);
+  const signupResponse = await request("/api/auth/register-without-otp", {
+    phoneNumber: `+220${unverifiedPhone}`,
+  });
+  assert.equal(signupResponse.status, 201);
+  const signup = await signupResponse.json() as { token: string; user: { id: string; phone: string } };
+  assert.ok(signup.token.startsWith("usr_"));
+  testUserIds.push(signup.user.id);
+  assert.equal(signup.user.phone, `+220${unverifiedPhone}`);
+  const [unverifiedUser] = await db.select({
+    phoneVerifiedAt: users.phoneVerifiedAt,
+  }).from(users).where(eq(users.id, signup.user.id));
+  assert.equal(unverifiedUser?.phoneVerifiedAt, null);
+  const duplicateSignup = await request("/api/auth/register-without-otp", {
+    phoneNumber: `+220${unverifiedPhone}`,
+  });
+  assert.equal(duplicateSignup.status, 409);
+  const duplicateError = await duplicateSignup.json() as { error?: { code?: string } };
+  assert.equal(duplicateError.error?.code, "otp_recovery_required");
+
   // Expired codes do not create users or sessions.
   const expiredPhone = randomPhone();
   testPhoneNumbers.push(expiredPhone);
