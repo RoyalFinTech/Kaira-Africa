@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser, requireBusiness } from "../middlewares/auth";
 import { BadRequestError } from "../lib/http-errors";
 import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
-import { normalizeCurrencyAmount, crossRate, convertFxAmount } from "../lib/fx-conversion";
+import { normalizeCurrencyAmount, crossRate, convertFxAmount, assertMatchingFxRateDates } from "../lib/fx-conversion";
 import { getHistoricalFxSnapshot, getLatestFxSnapshot } from "../services/fx-rates.service";
 const router:IRouter=Router();
 const currencySchema=z.enum(SUPPORTED_CURRENCY_CODES);
@@ -31,7 +31,7 @@ router.get("/fx/convert",requireUser,async(req,res)=>{
  const convertedAmount=convertFxAmount(normalizedAmount,rate,to);
  const sourceRateDate=result.snapshot.fallbackDates[from]??result.snapshot.rateDate;
  const targetRateDate=result.snapshot.fallbackDates[to]??result.snapshot.rateDate;
- if(sourceRateDate!==targetRateDate)throw new BadRequestError("No conversion was performed because the two currency rates use different source dates. Try another date or currency pair when both rates share the same reference date.");
+ try{assertMatchingFxRateDates(sourceRateDate,targetRateDate);}catch{throw new BadRequestError("No conversion was performed because the two currency rates use different source dates. Try another date or currency pair when both rates share the same reference date.");}
  const stale=result.stale||sourceRateDate!==result.snapshot.rateDate;
  res.json({amount:normalizedAmount,currency:from,convertedAmount,currencyTo:to,rate:Number(rate.toPrecision(12)),rateDate:result.snapshot.rateDate,sourceRateDate,targetRateDate,provider:result.snapshot.provider,providerUpdatedAt:result.snapshot.providerUpdatedAt.toISOString(),fetchedAt:result.snapshot.fetchedAt.toISOString(),nextUpdateAt:result.snapshot.nextUpdateAt.toISOString(),stale,historical:Boolean(date),attribution:{label:"Rates by exchangerates.dev",url:"https://exchangerates.dev"},note:"Indicative mid-market reference rates, not guaranteed bank, remittance or settlement quotes. Original transaction records are never changed."});
 });
