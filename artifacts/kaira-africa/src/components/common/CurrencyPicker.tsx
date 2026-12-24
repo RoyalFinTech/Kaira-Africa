@@ -6,9 +6,9 @@ type CurrencyPickerProps = { value: string; onValueChange: (value: string) => vo
 const FLAG_COUNTRY: Record<string, { label: string; code: string }> = {
   GMD:{label:"Flag of The Gambia",code:"gm"},NGN:{label:"Flag of Nigeria",code:"ng"},SLE:{label:"Flag of Sierra Leone",code:"sl"},GHS:{label:"Flag of Ghana",code:"gh"},USD:{label:"Flag of the United States",code:"us"},EUR:{label:"Flag of the European Union",code:"eu"},GBP:{label:"Flag of the United Kingdom",code:"gb"},
 };
-function CurrencyFlag({currency,className="h-5 w-7"}:{currency:string;className?:string}){
+function CurrencyFlag({currency,flag,className="h-5 w-7"}:{currency:string;flag:string;className?:string}){
  const meta=FLAG_COUNTRY[currency];
- if(!meta)return <span aria-hidden="true" className={className+" inline-flex items-center justify-center rounded-[2px] bg-muted px-1 text-[9px] font-bold text-muted-foreground"}>{currency}</span>;
+ if(!meta)return <span role="img" aria-label={currency+" flag"} className={className+" inline-flex items-center justify-center text-base leading-none"}>{flag}</span>;
  const common={role:"img" as const,"aria-label":meta.label,viewBox:"0 0 28 20",className,focusable:false as const};
  switch(currency){
  case "GMD":return <svg {...common}><rect width="28" height="20" fill="#fff"/><rect width="28" height="6" fill="#CE1126"/><rect width="28" height="5" y="7.5" fill="#0C1C8C"/><rect width="28" height="6" y="14" fill="#3A7728"/><rect width="28" height="1.5" y="6" fill="#fff"/><rect width="28" height="1.5" y="12.5" fill="#fff"/></svg>;
@@ -24,8 +24,8 @@ function CurrencyFlag({currency,className="h-5 w-7"}:{currency:string;className?
 export function CurrencyPicker({value,onValueChange,options,ariaLabel,className,disabled=false}:CurrencyPickerProps){
  const selected=options.find(o=>o.value===value)??options[0];
  return <div className={`flex min-w-0 items-center gap-2 rounded-md border border-input bg-background px-2 ${className??""}`}>
- {selected&&<CurrencyFlag currency={selected.value} className="h-5 w-7 shrink-0 rounded-[2px] shadow-sm"/>}
- <Select value={value} onValueChange={onValueChange} disabled={disabled}><SelectTrigger disabled={disabled} aria-label={ariaLabel} className="min-w-0 flex-1 border-0 bg-transparent px-1 shadow-none focus:ring-0"><SelectValue>{selected?.label}</SelectValue></SelectTrigger><SelectContent>{options.map(o=><SelectItem key={o.value} value={o.value}><span className="inline-flex items-center gap-2"><CurrencyFlag currency={o.value} className="h-5 w-7 shrink-0 rounded-[2px] shadow-sm"/><span>{o.label}</span></span></SelectItem>)}</SelectContent></Select>
+ {selected&&<CurrencyFlag currency={selected.value} flag={selected.flag} className="h-5 w-7 shrink-0 rounded-[2px] shadow-sm"/>}
+ <Select value={value} onValueChange={onValueChange} disabled={disabled}><SelectTrigger disabled={disabled} aria-label={ariaLabel} className="min-w-0 flex-1 border-0 bg-transparent px-1 shadow-none focus:ring-0"><SelectValue>{selected?.label}</SelectValue></SelectTrigger><SelectContent>{options.map(o=><SelectItem key={o.value} value={o.value}><span className="inline-flex items-center gap-2"><CurrencyFlag currency={o.value} flag={o.flag} className="h-5 w-7 shrink-0 rounded-[2px] shadow-sm"/><span>{o.label}</span></span></SelectItem>)}</SelectContent></Select>
  </div>;
 }
 const AFRICAN:CurrencyPickerOption[]=[
