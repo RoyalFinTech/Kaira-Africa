@@ -10,7 +10,7 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { getInventoryProducts, createInventoryProduct, updateInventoryProduct, adjustInventory, uploadInventoryProductImage } from "@/lib/platform-api";
 import type { InventoryProduct } from "@/lib/platform-api";
 import { INVENTORY_CATEGORIES, INVENTORY_UNITS } from "@/lib/inventory-categories";
-import { formatMoneyInput, parseMoneyInput } from "@/lib/utils";
+import { formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 
 const MAX_IMAGE_BYTES = 200 * 1024;
@@ -160,9 +160,9 @@ export default function InventoryPage() {
     const unitCost = parseMoneyInput(form.unitCost);
     const salePrice = parseMoneyInput(form.salePrice);
     const validPrice = (value: number) => Number.isFinite(value) && value >= 0 &&
-      Number.isSafeInteger(Math.round(value * 100)) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-7;
+      Number.isSafeInteger(Math.round(value * 10 ** getCurrencyMinorUnitExponent(form.currency))) && Math.abs(value * 10 ** getCurrencyMinorUnitExponent(form.currency) - Math.round(value * 10 ** getCurrencyMinorUnitExponent(form.currency))) < 1e-7;
     if (![unitCost, salePrice].every(validPrice)) {
-      setFormError("Buying cost and selling price must be valid non-negative amounts with no more than two decimal places.");
+      setFormError("Buying cost and selling price must be valid non-negative amounts within the supported decimal precision for the selected currency.");
       return;
     }
     if (categoryToSave.length > 80) { setFormError("Category must be 80 characters or fewer."); return; }
