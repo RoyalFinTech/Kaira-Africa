@@ -146,11 +146,19 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("email must be a valid email address.");
       if (email) { duplicateKeys.push(`email:${email}`); mapped.email = email; }
       if (phone) { duplicateKeys.push(`phone:${phone}`); mapped.phone = phone; }
-      if (phone && phone.length < 5) errors.push("phone must contain at least 5 characters.");
+      if (String(mapped.firstName ?? "").length > 100) errors.push("firstName must be 100 characters or fewer.");
+      if (String(mapped.lastName ?? "").length > 100) errors.push("lastName must be 100 characters or fewer.");
+      if (email.length > 254) errors.push("email must be 254 characters or fewer.");
+      if (phone && (phone.length < 5 || phone.length > 40)) errors.push("phone must contain 5 to 40 characters.");
+      if (String(mapped.company ?? "").length > 160) errors.push("company must be 160 characters or fewer.");
+      if (String(mapped.country ?? "").length > 100 || String(mapped.city ?? "").length > 100) errors.push("country and city must be 100 characters or fewer.");
       if (mapped.status && !["active", "inactive"].includes(String(mapped.status).toLowerCase())) errors.push("status must be active or inactive.");
       if (mapped.status) mapped.status = String(mapped.status).toLowerCase();
     } else {
       const sku = String(mapped.sku ?? "").trim().toLowerCase();
+      if (String(mapped.name ?? "").length > 200) errors.push("name must be 200 characters or fewer.");
+      if (sku.length > 120) errors.push("sku must be 120 characters or fewer.");
+      if (String(mapped.category ?? "").length > 120 || String(mapped.unit ?? "").length > 40) errors.push("category or unit is too long.");
       duplicateKeys.push(`sku:${sku}`);
       mapped.currency = String(mapped.currency || "GMD").toUpperCase();
       const quantity = mapped.quantity === undefined || mapped.quantity === "" ? 0 : Number(mapped.quantity);
@@ -161,7 +169,8 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       if (!["GMD", "NGN", "USD", "EUR", "GBP"].includes(currency)) errors.push("currency must be GMD, NGN, USD, EUR or GBP.");
       for (const field of ["unitCost", "salePrice"]) {
         const value = mapped[field] === undefined || mapped[field] === "" ? 0 : Number(mapped[field]);
-        if (!Number.isFinite(value) || value < 0 || !Number.isSafeInteger(toMinorUnits(value, currency))) errors.push(`${field} must be a valid non-negative amount.`);
+        const raw = String(mapped[field] ?? "");
+        if (!Number.isFinite(value) || value < 0 || (raw && !/^\\d+(?:\\.\\d{1,2})?$/.test(raw)) || !Number.isSafeInteger(toMinorUnits(value, currency))) errors.push(`${field} must be a non-negative amount with no more than 2 decimal places.`);
       }
     }
 
@@ -179,6 +188,19 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
   });
 
   await db.transaction(async (tx) => {
+    const [claimed] = await tx.update(dataImportBatches).set({
+      mapping,
+      status: "validated",
+      validCount,
+      invalidCount,
+      duplicateCount,
+      updatedAt: new Date(),
+    }).where(and(
+      eq(dataImportBatches.id, batch.id),
+      eq(dataImportBatches.businessId, businessId),
+      inArray(dataImportBatches.status, ["preview", "validated"]),
+    )).returning({ id: dataImportBatches.id });
+    if (!claimed) throw new ConflictError("This import was committed or cancelled while validation was running.");
     for (const row of prepared) {
       await tx.update(dataImportRows).set({
         mappedData: row.mappedData,
@@ -189,14 +211,6 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
         eq(dataImportRows.businessId, businessId),
       ));
     }
-    await tx.update(dataImportBatches).set({
-      mapping,
-      status: "validated",
-      validCount,
-      invalidCount,
-      duplicateCount,
-      updatedAt: new Date(),
-    }).where(and(eq(dataImportBatches.id, batch.id), eq(dataImportBatches.businessId, businessId)));
   });
 
   res.json({ batchId: batch.id, rowCount: rows.length, validCount, invalidCount, duplicateCount, rows: prepared.slice(0, 100) });
@@ -208,12 +222,7 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
   const batch = await getOwnedBatch(req.params.id as string, businessId);
   if (batch.status !== "validated") throw new ConflictError("Validate this import before confirming it.");
   if (batch.validCount < 1) throw new BadRequestError("There are no valid rows to import.");
-  const validRows = await db.select().from(dataImportRows).where(and(
-    eq(dataImportRows.batchId, batch.id),
-    eq(dataImportRows.businessId, businessId),
-    eq(dataImportRows.status, "valid"),
-  )).orderBy(dataImportRows.rowNumber);
-  if (validRows.length !== batch.validCount) throw new ConflictError("The validation results changed. Validate this import again.");
+
 
   await db.transaction(async (tx) => {
     // Atomically claim this batch inside the same transaction as the inserts.
@@ -225,8 +234,16 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
       eq(dataImportBatches.id, batch.id),
       eq(dataImportBatches.businessId, businessId),
       eq(dataImportBatches.status, "validated"),
-    )).returning({ id: dataImportBatches.id });
+    )).returning({ id: dataImportBatches.id, validCount: dataImportBatches.validCount, rowCount: dataImportBatches.rowCount });
     if (!claimed) throw new ConflictError("This import was already confirmed or changed. Refresh the import history.");
+    const validRows = await tx.select().from(dataImportRows).where(and(
+      eq(dataImportRows.batchId, batch.id),
+      eq(dataImportRows.businessId, businessId),
+      eq(dataImportRows.status, "valid"),
+    )).orderBy(dataImportRows.rowNumber);
+    if (validRows.length !== claimed.validCount || validRows.length === 0) {
+      throw new ConflictError("The validation results changed. Validate this import again.");
+    }
     if (batch.targetType === "customers") {
       for (const row of validRows) {
         const data = row.mappedData ?? {};

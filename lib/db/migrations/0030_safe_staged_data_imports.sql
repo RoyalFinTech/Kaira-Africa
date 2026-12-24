@@ -35,6 +35,18 @@ CREATE TABLE IF NOT EXISTS data_import_rows (
 CREATE INDEX IF NOT EXISTS data_import_rows_business_batch_idx ON data_import_rows (business_id, batch_id);
 
 -- These tables are accessed only through the authenticated API server, which derives
--- business_id from the opaque server-side session. They are not exposed through the
--- Supabase Data API. Keep grants limited to the existing server database role.
+-- business_id from the opaque server-side session. Keep them unavailable to public
+-- Data API roles even when Supabase grants broad defaults to newly created tables.
 REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM PUBLIC;
+ALTER TABLE data_import_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE data_import_rows ENABLE ROW LEVEL SECURITY;
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM authenticated';
+  END IF;
+END
+$;
