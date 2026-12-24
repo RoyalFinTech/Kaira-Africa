@@ -14,10 +14,13 @@ export function describe(values:number[]){
  const variance=a.length>1?a.reduce((s,v)=>s+(v-mean)**2,0)/(a.length-1):null;
  return{count:a.length,mean:Number(mean.toFixed(4)),median:quantile(a,.5),mode:top>1&&modes.length===1?modes[0][0]:null,min:Math.min(...a),max:Math.max(...a),q1:quantile(a,.25),q3:quantile(a,.75),varianceSample:variance===null?null:Number(variance.toFixed(4)),standardDeviationSample:variance===null?null:Number(Math.sqrt(variance).toFixed(4))};
 }
+/** Pearson correlation using pairwise-complete observations; non-finite pairs are omitted together. */
 export function correlation(x:number[],y:number[]){
- if(x.length!==y.length||x.length<3||x.some(v=>!Number.isFinite(v))||y.some(v=>!Number.isFinite(v)))return null;
- const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;
- const n=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0),dx=Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)),dy=Math.sqrt(y.reduce((s,v)=>s+(v-my)**2,0));
+ if(x.length!==y.length)return null;
+ const pairs=x.flatMap((v,i)=>Number.isFinite(v)&&Number.isFinite(y[i])?[[v,y[i]] as const]:[]);
+ if(pairs.length<3)return null;
+ const mx=pairs.reduce((s,p)=>s+p[0],0)/pairs.length,my=pairs.reduce((s,p)=>s+p[1],0)/pairs.length;
+ const n=pairs.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0),dx=Math.sqrt(pairs.reduce((s,p)=>s+(p[0]-mx)**2,0)),dy=Math.sqrt(pairs.reduce((s,p)=>s+(p[1]-my)**2,0));
  return dx&&dy?Number((n/(dx*dy)).toFixed(4)):null;
 }
 export function completeMonthlySeries(rows:Array<{month:string;amount:number;count:number}>,start:Date,end:Date){
@@ -36,9 +39,10 @@ function fitLine(values:number[]):Fit|null{
  const dwDen=sse,dwNum=residuals.slice(1).reduce((s,v,i)=>s+(v-residuals[i])**2,0);
  return{slope,intercept,rSquared:sst>0?Math.max(0,Math.min(1,1-sse/sst)):null,residuals,residualStandardError:Math.sqrt(sse/(n-2)),durbinWatson:dwDen>0?dwNum/dwDen:null};
 }
-const T95=[12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.160,2.145,2.131,2.120,2.110,2.101,2.093,2.086,2.080,2.074,2.069,2.064,2.060,2.056,2.052,2.048,2.045,2.042];
+const T95=[12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.160,2.145,2.131,2.120,2.110,2.101,2.093,2.086,2.080,2.074,2.069,2.064,2.060,2.056,2.052,2.048,2.045,2.042,2.040,2.037,2.034,2.032,2.030,2.028,2.026,2.024,2.023,2.021];
 export function studentTCritical95(degreesOfFreedom:number):number{
  if(!Number.isInteger(degreesOfFreedom)||degreesOfFreedom<1)throw new Error("Degrees of freedom must be a positive integer.");
+ // Tabulated two-sided 95% critical values through 40 df; normal approximation thereafter.
  return T95[degreesOfFreedom-1]??1.96;
 }
 export function linearRegression(values:number[]){
