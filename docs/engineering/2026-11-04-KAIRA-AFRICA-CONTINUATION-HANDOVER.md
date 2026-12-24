@@ -894,3 +894,14 @@ User requires strict phase-by-phase execution: close the current phase's impleme
 - Render frontend deployment `dep-dcmd0qrl550s73c5g0q0` was observed in `build_in_progress` on exact merge SHA at the last check. Do not tell the user it is live until a fresh Render check reports LIVE on that exact SHA.
 - This change updates only the mobile instruction card with official Kaira branding and a larger decorative desktop monitor/chart preview. It must not alter the real desktop analytics dashboard, main dashboard or business records.
 - User still needs to confirm the notice on their Android device after release.
+
+
+## 2026-12-24 — Phase 2 implementation handover
+
+- User approved Phase 2 and requires strict phase-by-phase completion, deployment and their acceptance before Phase 3. Keep memory and the six-phase roadmap current.
+- PR #283 (six-phase plan) merged to main as `119aa17a968a1c5351fffef1f1e4e0bc2e810d6f`.
+- Active Phase 2 branch: `feat/phase-2-safe-staged-data-import`. Work includes staging schema/migration, CSV parser, API, tests, OpenAPI contract and frontend import page. No PR yet; no deployment.
+- Supported initial targets: CRM customers and inventory products. Transactions/ledger are excluded from Phase 2 commit pending Phase 4 reconciliation safeguards.
+- Safety model: 1 MB CSV/5,000 rows/100 columns; staged source rows; explicit field mapping; row-level validation and duplicate detection; server-derived business scope; owner/admin commit only; transactional commit with replay protection; activity log. No production write before explicit confirmation.
+- Tests added: parser unit coverage and PostgreSQL route acceptance for staged-only preview, cross-business 404, invalid/duplicate row handling, explicit commit and replay rejection. Need run exact-head CI and inspect failures before merge.
+- Phase 2 exit gate remains: migration passes fresh PostgreSQL, route/parser tests and tenant isolation pass, full workspace typecheck/build and Docker pass, frontend/API deploy verified on exact merge SHA, authenticated smoke confirms actual flow, and user accepts. Do not begin Phase 3 early.
