@@ -764,3 +764,10 @@ PR #284 merged as `913e4eaf1aa649dfced55b9b01a180f0628eeb30`. Exact-head typeche
 ## 2026-12-24 — Phase 3 implementation started
 
 The user explicitly authorized proceeding to Phase 3 while deferring their Phase 2 laptop walkthrough until later (temporary internet access constraint). Phase 2 remains deployed and technically validated; hands-on user acceptance is pending, not claimed. Phase 3 active branch: `feat/phase-3-advanced-statistical-analysis`. Initial backend statistical analysis endpoint and test foundation added for descriptive summaries, sample variance/standard deviation, linear trend projections, amount/count correlation, privacy-suppressed optional CRM demographic distributions, and CRM field completeness. Work remains in progress; complete diagnostics, backtesting/uncertainty, sampling and quality-control capabilities, frontend UI, tests, CI and deployment before closing Phase 3.
+
+
+## Temporary OTP-free registration (2026-12-24)
+- New phone numbers can create an account without an SMS OTP, then continue to Full Name and mandatory six-digit Argon2id PIN setup.
+- New accounts are explicitly marked with `phone_verified_at = NULL`; existing accounts are backfilled as verified because they were created through the former OTP flow. Successful OTP recovery sets the timestamp.
+- OTP-free registration is rate-limited and refuses every existing phone number. PIN-enabled accounts route to PIN login; legacy accounts without a PIN retain SMS OTP recovery so they are not locked out. Admin email/password authentication is unchanged.
+- Trade-off: a new account's phone ownership is not proven until SMS verification is restored. The unique phone constraint and server-side existing-account rejection prevent this flow from taking over an existing account.
