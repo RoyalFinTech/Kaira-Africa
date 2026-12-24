@@ -9,8 +9,8 @@
 
 | Phase | Agreed name | Current status |
 |---|---|---|
-| 1 | Data Intelligence foundation | Implemented and deployed; mobile notice branding correction now merged and awaiting Render verification |
-| 2 | Safe staged data import foundation | **NEXT — discovery complete, implementation not started** |
+| 1 | Data Intelligence foundation | Implemented and deployed; branded mobile notice LIVE and user-confirmed |
+| 2 | Safe staged data import foundation | **DEPLOYED — awaiting user acceptance before Phase 3** |
 | 3 | Advanced statistical analysis | Planned |
 | 4 | Audit and reconciliation | Planned |
 | 5 | Reporting and intelligence | Planned |
@@ -20,7 +20,7 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 
 ## Phase 1 — Data Intelligence foundation
 
-**Status: IMPLEMENTED / DEPLOYED; mobile notice branding correction merged, Render verification pending.**
+**Status: IMPLEMENTED / DEPLOYED; branded mobile notice LIVE and user-confirmed.**
 
 - Protected Data Intelligence and related analytics/report destinations.
 - Authenticated, business-scoped, read-only revenue, customer and transaction analytics.
