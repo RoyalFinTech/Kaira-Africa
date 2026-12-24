@@ -140,7 +140,7 @@ test("inventory import validates zero- and three-decimal currencies without losi
   const previewResponse = await request("POST", "/api/data-imports/preview", owner.token, {
     fileName: "african-currencies.csv",
     targetType: "inventory",
-    csvContent: "product_name,sku,quantity,currency,unit_cost,sale_price\\nCFA product,SKU-CI-XOF,2,XOF,125,150\\nDinar product,SKU-CI-TND,2,TND,125.125,150.375",
+    csvContent: "product_name,sku,quantity,currency,unit_cost,sale_price\nCFA product,SKU-CI-XOF,2,XOF,125,150\nDinar product,SKU-CI-TND,2,TND,125.125,150.375",
   });
   assert.equal(previewResponse.status, 201);
   const preview = await previewResponse.json() as { batch: { id: string } };
