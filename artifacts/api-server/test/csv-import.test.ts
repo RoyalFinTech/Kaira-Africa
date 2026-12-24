@@ -23,9 +23,11 @@ test("rejects empty documents, duplicate headers and inconsistent row widths", (
   assert.throws(() => parseCsvDocument("Name,Email\nA"), /expected 2 columns/i);
 });
 
-test("rejects unclosed quotes and null bytes", () => {
-  assert.throws(() => parseCsvDocument('name\n"unfinished'), /unclosed/i);
-  assert.throws(() => parseCsvDocument("name\nA\u0000B"), /null characters/i);
+test("rejects malformed quotes and null bytes", () => {
+  assert.throws(() => parseCsvDocument('name\\n"unfinished'), /unclosed/i);
+  assert.throws(() => parseCsvDocument('name\\nA"broken'), /quote inside an unquoted field/i);
+  assert.throws(() => parseCsvDocument('name\\n"quoted"tail'), /after a closing quote/i);
+  assert.throws(() => parseCsvDocument("name\\nA\\u0000B"), /null characters/i);
 });
 
 test("enforces the maximum row count", () => {

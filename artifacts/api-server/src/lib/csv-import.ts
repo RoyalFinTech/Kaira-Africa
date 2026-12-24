@@ -18,18 +18,32 @@ export function parseCsvDocument(input: string): ParsedCsv {
   let record: string[] = [];
   let field = "";
   let quoted = false;
+  let closedQuote = false;
   for (let i = 0; i < normalized.length; i += 1) {
     const char = normalized[i];
     if (quoted) {
       if (char === '"' && normalized[i + 1] === '"') { field += '"'; i += 1; }
-      else if (char === '"') quoted = false;
+      else if (char === '"') { quoted = false; closedQuote = true; }
       else field += char;
       continue;
     }
-    if (char === '"' && field.length === 0) quoted = true;
-    else if (char === ",") { record.push(field); field = ""; }
-    else if (char === "\n" || char === "\r") {
-      if (char === "\r" && normalized[i + 1] === "\n") i += 1;
+    if (closedQuote) {
+      if (char === ",") { record.push(field); field = ""; closedQuote = false; }
+      else if (char === "\\n" || char === "\\r") {
+        if (char === "\\r" && normalized[i + 1] === "\\n") i += 1;
+        record.push(field); field = ""; closedQuote = false;
+        if (record.some((value) => value.trim() !== "")) records.push(record);
+        record = [];
+        if (records.length > MAX_IMPORT_ROWS + 1) throw new Error(`CSV files may contain at most ${MAX_IMPORT_ROWS} data rows.`);
+      } else throw new Error("The CSV contains characters after a closing quote.");
+      continue;
+    }
+    if (char === '"') {
+      if (field.length !== 0) throw new Error("The CSV contains a quote inside an unquoted field.");
+      quoted = true;
+    } else if (char === ",") { record.push(field); field = ""; }
+    else if (char === "\\n" || char === "\\r") {
+      if (char === "\\r" && normalized[i + 1] === "\\n") i += 1;
       record.push(field); field = "";
       if (record.some((value) => value.trim() !== "")) records.push(record);
       record = [];
