@@ -4,8 +4,8 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { businesses, db, pool, reportSnapshots, transactions, users } from "@workspace/db";
-import reportsRouter from "../src/routes/reports";
+import { businesses, db, pool, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
+import reportsRouter from "../src/routes/reports";\nimport reportExportsRouter from "../src/routes/report-exports";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
@@ -37,7 +37,7 @@ async function createOwner() {
 async function startServer() {
   const app = express();
   app.use(express.json());
-  app.use("/api", reportsRouter);
+  app.use("/api", reportsRouter);\n  app.use("/api", reportExportsRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -110,7 +110,26 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.ok(snapshot.sourceWatermarks.transactions);
   assert.doesNotMatch(JSON.stringify(snapshot.payload), /email|phone|firstName|lastName/i);
 
-  const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
+
+  const pdfExport = await request(`/api/reports/${report.id}/export/pdf`, owner.token, "POST");
+  assert.equal(pdfExport.status, 200);
+  assert.equal(pdfExport.headers.get("content-type"), "application/pdf");
+  assert.equal(pdfExport.headers.get("x-report-snapshot-hash"), snapshot.contentHash);
+  assert.equal((await pdfExport.arrayBuffer()).byteLength > 100, true);
+
+  const xlsxExport = await request(`/api/reports/${report.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(xlsxExport.status, 200);
+  assert.match(xlsxExport.headers.get("content-type") ?? "", /spreadsheetml/);
+  const xlsxBytes = new Uint8Array(await xlsxExport.arrayBuffer());
+  assert.deepEqual(Array.from(xlsxBytes.slice(0, 2)), [0x50, 0x4b]);
+
+  const deniedExport = await request(`/api/reports/${report.id}/export/pdf`, outsider.token, "POST");
+  assert.equal(deniedExport.status, 404);
+  await deniedExport.body?.cancel();
+
+  const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.reportId, report.id));
+  assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "xlsx"]);
+\n  const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
   assert.equal(outsiderResponse.status, 404);
   await outsiderResponse.body?.cancel();
 

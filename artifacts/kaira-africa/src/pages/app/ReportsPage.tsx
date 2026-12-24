@@ -105,7 +105,7 @@ export default function ReportsPage() {
         {/* Header */}
         <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-r from-primary/10 via-background to-sky-500/10 p-5 sm:p-6">
           <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-sky-500/10 blur-2xl" aria-hidden="true" />
-          <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate period-based business summaries. Downloads from this page contain summary metadata, not full source-record exports.</p></div></div>
+          <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate and export immutable, source-backed aggregate report snapshots.</p></div></div>
         </div>
 
         {/* Report cards */}
@@ -195,7 +195,7 @@ export default function ReportsPage() {
         <div className="p-4 rounded-xl border border-muted bg-muted/30 flex items-start gap-3">
           <AlertCircle className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
           <p className="text-xs text-muted-foreground">
-            PDF and Excel downloads from this catalogue contain the saved summary details. Full chart-rich statistical and subgroup exports are available in the Data Intelligence workspace. Transaction-level, CRM-detail and team-performance exports are not offered here yet.
+            PDF and Excel downloads are generated from the same immutable snapshot used to inspect each report. Values remain grouped by original currency; customer snapshots contain aggregate counts only. Transaction-level, CRM-detail and team-performance exports are not offered here yet.
           </p>
         </div>
       </div>
