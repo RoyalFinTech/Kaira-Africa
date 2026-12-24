@@ -714,3 +714,11 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - Security note: phone ownership for newly registered accounts is unverified until SMS verification is restored. Existing accounts cannot be claimed via phone entry alone. Do not disable legacy OTP recovery for accounts without PIN until an alternative recovery mechanism exists.
 
 - **International signup added to PR #289:** Gambia remains the default; remaining countries are alphabetically sorted. Calling code follows selected country; national number length is checked; PIN login accepts the same country selection. Includes Sierra Leone, Nigeria, US, Canada and the countries represented by the currency picker. Backend normalization stores the calling code and national digits separately. Gambia network prefixes remain selectable.
+
+## 2026-12-24 — Authentication release: OTP-free signup and international phone numbers
+
+**Implementation/CI/merge:** PR #289 merged as `c92cad7e122cba3c6d802b27d1a3529f01c761f5`. Exact-head Work Management Build Checks and Backend CI passed, including PostgreSQL migration/acceptance tests, frontend/API builds, API health and Docker build.
+
+**Delivered:** New users can register without an OTP; existing phone accounts cannot be claimed; new phone status is unverified until SMS verification returns; new users proceed to profile and six-digit PIN setup. Existing PIN login, legacy SMS recovery for accounts without PIN, admin auth, Argon2id PIN handling and Gambian team-invitation normalization are retained. Country selection drives calling code and national-number validation; Gambia is first/default, remaining countries alphabetical; Gambian operator selection remains.
+
+**Still pending:** Render frontend/API LIVE verification on exact merge SHA, API migration logs and `/ready`, authenticated test with an isolated consenting test identity, and physical mobile/desktop acceptance. Do not use production user numbers. Phase 4 remains blocked on user confirmation.

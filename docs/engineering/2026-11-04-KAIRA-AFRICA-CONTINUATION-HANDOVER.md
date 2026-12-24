@@ -934,3 +934,13 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - Temporary trade-off: a new account's phone ownership is not proven until SMS verification is restored. Do not describe the phone as verified. Review exact-head CI and migration tests before merge/deploy. Do not proceed to Phase 4 until PR #289 is validated and deployed.
 
 - PR #289 now also includes international phone support: Gambia is preselected, other countries are alphabetical, country selection controls calling code and national digit validation, and PIN login shares the same country picker. The list aligns with countries represented in the currency registry, including Sierra Leone, Nigeria, US and Canada. API normalization supports international E.164 identities while retaining the existing phone-country-code and phone-number unique index.
+
+## Release checkpoint — PR #289 OTP-free signup and international phone support (24 December 2026)
+
+- PR #289 merged by squash as `c92cad7e122cba3c6d802b27d1a3529f01c761f5`; PR head `d319c8f3a08475a859b057ba663e64806e800f21`.
+- Exact-head Work Management Build Checks run `51573440377` passed. Backend CI run `51573440284` passed, including typechecks, frontend/API builds, fresh PostgreSQL migration and acceptance tests, API health check and production Docker build.
+- New-user registration temporarily skips OTP/SMS, rejects numbers already associated with existing accounts, creates an unverified-phone account/session and continues to profile/PIN setup. Existing PIN login and legacy SMS recovery for accounts without PIN are preserved; admin login is unchanged. Argon2id PIN protections remain.
+- International phone selection is supported: Gambia is first/default; other supported countries are alphabetical; selected country controls calling code and national-number validation. Gambian network choices remain available. International normalization is used consistently for registration and PIN login, while legacy Gambian team-invitation normalization remains backwards-compatible.
+- Security limitation: phone ownership for newly registered accounts is not verified until SMS verification is restored. Do not treat new numbers as verified or allow them to claim existing accounts.
+- Render frontend and API deployments were triggered on the exact merge SHA `c92cad7e122cba3c6d802b27d1a3529f01c761f5`; at this checkpoint both were still `build_in_progress`. Recheck deployment status, API migration logs and `/ready` before claiming LIVE.
+- User/device acceptance remains pending. Do not use production phone numbers or existing accounts for test registration. User plans to test Statistical Analysis and signup flows later; Phase 4 remains on hold until the user confirms readiness.
