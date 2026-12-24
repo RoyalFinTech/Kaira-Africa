@@ -6,7 +6,7 @@ import {
   UserCheck,
   ArrowLeftRight,
   TrendingUp,
-  Database,
+  Database,\n  FileSpreadsheet,
   FileText,
   Activity,
   Package,
@@ -101,7 +101,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
   {
     section: 'INSIGHTS & INTELLIGENCE',
     items: [
-      { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
+      { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },\n      { label: 'Safe Data Imports', href: '/data-imports', icon: FileSpreadsheet },
       { label: 'Analytics', href: '/analytics', icon: TrendingUp },
       { label: 'Reports', href: '/reports', icon: FileText },
       { label: 'Activity', href: '/activity', icon: Activity },
