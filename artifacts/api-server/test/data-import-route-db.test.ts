@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { and, count, eq } from "drizzle-orm";
-import { db, pool, businesses, customers, users, dataImportBatches } from "@workspace/db";
+import { db, pool, businesses, customers, inventoryProducts, users, dataImportBatches } from "@workspace/db";
 import dataImportsRouter from "../src/routes/data-imports";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
@@ -30,6 +30,7 @@ async function makeOwner() {
   return { user, business, token };
 }
 async function startServer() {
+  if (server) return;
   const app = express();
   app.use(express.json({ limit: "7mb" }));
   app.use("/api", dataImportsRouter);
@@ -101,4 +102,34 @@ test("CSV import stays staged, is business-scoped, flags invalid/duplicate rows 
 
   const replay = await request("POST", `/api/data-imports/${preview.batch.id}/commit`, owner.token, { confirm: true });
   assert.equal(replay.status, 409);
+});
+
+test("inventory import preserves currency and exact minor-unit values", { skip: !enabled }, async () => {
+  const owner = await makeOwner();
+  await startServer();
+  const previewResponse = await request("POST", "/api/data-imports/preview", owner.token, {
+    fileName: "inventory.csv",
+    targetType: "inventory",
+    csvContent: "product_name,sku,quantity,currency,unit_cost,sale_price\\nLaptop,SKU-CI-001,3,GMD,12.34,20.50",
+  });
+  assert.equal(previewResponse.status, 201);
+  const preview = await previewResponse.json() as { batch: { id: string } };
+  const validation = await request("POST", `/api/data-imports/${preview.batch.id}/validate`, owner.token, {
+    mapping: { name: "product_name", sku: "sku", quantity: "quantity", currency: "currency", unitCost: "unit_cost", salePrice: "sale_price" },
+  });
+  assert.equal(validation.status, 200);
+  const result = await validation.json() as { validCount: number; invalidCount: number };
+  assert.equal(result.validCount, 1);
+  assert.equal(result.invalidCount, 0);
+  const commit = await request("POST", `/api/data-imports/${preview.batch.id}/commit`, owner.token, { confirm: true });
+  assert.equal(commit.status, 200);
+  const [product] = await db.select().from(inventoryProducts).where(and(
+    eq(inventoryProducts.businessId, owner.business.id),
+    eq(inventoryProducts.sku, "SKU-CI-001"),
+  ));
+  assert.ok(product);
+  assert.equal(product.currency, "GMD");
+  assert.equal(product.quantity, 3);
+  assert.equal(product.unitCostMinor, 1234);
+  assert.equal(product.salePriceMinor, 2050);
 });

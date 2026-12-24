@@ -303,9 +303,12 @@ router.post("/data-imports/:id/cancel", requireUser, requireRole("owner", "admin
   const businessId = requireBusiness(req);
   const batch = await getOwnedBatch(req.params.id as string, businessId);
   if (batch.status === "committed") throw new ConflictError("A committed import cannot be cancelled.");
-  await db.update(dataImportBatches).set({ status: "cancelled", updatedAt: new Date() }).where(and(
-    eq(dataImportBatches.id, batch.id), eq(dataImportBatches.businessId, businessId),
-  ));
+  const [cancelled] = await db.update(dataImportBatches).set({ status: "cancelled", updatedAt: new Date() }).where(and(
+    eq(dataImportBatches.id, batch.id),
+    eq(dataImportBatches.businessId, businessId),
+    inArray(dataImportBatches.status, ["preview", "validated"]),
+  )).returning({ id: dataImportBatches.id });
+  if (!cancelled) throw new ConflictError("This import was committed or cancelled already.");
   res.status(204).end();
 });
 
