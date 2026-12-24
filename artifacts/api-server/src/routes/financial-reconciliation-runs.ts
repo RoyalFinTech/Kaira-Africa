@@ -138,7 +138,7 @@ router.post(
     const businessId = requireBusiness(req);
     const client = await pool.connect();
     try {
-      await client.query("BEGIN");
+      await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
       const snapshot = await buildSnapshot(client, businessId);
       const statusSnapshot = {
         methodVersion: snapshot.methodVersion,
