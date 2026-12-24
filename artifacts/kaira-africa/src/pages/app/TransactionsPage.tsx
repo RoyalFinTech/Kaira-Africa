@@ -182,7 +182,7 @@ function NewTransactionDialog({
                 <span className="block text-xs font-normal text-muted-foreground">Enter the amount in the selected currency only.</span>
               </label>
               <label className="space-y-1.5 text-sm font-medium">Currency
-                <CurrencyPicker value={currency} onValueChange={(value) => setCurrency(value as TransactionCurrency)} options={TRANSACTION_CURRENCIES} ariaLabel="Transaction currency" className="w-full" />
+                <CurrencyPicker value={currency} onValueChange={(value) => { setCurrency(value as TransactionCurrency); setAmount(formatMoneyInput(amount,value)); }} options={TRANSACTION_CURRENCIES} ariaLabel="Transaction currency" className="w-full" />
                 <span className="block text-xs font-normal text-muted-foreground">Different currencies are kept separate; the app does not add unlike currencies together.</span>
               </label>
               <label className="space-y-1.5 text-sm font-medium">Transaction type
