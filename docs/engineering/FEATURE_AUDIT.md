@@ -1,6 +1,6 @@
 # Kaira Africa — Feature Audit Register
 
-**Data Intelligence phase tracker:** See [DATA-INTELLIGENCE-PHASE-ROADMAP.md](./DATA-INTELLIGENCE-PHASE-ROADMAP.md). Phases 1 and 2 are implemented/deployed (Phase 2 user acceptance pending); Phase 3 statistical analysis is implemented/deployed with its technical exit gate passed (user acceptance pending); Phase 4 Audit and Reconciliation is ACTIVE. Phases 5 and 6 remain planned.
+**Data Intelligence phase tracker:** See [DATA-INTELLIGENCE-PHASE-ROADMAP.md](./DATA-INTELLIGENCE-PHASE-ROADMAP.md). Phases 1 and 2 are implemented/deployed (Phase 2 user acceptance pending); Phase 3 statistical analysis is implemented/deployed with its technical exit gate passed (user acceptance pending); Phase 4 Audit and Reconciliation technical gate is closed/deployed (authenticated owner/admin UI acceptance pending); Phase 5 Reporting and Intelligence is ACTIVE; Phase 6 remains planned.
 
 **Data Intelligence Phase 1 (2026-12-22):** Protected `/data-intelligence` workspace merged in PR #277 (`97fa8af1b94a46398c917f3dfdcd4dde928161e1`) and deployed to the frontend. It reuses the existing business-scoped revenue/customer/transaction analytics endpoints and completed-payment-by-currency endpoint; currency totals remain separate and the dashboard is read-only. Sidebar and generated SPA route registration are live. Import, cleansing, reconciliation, audit exception workflows and advanced statistical processing remain NOT IMPLEMENTED.
 
