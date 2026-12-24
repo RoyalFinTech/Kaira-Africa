@@ -7,6 +7,7 @@ import { fromMinorUnits } from "../lib/money";
 import { completeMonthlySeries,correlation,describe,linearRegression,outlierBounds,seasonalityDiagnostics } from "../lib/statistics";
 const router:IRouter=Router();
 const MIN_CELL=5;
+function timestampToIso(value:unknown):string|null{if(value==null)return null;const date=value instanceof Date?value:new Date(String(value));return Number.isNaN(date.getTime())?null:date.toISOString();}
 router.get("/analytics/statistical-analysis",requireUser,async(req,res)=>{
  const rawMonths=String(req.query.months??"12");
  if(!/^\d+$/.test(rawMonths)||Number(rawMonths)<3||Number(rawMonths)>36){res.status(400).json({error:"months must be a whole number between 3 and 36."});return;}
@@ -30,8 +31,8 @@ router.get("/analytics/statistical-analysis",requireUser,async(req,res)=>{
   db.select({records:sql<number>`count(*)`,lastCreatedAt:sql<Date|null>`max(${customers.createdAt})`}).from(customers).where(eq(customers.businessId,businessId)),
   db.select({records:sql<number>`count(*)`,lastCreatedAt:sql<Date|null>`max(${transactions.createdAt})`}).from(transactions).where(eq(transactions.businessId,businessId))
  ]);
- const customerSnapshot={records:Number(customerSnapshotRows[0]?.records??0),lastCreatedAt:customerSnapshotRows[0]?.lastCreatedAt?.toISOString()??null};
- const transactionSnapshot={records:Number(transactionSnapshotRows[0]?.records??0),lastCreatedAt:transactionSnapshotRows[0]?.lastCreatedAt?.toISOString()??null};
+ const customerSnapshot={records:Number(customerSnapshotRows[0]?.records??0),lastCreatedAt:timestampToIso(customerSnapshotRows[0]?.lastCreatedAt)};
+ const transactionSnapshot={records:Number(transactionSnapshotRows[0]?.records??0),lastCreatedAt:timestampToIso(transactionSnapshotRows[0]?.lastCreatedAt)};
  const byCurrency=[...new Set(monthly.map(r=>r.currency))].map(currency=>{const raw=monthly.filter(r=>r.currency===currency).map(r=>({month:r.month,amount:fromMinorUnits(Number(r.amountMinor),currency),count:Number(r.count)}));const series=completeMonthlySeries(raw,start,end),amounts=series.map(r=>r.amount),counts=series.map(r=>r.count),bounds=outlierBounds(amounts);return{currency,series,descriptive:describe(amounts),completedPaymentCount:describe(counts),trend:linearRegression(amounts),amountCountCorrelation:correlation(amounts,counts),seasonality:seasonalityDiagnostics(series),outlierReview:{bounds,flaggedMonths:bounds?series.filter(r=>r.amount<bounds.lower||r.amount>bounds.upper).map(r=>r.month):[],note:"Review prompt only; no source observations are removed or modified."}};});
  const total=Number(quality[0]?.total??0),groups={country,city,gender,occupation,customerType},demographics=Object.fromEntries(Object.entries(groups).map(([field,rows])=>[field,rows.filter(r=>Number(r.count)>=MIN_CELL).map(r=>({value:r.value?.trim()||"Not provided",count:Number(r.count)}))]));
  const q=quality[0],missing={country:Number(q?.missingCountry??0),city:Number(q?.missingCity??0),email:Number(q?.missingEmail??0),phone:Number(q?.missingPhone??0),gender:Number(q?.missingGender??0),occupation:Number(q?.missingOccupation??0)},completeness=Object.fromEntries(Object.entries(missing).map(([k,v])=>[k,{missing:v,completeRate:total?Number(((total-v)/total*100).toFixed(2)):null}]));
