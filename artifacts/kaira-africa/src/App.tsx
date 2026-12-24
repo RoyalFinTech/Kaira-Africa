@@ -71,6 +71,7 @@ const AiReportsPage      = lazy(() => import('@/pages/app/AiReportsPage'));
 const VisualAssistantPage = lazy(() => import('@/pages/app/VisualAssistantPage'));
 const DailyLedgerPage    = lazy(() => import('@/pages/app/DailyLedgerPage'));
 const SmartCalculatorPage = lazy(() => import('@/pages/app/SmartCalculatorPage'));
+const CurrencyExchangePage = lazy(() => import('@/pages/app/CurrencyExchangePage'));
 const InvestmentPlannerPage = lazy(() => import('@/pages/app/InvestmentPlannerPage'));
 const SavingsPage = lazy(() => import('@/pages/app/SavingsPage'));
 const WorkManagementPage = lazy(() => import('@/pages/app/WorkManagementPage'));
@@ -482,6 +483,9 @@ function Router() {
         </Route>
         <Route path="/calculator">
           {() => <ProtectedRoute component={SmartCalculatorPage} />}
+        </Route>
+        <Route path="/currency-exchange">
+          {() => <ProtectedRoute component={CurrencyExchangePage} />}
         </Route>
         <Route path="/investments">
           {() => <ProtectedRoute component={InvestmentPlannerPage} />}
