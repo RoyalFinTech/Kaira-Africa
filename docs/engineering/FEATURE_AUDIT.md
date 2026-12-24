@@ -659,3 +659,17 @@ Scope to design and implement when this phase is reached:
 - **Security and governance:** business-scoped access, role permissions, purpose limitation, minimization, encryption/private storage, retention/deletion policy, audit events and safe aggregation to reduce re-identification risk.
 
 Do not start this statistical implementation during the current mobile notice correction. First complete the safe staged import foundation and confirm the numbered phase placement with the roadmap. No schema, collection form, predictive model or production data flow is implemented by this planning entry.
+
+
+## Authoritative Data Intelligence phase tracker — 24 December 2026
+
+The user's approved six-phase roadmap supersedes earlier provisional four-phase descriptions and tentative Phase 3 naming. Follow `docs/engineering/DATA-INTELLIGENCE-PHASE-ROADMAP.md` as the single authoritative phase plan.
+
+1. **Phase 1 — Data Intelligence foundation:** implemented/deployed. The mobile desktop-workspace notice branding correction is merged as `47a58625c4f23b1de7eebc67b3d3073abe20abe5`; Render verification is pending.
+2. **Phase 2 — Safe staged data import foundation:** NEXT. Discovery complete; implementation not started. Upload/preview, mapping, row validation, duplicate/conflict detection, tenant-scoped staging, explicit approval and import audit history.
+3. **Phase 3 — Advanced statistical analysis:** planned. Descriptive statistics, variance, correlation, regression, trends, forecasting; demographic collection and sampling design plus statistical data-quality checks are included as supporting capabilities within this phase.
+4. **Phase 4 — Audit and reconciliation:** planned. Transaction checks, duplicate detection, financial reconciliation, audit trails and explainable risk flags.
+5. **Phase 5 — Reporting and intelligence:** planned. PDF/Excel reports, interactive charts, grounded AI-assisted explanations and evidence-based business recommendations.
+6. **Phase 6 — Quality assurance and deployment:** planned final integrated release-hardening phase. Tenant isolation, financial accuracy, permissions, mobile/desktop layouts, migrations, end-to-end testing and production deployment.
+
+Work sequentially. Do not start Phase 3 until Phase 2's exit gate is satisfied. Keep phase status distinct across implementation, tests, exact-head CI, merge, Render LIVE and user acceptance.

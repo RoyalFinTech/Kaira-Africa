@@ -871,3 +871,26 @@ The authoritative phase order is now documented in `docs/engineering/DATA-INTELL
 - Phase 4 — reconciliation, audit exceptions and approved reporting/publication: planned; start only after Phase 3 exit gate.
 
 Continue one phase at a time. A phase exits only after implementation, tests, exact-head CI, security/tenant checks, docs and applicable Render exact-SHA verification. Never claim physical device acceptance without the user confirming it. Do not mix statistical Phase 3 implementation into Phase 2 import work.
+
+
+## 2026-12-24 — User-approved six-phase Data Intelligence roadmap and release status
+
+The user clarified the intended roadmap and explicitly provided the Phase 3–6 scope. The six-phase tracker in `docs/engineering/DATA-INTELLIGENCE-PHASE-ROADMAP.md` is authoritative and supersedes earlier provisional four-phase wording or tentative Phase 3 names.
+
+| Phase | Agreed scope | Status |
+|---|---|---|
+| 1 — Data Intelligence foundation | Protected read-only analytics and desktop access policy | Implemented/deployed; mobile notice visual correction merged, Render verification pending |
+| 2 — Safe staged data import foundation | Secure upload/preview, column mapping, row validation, duplicate/conflict detection, tenant staging, explicit approval | **Next; discovery complete, implementation not started** |
+| 3 — Advanced statistical analysis | Descriptive statistics, variance, correlation, regression, trends, forecasting; demographic analysis/collection, sampling design and statistical data-quality checks support this phase | Planned |
+| 4 — Audit and reconciliation | Transaction checks, duplicate detection, financial reconciliation, audit trails, risk flags | Planned |
+| 5 — Reporting and intelligence | PDF/Excel reports, interactive charts, AI-assisted explanations, business recommendations | Planned |
+| 6 — Quality assurance and deployment | Tenant isolation, financial accuracy, permissions, mobile/desktop layouts, migrations, full QA and production deployment | Planned |
+
+User requires strict phase-by-phase execution: close the current phase's implementation, tests, documentation and deployment/acceptance gate before beginning the next. Do not skip ahead or blend phase scopes. Keep progress updated in this roadmap and feature audit.
+
+### Mobile desktop-workspace notice correction
+- PR #282 merged successfully as `47a58625c4f23b1de7eebc67b3d3073abe20abe5`.
+- Exact-head typecheck/build, full workspace/API/database validation and Docker build all passed.
+- Render frontend deployment `dep-dcmd0qrl550s73c5g0q0` was observed in `build_in_progress` on exact merge SHA at the last check. Do not tell the user it is live until a fresh Render check reports LIVE on that exact SHA.
+- This change updates only the mobile instruction card with official Kaira branding and a larger decorative desktop monitor/chart preview. It must not alter the real desktop analytics dashboard, main dashboard or business records.
+- User still needs to confirm the notice on their Android device after release.
