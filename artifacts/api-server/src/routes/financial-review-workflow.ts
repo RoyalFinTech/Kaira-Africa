@@ -296,13 +296,13 @@ router.get(
   async (req, res) => {
     const businessId = requireBusiness(req);
     const result = await pool.query(
-      \`SELECT id, actor_user_id AS "actorUserId", method_version AS "methodVersion",
+      `SELECT id, actor_user_id AS "actorUserId", method_version AS "methodVersion",
               status_snapshot AS "statusSnapshot", integrity_snapshot AS "integritySnapshot",
               created_at AS "createdAt"
          FROM financial_reconciliation_runs
         WHERE business_id = $1
         ORDER BY created_at DESC
-        LIMIT 50\`,
+        LIMIT 50`,
       [businessId],
     );
     return res.json({ runs: result.rows, limit: 50, snapshotsAreImmutable: true });
@@ -320,22 +320,22 @@ router.post(
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
       const [txRows, ledgerRows] = await Promise.all([
         client.query(
-          \`SELECT id, reference, amount_minor::text AS "amountMinor", currency,
+          `SELECT id, reference, amount_minor::text AS "amountMinor", currency,
                   type, status, customer_id AS "customerId",
                   payment_method AS "paymentMethod", created_at AS "createdAt"
              FROM transactions
             WHERE business_id = $1
             ORDER BY created_at DESC
-            LIMIT 5001\`,
+            LIMIT 5001`,
           [businessId],
         ),
         client.query(
-          \`SELECT id, amount_minor::text AS "amountMinor", currency, description,
+          `SELECT id, amount_minor::text AS "amountMinor", currency, description,
                   entry_type AS "entryType", status, created_at AS "createdAt"
              FROM daily_ledger_entries
             WHERE business_id = $1
             ORDER BY created_at DESC
-            LIMIT 5001\`,
+            LIMIT 5001`,
           [businessId],
         ),
       ]);
@@ -348,7 +348,7 @@ router.post(
       );
 
       const statusRows = await client.query(
-        \`WITH transaction_allocations AS (
+        `WITH transaction_allocations AS (
            SELECT transaction_id, SUM(amount_minor)::numeric AS allocated
              FROM financial_reconciliation_links
             WHERE business_id = $1 AND reversed_at IS NULL
@@ -399,7 +399,7 @@ router.post(
                 COALESCE(SUM(amount - allocated), 0)::text AS "outstandingMinor"
            FROM all_state
           GROUP BY source, currency, status
-          ORDER BY source, currency, status\`,
+          ORDER BY source, currency, status`,
         [businessId],
       );
       const statusSnapshot = {
@@ -413,20 +413,20 @@ router.post(
         },
       };
       const inserted = await client.query(
-        \`INSERT INTO financial_reconciliation_runs
+        `INSERT INTO financial_reconciliation_runs
            (business_id, actor_user_id, method_version, status_snapshot, integrity_snapshot)
          VALUES ($1, $2, 'phase4-reconciliation-2', $3::jsonb, $4::jsonb)
          RETURNING id, actor_user_id AS "actorUserId", method_version AS "methodVersion",
                    status_snapshot AS "statusSnapshot", integrity_snapshot AS "integritySnapshot",
-                   created_at AS "createdAt"\`,
+                   created_at AS "createdAt"`,
         [businessId, req.user!.id, JSON.stringify(statusSnapshot), JSON.stringify(integritySnapshot)],
       );
       const run = inserted.rows[0];
       await client.query(
-        \`INSERT INTO financial_audit_events
+        `INSERT INTO financial_audit_events
            (business_id, actor_user_id, event_type, entity_type, entity_id, reason, before_state, after_state)
          VALUES ($1, $2, 'reconciliation_run_created', 'reconciliation_run', $3,
-                 'Manual reconciliation run snapshot', NULL, $4::jsonb)\`,
+                 'Manual reconciliation run snapshot', NULL, $4::jsonb)`,
         [businessId, req.user!.id, run.id, JSON.stringify({
           runId: run.id,
           methodVersion: run.methodVersion,

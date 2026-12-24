@@ -46,10 +46,10 @@ export function buildFinancialIntegrityReport(
   }
 
   const transactionExceptions = txRows.filter(row => BigInt(row.amountMinor) <= 0n || !row.reference.trim());
-  const ledgerExceptions = ledgerRows.filter(row => row.amountMinor <= 0 || !row.description.trim());
+  const ledgerExceptions = ledgerRows.filter(row => BigInt(row.amountMinor) <= 0n || !row.description.trim());
   const groups = new Map<string, IntegrityTransaction[]>();
   for (const row of txRows) {
-    if (row.status !== "completed" || !row.customerId || !row.paymentMethod || row.amountMinor <= 0) continue;
+    if (row.status !== "completed" || !row.customerId || !row.paymentMethod || BigInt(row.amountMinor) <= 0n) continue;
     const key = [row.customerId, row.currency, row.amountMinor, row.type, row.paymentMethod].join("|");
     const group = groups.get(key) ?? [];
     group.push(row);
