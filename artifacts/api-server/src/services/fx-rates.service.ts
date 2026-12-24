@@ -3,6 +3,7 @@ import { db, fxRateSnapshots, type FxRateSnapshot } from "@workspace/db";
 import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
 import { HttpError } from "../lib/http-errors";
 import { logger } from "../lib/logger";
+import { crossRate, convertFxAmount } from "../lib/fx-conversion";
 
 const PROVIDER = "ExchangeRate-API Open Access";
 const PROVIDER_URL = "https://open.er-api.com/v6/latest/USD";
@@ -13,7 +14,6 @@ type ProviderPayload = {
 };
 export type FxSnapshotResult={snapshot:FxRateSnapshot;stale:boolean};
 
-import { crossRate,convertFxAmount } from "../lib/fx-conversion";
 async function fetchProviderSnapshot():Promise<FxRateSnapshot>{
  const response=await fetch(PROVIDER_URL,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new HttpError(503,"fx_provider_unavailable","The exchange-rate provider is temporarily unavailable.");

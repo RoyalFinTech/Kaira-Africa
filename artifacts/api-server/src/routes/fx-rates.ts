@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser,requireBusiness } from "../middlewares/auth";
 import { BadRequestError } from "../lib/http-errors";
 import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
-import { fromMinorUnits,toMinorUnits } from "../lib/money";
+
 import { convertFxAmount,crossRate,getHistoricalFxSnapshot,getLatestFxSnapshot } from "../services/fx-rates.service";
 const router:IRouter=Router();
 const currencySchema=z.enum(SUPPORTED_CURRENCY_CODES);
@@ -24,7 +24,6 @@ router.get("/fx/convert",requireUser,async(req,res)=>{
  const rates=result.snapshot.rates,rate=crossRate(rates,from,to);
  if(rate===null)throw new BadRequestError("A valid rate is not available for this currency pair.");
  const convertedAmount=convertFxAmount(amount,rate,to);
- const minorAmount=toMinorUnits(convertedAmount,to);
- res.json({amount,currency:from,convertedAmount:fromMinorUnits(minorAmount,to),currencyTo:to,rate:Number(rate.toPrecision(12)),rateDate:result.snapshot.rateDate,provider:result.snapshot.provider,providerUpdatedAt:result.snapshot.providerUpdatedAt.toISOString(),fetchedAt:result.snapshot.fetchedAt.toISOString(),nextUpdateAt:result.snapshot.nextUpdateAt.toISOString(),stale:result.stale,historical:Boolean(date),attribution:{label:"Rates by ExchangeRate-API",url:"https://www.exchangerate-api.com"},note:"Indicative reference conversion only; not a guaranteed bank, remittance or payment execution quote. Original transaction records are never changed."});
+ res.json({amount,currency:from,convertedAmount,currencyTo:to,rate:Number(rate.toPrecision(12)),rateDate:result.snapshot.rateDate,provider:result.snapshot.provider,providerUpdatedAt:result.snapshot.providerUpdatedAt.toISOString(),fetchedAt:result.snapshot.fetchedAt.toISOString(),nextUpdateAt:result.snapshot.nextUpdateAt.toISOString(),stale:result.stale,historical:Boolean(date),attribution:{label:"Rates by ExchangeRate-API",url:"https://www.exchangerate-api.com"},note:"Indicative reference conversion only; not a guaranteed bank, remittance or payment execution quote. Original transaction records are never changed."});
 });
 export default router;

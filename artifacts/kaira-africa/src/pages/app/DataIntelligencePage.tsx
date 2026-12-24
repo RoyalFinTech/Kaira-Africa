@@ -13,6 +13,7 @@ import { apiRequestJson } from "@/lib/api-client";
 import { KairaLogo } from "@/components/common/KairaLogo";
 import { formatCurrency } from "@/lib/utils";
 import { StatisticalAnalysisPanel } from "@/components/data-intelligence/StatisticalAnalysisPanel";
+import { FxConverterCard } from "@/components/data-intelligence/FxConverterCard";
 
 type Period = "week" | "month" | "quarter" | "year";
 type CurrencyRevenue = { currency: string; total: number };
@@ -163,6 +164,7 @@ export default function DataIntelligencePage() {
           </Card>
         </section>
         <StatisticalAnalysisPanel />
+        <FxConverterCard />
         <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
           <Card>
             <CardHeader>
