@@ -1,0 +1,6 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPdfReport, createXlsxReport, type ReportExport } from "../src/lib/report-export";
+const report:ReportExport={title:"Kaira Africa Statistical Report",generatedAt:"2026-12-24T12:00:00.000Z",filters:{startDate:"2026-01-01",endDate:"2026-12-24",timezone:"Africa/Banjul",currency:"ALL"},summary:["12 months of observations"],tables:[{name:"Observations",columns:["Month","GMD","USD"],rows:[["Jan",100,5],["Feb",120,8]]},{name:"Demographics",columns:["Gender","Count"],rows:[["Female",8],["Male",9]]}],charts:[{title:"Monthly trend",type:"line",labels:["Jan","Feb"],series:[{name:"GMD",values:[100,120]}]}],recommendations:["Review the upward trend with operational context."]};
+test("PDF export creates a valid PDF document with report contents",()=>{const pdf=createPdfReport(report);assert.ok(pdf.toString("latin1").startsWith("%PDF-1."));assert.ok(pdf.toString("latin1").includes("Monthly trend"));assert.ok(pdf.toString("latin1").includes("Demographics"));});
+test("XLSX export creates an OOXML ZIP workbook",()=>{const xlsx=createXlsxReport(report);assert.equal(xlsx.readUInt32LE(0),0x04034b50);assert.ok(xlsx.length>1000);});

@@ -14,6 +14,7 @@ import {
   getListReportsQueryKey,
 } from '@workspace/api-client-react';
 import { formatDate } from '@/lib/utils';
+import { apiRequestBlob } from '@/lib/api-client';
 
 const reportDefs = [
   {
@@ -78,6 +79,32 @@ export default function ReportsPage() {
 
   const handleGenerate = (type: typeof reportDefs[number]['type']) => {
     generateReport.mutate({ data: { type, period: 'month' } });
+  };
+
+  const handleExport = async (report: (typeof reports)[number], format: 'pdf' | 'xlsx') => {
+    const today = new Date().toISOString().slice(0, 10);
+    const start = new Date();
+    start.setUTCDate(1);
+    const startDate = start.toISOString().slice(0, 10);
+    const body = {
+      title: report.name,
+      generatedAt: report.generatedAt || new Date().toISOString(),
+      filters: { startDate, endDate: today, timezone: 'Africa/Banjul', currency: 'ALL' },
+      summary: [report.description, 'Report type: ' + report.type, 'Period: ' + (report.period || 'not specified'), 'Status: ' + report.status],
+      tables: [{ name: 'Report details', columns: ['Field', 'Value'], rows: [['Report name', report.name], ['Report type', report.type], ['Period', report.period || 'not specified'], ['Generated at', report.generatedAt || 'not available'], ['Description', report.description]] }],
+      charts: [],
+      recommendations: ['Use the Data Intelligence workspace for the full statistical, demographic and chart-rich analysis report.']
+    };
+    try {
+      const blob = await apiRequestBlob('/reports/export/' + format, body);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'kaira-africa-' + report.type + '-report.' + format;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Report export failed', error);
+    }
   };
 
   return (
@@ -156,19 +183,11 @@ export default function ReportsPage() {
                             )}
                           </Button>
 
-                          {/* downloadUrl is intentionally null until a
-                              real file-export pipeline exists on the
-                              backend — never implying a working
-                              download for a link that doesn't exist. */}
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled
-                            title="Export isn't available yet — this report can be viewed here, but PDF/CSV download isn't built yet."
-                            className="gap-2 text-xs"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                            Export not available yet
+                          <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs">
+                            <Download className="h-3.5 w-3.5" /> PDF
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs">
+                            <Download className="h-3.5 w-3.5" /> Excel
                           </Button>
                         </div>
                       </div>
@@ -184,7 +203,7 @@ export default function ReportsPage() {
         <div className="p-4 rounded-xl border border-muted bg-muted/30 flex items-start gap-3">
           <AlertCircle className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
           <p className="text-xs text-muted-foreground">
-            Reports are generated from your real business data. PDF/CSV export and scheduled delivery aren't built yet — each report's summary is viewable here in the meantime.
+            PDF and Excel downloads are available for generated report summaries. For full statistical, demographic and chart-rich exports, use the Phase 3 Data Intelligence workspace.
           </p>
         </div>
       </div>

@@ -175,3 +175,18 @@ export function initApiClient(): void {
   setBaseUrl(API_BASE_URL);
   setAuthTokenGetter(() => getToken());
 }
+
+/** Authenticated binary download helper for private generated report files. */
+export async function apiRequestBlob(path: string, body: unknown): Promise<Blob> {
+  const apiOrigin = API_BASE_URL.endsWith("/") ? API_BASE_URL.slice(0, -1) : API_BASE_URL;
+  const normalizedPath = path.startsWith("/api/") ? path : "/api" + (path.startsWith("/") ? path : "/" + path);
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const token = getToken();
+  if (token) headers.set("Authorization", "Bearer " + token);
+  const response = await fetch(apiOrigin + normalizedPath, { method: "POST", headers, body: JSON.stringify(body) });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: string; message?: string } | null;
+    throw new Error(payload?.error || payload?.message || "Report export failed (" + response.status + ")");
+  }
+  return response.blob();
+}
