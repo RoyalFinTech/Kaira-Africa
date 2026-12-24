@@ -37,4 +37,4 @@ CREATE INDEX IF NOT EXISTS data_import_rows_business_batch_idx ON data_import_ro
 -- These tables are accessed only through the authenticated API server, which derives
 -- business_id from the opaque server-side session. They are not exposed through the
 -- Supabase Data API. Keep grants limited to the existing server database role.
-REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE data_import_batches, data_import_rows FROM PUBLIC;
