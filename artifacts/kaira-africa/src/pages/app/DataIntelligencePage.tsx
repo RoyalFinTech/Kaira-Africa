@@ -12,7 +12,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { apiRequestJson } from "@/lib/api-client";
 import { KairaLogo } from "@/components/common/KairaLogo";
 import { formatCurrency } from "@/lib/utils";
-import { StatisticalAnalysisPanel } from "@/components/data-intelligence/StatisticalAnalysisPanel";
 
 type Period = "week" | "month" | "quarter" | "year";
 type CurrencyRevenue = { currency: string; total: number };
@@ -162,8 +161,6 @@ export default function DataIntelligencePage() {
             </CardContent>
           </Card>
         </section>
-        <StatisticalAnalysisPanel />
-
         <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
           <Card>
             <CardHeader>
