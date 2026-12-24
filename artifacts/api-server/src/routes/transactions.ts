@@ -30,10 +30,10 @@ import { requireSupabaseStorageConfig } from "../lib/supabase-storage";
 import { supabaseStorageHeaders } from "../lib/supabase-storage-headers";
 
 const router: IRouter = Router();
-const CURRENCIES = ["GMD", "NGN", "USD", "EUR", "GBP"] as const;
+import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
 const PAYMENT_METHODS = ["manual_entry", "cash", "bank_transfer", "mobile_money", "card", "paypal", "cheque", "other"] as const;
 const transactionInput = CreateTransactionBody.extend({
-  currency: z.enum(CURRENCIES),
+  currency: z.enum(SUPPORTED_CURRENCY_CODES),
   paymentMethod: z.enum(PAYMENT_METHODS).default("manual_entry"),
   notes: z.string().trim().max(4000).optional(),
   status: z.enum(["pending", "completed", "failed", "cancelled"]).default("pending"),
