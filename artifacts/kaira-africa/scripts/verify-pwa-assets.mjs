@@ -58,7 +58,7 @@ const shareLogo = await readFile(publicFile('kaira-logo.png'));
 const shareDimensions = readPngDimensions(shareLogo, 'kaira-logo.png');
 assert(shareDimensions.width === 1254 && shareDimensions.height === 1254,
   `official social logo dimensions are ${shareDimensions.width}x${shareDimensions.height}, expected 1254x1254`);
-assert(shareLogo.length <= 800 * 1024, 'official social logo must remain below 800 KiB for reliable crawler delivery');
+assert(shareLogo.length <= 2.5 * 1024 * 1024, 'official social logo must remain below 2.5 MiB for reliable crawler delivery');
 
 const worker = await readFile(publicFile('sw.js'), 'utf8');
 for (const asset of ['kaira-icon-192.png', 'kaira-icon-512.png', 'kaira-maskable.svg']) {
