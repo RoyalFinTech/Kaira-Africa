@@ -28,12 +28,22 @@ const sampleSd = (values: number[]) => {
   return Math.sqrt(values.reduce((sum,value)=>sum+(value-m)**2,0)/(values.length-1));
 };
 export function parseSubgroups(raw: string): Subgroup[] {
-  return raw.split(";").map((part,index)=>{
+  const parts=raw.split(";");
+  if(parts.some(part=>!part.trim()))throw new Error("Remove empty subgroup entries; separate complete subgroups with semicolons.");
+  return parts.map((part,index)=>{
     const colon=part.indexOf(":");
     const label=colon>=0?part.slice(0,colon).trim():`Subgroup ${index+1}`;
     const source=colon>=0?part.slice(colon+1):part;
-    return {label:label||`Subgroup ${index+1}`,values:source.trim().split(/[\\s,]+/).filter(Boolean).map(Number)};
-  }).filter(group=>group.values.length>0);
+    const tokens=source.trim().split(/[\s,]+/).filter(Boolean);
+    if(tokens.length===0)throw new Error(`Subgroup ${label||index+1} has no observations.`);
+    return {label:label||`Subgroup ${index+1}`,values:tokens.map(Number)};
+  });
+}
+export type ControlZone = "normal" | "warning" | "danger";
+export function classifyControlZone(value:number,limits:LimitSet):ControlZone {
+  if(value<limits.control.lower||value>limits.control.upper)return "danger";
+  if(value<limits.warning.lower||value>limits.warning.upper)return "warning";
+  return "normal";
 }
 function signals(values:number[],limits:LimitSet):ChartSignal[] {
   const found:ChartSignal[]=[];
@@ -43,14 +53,14 @@ function signals(values:number[],limits:LimitSet):ChartSignal[] {
   for(let end=8;end<values.length;end++){
     const run=values.slice(end-8,end+1);
     if(run.every(v=>v>limits.center)||run.every(v=>v<limits.center)){
-      found.push({rule:"Nine consecutive points on one side",indices:Array.from({length:9},(_,i)=>end-7+i+1),message:"A sustained shift may be present. Review recent process, material, operator and measurement changes."});
+      found.push({rule:"Nine consecutive points on one side",indices:Array.from({length:9},(_,i)=>end-7+i),message:"A sustained shift may be present. Review recent process, material, operator and measurement changes."});
       break;
     }
   }
   for(let end=5;end<values.length;end++){
     const run=values.slice(end-5,end+1);
     if(run.every((v,i)=>i===0||v>run[i-1])||run.every((v,i)=>i===0||v<run[i-1])){
-      found.push({rule:"Six consecutive increasing or decreasing points",indices:Array.from({length:6},(_,i)=>end-4+i+1),message:"A trend may be developing. Review gradual process drift, wear, calibration and environmental changes."});
+      found.push({rule:"Six consecutive increasing or decreasing points",indices:Array.from({length:6},(_,i)=>end-5+i+1),message:"A trend may be developing. Review gradual process drift, wear, calibration and environmental changes."});
       break;
     }
   }
