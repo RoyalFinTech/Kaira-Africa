@@ -18,7 +18,7 @@ const productInput = z.object({
   name: z.string().trim().min(1).max(160), sku: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9._-]+$/),
   category: z.string().trim().max(80).optional(), unit: z.string().trim().max(30).default("unit"),
   quantity: z.number().int().min(0).default(0), reorderLevel: z.number().int().min(0).default(5),
-  unitCost: z.number().min(0).default(0), salePrice: z.number().min(0).default(0),
+  unitCost: z.number().min(0).max(1_000_000_000).default(0), salePrice: z.number().min(0).max(1_000_000_000).default(0),
   currency: z.enum(SUPPORTED_CURRENCY_CODES).default("GMD"),
 });
 const productUpdateInput = z.object({
@@ -27,8 +27,8 @@ const productUpdateInput = z.object({
   category: z.string().trim().max(80).nullable().optional(),
   unit: z.string().trim().min(1).max(30).optional(),
   reorderLevel: z.number().int().min(0).optional(),
-  unitCost: z.number().min(0).optional(),
-  salePrice: z.number().min(0).optional(),
+  unitCost: z.number().min(0).max(1_000_000_000).optional(),
+  salePrice: z.number().min(0).max(1_000_000_000).optional(),
 }).refine((value) => Object.keys(value).length > 0, "Provide at least one product field to update.");
 
 const adjustmentInput = z.object({

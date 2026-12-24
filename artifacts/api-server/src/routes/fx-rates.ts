@@ -12,7 +12,7 @@ const querySchema=z.object({
  amount:z.coerce.number().finite().positive().max(1_000_000_000),
  from:currencySchema,
  to:currencySchema,
- date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+ date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value)=>{const parsed=new Date(value+"T00:00:00.000Z");return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;},"Use a real calendar date.").optional(),
 });
 router.get("/fx/convert",requireUser,async(req,res)=>{
  requireBusiness(req);
