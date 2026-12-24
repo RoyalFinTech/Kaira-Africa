@@ -37,7 +37,7 @@ router.post(
   validate({ body: GenerateReportBody }),
   async (req, res) => {
     const businessId = requireBusiness(req);
-    const report = await generateReport(businessId, req.body);
+    const report = await generateReport(businessId, { ...req.body, actorUserId: req.user?.id });
     res.status(201).json(GenerateReportResponse.parse(serialize(report)));
   },
 );
