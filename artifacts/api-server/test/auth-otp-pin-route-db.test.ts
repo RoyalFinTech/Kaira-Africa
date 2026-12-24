@@ -154,8 +154,13 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
 
   await startTestServer();
 
-  // OTP-free signup creates only a brand-new, explicitly unverified account.
-  const unverifiedPhone = randomPhone();
+  // OTP requests are disabled for unknown numbers; signup does not require SMS.\n  const unknownOtpRequest = await request("/api/auth/request-otp", {
+    phoneNumber: `+220${randomPhone()}`,
+  });
+  assert.equal(unknownOtpRequest.status, 410);
+  await unknownOtpRequest.body?.cancel();
+
+  // OTP-free signup creates only a brand-new, explicitly unverified account.\n  const unverifiedPhone = randomPhone();
   testPhoneNumbers.push(unverifiedPhone);
   const signupResponse = await request("/api/auth/register-without-otp", {
     phoneNumber: `+220${unverifiedPhone}`,
