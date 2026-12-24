@@ -26,7 +26,8 @@ router.get("/analytics/statistical-analysis",requireUser,async(req,res)=>{
  if(start>=end){res.status(400).json({error:"endDate must be on or after startDate."});return;}
  if(end.getTime()-start.getTime()>366*5*24*60*60*1000){res.status(400).json({error:"Statistical analysis date ranges are limited to five years."});return;}
  const endDateInclusive=endDate;
- const monthBucket=sql`date_trunc('month', ${transactions.createdAt} AT TIME ZONE ${timezone})`;
+ const timezoneSql=sql.raw("'"+timezone.replace(/'/g,"''")+"'");
+ const monthBucket=sql`date_trunc('month', ${transactions.createdAt} AT TIME ZONE ${timezoneSql})`;
  const duplicateEmailGroups=db.select({groupSize:sql<number>`count(*)`.as("group_size")}).from(customers).where(and(eq(customers.businessId,businessId),sql`nullif(trim(${customers.email}),'') is not null`)).groupBy(sql`lower(trim(${customers.email}))`).having(sql`count(*) > 1`).as("duplicate_email_groups");
  const duplicatePhoneGroups=db.select({groupSize:sql<number>`count(*)`.as("group_size")}).from(customers).where(and(eq(customers.businessId,businessId),sql`nullif(regexp_replace(coalesce(${customers.phone},''),'[^0-9]','','g'),'') is not null`)).groupBy(sql`regexp_replace(trim(${customers.phone}),'[^0-9]','','g')`).having(sql`count(*) > 1`).as("duplicate_phone_groups");
  const [monthly,quality,country,city,gender,occupation,customerType,duplicateEmailSummary,duplicatePhoneSummary,invalidEmailSummary]=await Promise.all([
