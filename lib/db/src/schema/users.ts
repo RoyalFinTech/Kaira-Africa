@@ -36,6 +36,9 @@ export const users = pgTable(
     lastName: text("last_name"),
     avatarUrl: text("avatar_url"),
 
+    // Phone ownership is verified by SMS when available. Temporary OTP-free signups remain unverified.
+    phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
+
     // Argon2id hash for optional six-digit PIN sign-in. Never return this field from API serializers.
     pinHash: text("pin_hash"),
 
