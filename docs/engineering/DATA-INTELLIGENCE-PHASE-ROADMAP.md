@@ -1,71 +1,123 @@
-# Kaira Africa — Data Intelligence Phase Roadmap
+# Kaira Africa — Data Intelligence Six-Phase Roadmap
 
 **Owner:** Royal FinTech Company  
 **Last reviewed:** 24 December 2026  
-**Rule:** Work sequentially. A phase is not complete until implementation, exact-head CI, required security/data tests, documentation and the applicable Render deployment verification are complete. Do not start the next phase while the current phase has unresolved release blockers.
+**Authoritative plan:** This six-phase sequence is the agreed user-approved roadmap. Keep the phase names and order intact.  
+**Working rule:** Complete, test, document and verify each phase before starting the next. Do not skip, combine or silently redefine phases.
 
-## Phase 1 — Read-only Data Intelligence foundation and responsive access policy
+## At-a-glance tracker
 
-**Status: IMPLEMENTED / DEPLOYED; mobile notice visual correction awaiting release.**
+| Phase | Agreed name | Current status |
+|---|---|---|
+| 1 | Data Intelligence foundation | Implemented and deployed; mobile notice branding correction now merged and awaiting Render verification |
+| 2 | Safe staged data import foundation | **NEXT — discovery complete, implementation not started** |
+| 3 | Advanced statistical analysis | Planned |
+| 4 | Audit and reconciliation | Planned |
+| 5 | Reporting and intelligence | Planned |
+| 6 | Quality assurance and deployment | Planned as the final dedicated release-hardening phase; continuous tests still apply in every phase |
 
-- Protected Data Intelligence route and navigation.
-- Reuse authenticated, business-scoped revenue, customer and transaction analytics.
-- Keep currency totals separate; do not aggregate unlike currencies.
-- Read-only dashboard; no production writes.
-- Desktop-only gate for data analysis routes below 1024 CSS px.
-- Current correction: improve the mobile guidance card itself with official Kaira Africa branding and a larger illustrative desktop monitor/chart preview. This must not change the actual desktop dashboard or underlying business data.
-- Acceptance: exact-head frontend/workspace/Docker checks, Render live on exact SHA, then user confirms Android notice appearance and desktop dashboard remains intact.
+A phase marked planned is not implemented. CI success alone does not mean a phase is deployed or accepted.
 
-## Phase 2 — Safe staged data import foundation (CURRENT NEXT PHASE)
+## Phase 1 — Data Intelligence foundation
 
-**Status: DISCOVERY COMPLETE; IMPLEMENTATION NOT STARTED.**
+**Status: IMPLEMENTED / DEPLOYED; mobile notice branding correction merged, Render verification pending.**
 
-- CSV first; consider XLSX only after a supported parser and security review are selected.
-- Upload with file size/type/encoding safeguards and clear failure messages.
-- Preview a bounded sample before processing the full file.
-- Map source columns to supported Kaira fields with explicit required/optional mapping.
-- Validate row-by-row: required fields, types, date/currency/amount formats, safe numeric precision, field lengths and business rules.
-- Detect duplicates within the file and against existing business-scoped records; present conflicts instead of silently choosing.
-- Store imports in isolated tenant-scoped staging, not production finance/CRM tables.
-- Show accepted, rejected and warning rows with downloadable error report and correction/retry path.
-- Require explicit review and confirmation before any approved import is committed.
-- Preserve source file/hash, mapping, actor, timestamps, validation results and import audit history.
-- Use server-derived business scope and existing authorization/RLS. Never trust a client-supplied business ID.
-- Acceptance: PostgreSQL-backed tests for tenant isolation, duplicate/conflict handling, malformed files, partial failures, retries, safe amount precision, idempotency and no-write-before-confirmation. Verify migration/RLS and private storage if introduced.
-- **Exit gate:** approved staged-import workflow is deployed and verified; only then begin Phase 3.
+- Protected Data Intelligence and related analytics/report destinations.
+- Authenticated, business-scoped, read-only revenue, customer and transaction analytics.
+- Keep currency totals separate; never add unlike currencies.
+- Desktop-only access policy for data-analysis routes below 1024 CSS px.
+- Mobile instruction notice must itself be branded: official Kaira Africa logo, enlarged desktop-monitor illustration and decorative chart previews. This is the mobile instruction card, not the real desktop analytics dashboard.
+- Preserve the main dashboard, real business records and existing analytics data.
+- Exit evidence: exact-head CI and Docker passed; merge completed as `47a58625c4f23b1de7eebc67b3d3073abe20abe5`; Render frontend deploy `depcmd0qrl550s73c5g0q0` was building at the time of this update. Do not call this correction live until Render reports LIVE on that exact SHA. Android user acceptance remains outstanding.
 
-## Phase 3 — Statistical data collection, demographics, sampling and quality control
+## Phase 2 — Safe staged data import foundation
 
-**Status: USER-REQUESTED; ROADMAP ONLY; NOT IMPLEMENTED.**
+**Status: NEXT — DISCOVERY COMPLETE; IMPLEMENTATION NOT STARTED.**
 
-- Purpose-limited demographic variables with privacy notice, access/retention rules, optional/unknown responses and minimum necessary granularity. Avoid unnecessary sensitive attributes and re-identification risk.
-- Define target population, sampling frame, unit of analysis, inclusion/exclusion criteria, method, sample-size rationale, strata/clusters, weights and non-response.
-- Configurable data-collection instruments/forms with versioning, source/enumerator metadata and collection status.
-- Validation rules for missingness, type/range/domain, duplicates, outliers, cross-field consistency, skip logic, timestamps, source verification and sample coverage.
-- Quality scoring for completeness, validity, uniqueness, consistency, timeliness, accuracy/verification and representativeness. Make weights/thresholds configurable and explainable.
-- Quality-control workspace: flagged-record queue, severity, assignment, resolution notes, reviewer history and exportable audit trail.
-- Statistical analysis: distributions, cross-tabs, appropriate confidence intervals, trend/control charts and subgroup comparisons.
-- Predictive quality control: anomaly detection and validated forecasts, with assumptions, confidence/uncertainty, model/version and limitations visible. Predictions are not observed facts or formal quality certification.
-- Preserve raw source observations; corrections are versioned and auditable.
-- Acceptance: statistical-method tests, reproducibility, tenant/role isolation, privacy and aggregation checks, representative synthetic datasets, missingness/outlier/duplicate edge cases and calibrated model evaluation before any predictive claim.
+- Start with CSV; consider XLSX only after choosing and reviewing a supported parser.
+- Secure upload with file size, type, encoding and malformed-file safeguards.
+- Bounded preview before processing the full file.
+- Explicit source-to-Kaira field mapping, including required and optional fields.
+- Row-level validation: required values, types, dates, currency, amount precision, lengths and business rules.
+- Detect duplicates within the upload and conflicts against existing business-scoped records; show the conflict and let the authorized user resolve it.
+- Store imports in isolated tenant-scoped staging, not directly in production finance/CRM tables.
+- Display accepted, rejected and warning rows with actionable errors and correction/retry support.
+- Require explicit review and confirmation before committing approved rows.
+- Preserve source hash, mapping, actor, timestamps, validation output and import history.
+- Derive business scope server-side; enforce existing membership and database RLS. Never trust a client-supplied business ID.
+- Exit tests: malformed uploads, duplicate/conflict cases, partial failures, retries, safe monetary precision, idempotency, tenant isolation and proof of no production writes before confirmation. Verify any migration/storage policy and private access.
 
-## Phase 4 — Reconciliation, audit exceptions and approved reporting
+**Phase 2 exit gate:** complete staged import is deployed and verified. Only then begin Phase 3.
 
-**Status: PLANNED; NOT IMPLEMENTED.**
+## Phase 3 — Advanced statistical analysis
 
-- Reconcile staged/approved datasets against source totals and existing business records without silently rewriting source data.
-- Exception categories, materiality/severity, ownership, comments, evidence references, resolution status and review/approval workflow.
-- Immutable audit trail for imports, mappings, corrections, approvals, reconciliation runs and exports.
-- Controlled publication of approved datasets and reports; clearly distinguish raw, staged, corrected, reconciled and published versions.
-- Export/print with currency/date/units/filters, provenance and methodology notes.
-- Acceptance: reproducible reconciliation, conflict and rollback tests, authorization, immutable history, export integrity and no cross-tenant access.
+**Status: PLANNED — USER-APPROVED SCOPE; NOT IMPLEMENTED.**
 
-## Phase gates and working rules
+Implement the agreed statistical methods:
+- Descriptive statistics: counts, proportions, mean, median, mode, quantiles, distributions and cross-tabulations.
+- Variance and standard deviation with clear population-versus-sample definitions and missing-data handling.
+- Correlation with appropriate coefficient selection and explicit warning that correlation does not establish causation.
+- Regression: suitable linear and, where justified, other regression methods; diagnostics, assumptions, residuals, fit metrics and interpretable coefficients.
+- Trends: time-series summaries, seasonality checks and trend visualizations.
+- Forecasting: backtesting, forecast horizon, prediction intervals/uncertainty, model version and limitations. Do not present predictions as observed results.
+- Demographic analysis and collection: purpose-limited demographic variables, age bands and appropriately aggregated geography where possible, optional/unknown responses, clear privacy notice, access/retention safeguards. Avoid unnecessary sensitive attributes and re-identification risk.
+- Sampling: define target population, sampling frame, unit, inclusion/exclusion criteria, method, sample-size rationale, strata/clusters, weights, response and non-response. Record sample metadata so results are not misrepresented as a census.
+- Statistical data-quality checks: missingness, validity, duplicate observations, outliers, consistency, skip logic, sample coverage and potential bias. Show quality indicators and explainable flags alongside analysis.
+- Reproducibility: record data version, filters, method, parameters, assumptions and run timestamp. Preserve raw observations and make corrections traceable.
 
-1. Finish one phase before beginning the next; record blockers explicitly.
-2. Keep the existing business dashboard and financial records safe. Never use invented figures as live data.
-3. No silent production writes. Imports, corrections and publication require explicit user authorization and audit history.
-4. Enforce server-derived business scope, least privilege and database RLS.
-5. Keep status categories separate: coded, unit-tested, PostgreSQL-tested, exact-head CI passed, merged, Render LIVE on exact SHA, authenticated browser verified, and physical-device/user accepted.
-6. After each phase, update this roadmap, `FEATURE_AUDIT.md`, `ENGINEERING_SOURCE_OF_TRUTH.md` and the dated continuation handover.
-7. Do not advance to the next phase until the current phase's exit gate is met.
+**Phase 3 exit gate:** statistically correct, reproducible methods with synthetic/reference datasets; tests for edge cases, missingness, outliers, sample/population calculations, model diagnostics and forecast backtesting; tenant/role/privacy checks. Predictions must disclose uncertainty and limitations.
+
+## Phase 4 — Audit and reconciliation
+
+**Status: PLANNED — NOT IMPLEMENTED.**
+
+- Transaction integrity checks: valid status, amount/currency/date/reference consistency and permitted state transitions.
+- Financial duplicate detection across transaction references and other suitable business keys; distinguish legitimate repeated payments from true duplicates.
+- Reconciliation between transaction records, ledger entries, payment sources and approved imported datasets. Keep currencies separate and compare amounts in exact minor units.
+- Reconciliation runs with matched, unmatched, partially matched and exception outcomes.
+- Risk flags for suspicious patterns, unusual amounts/frequency, missing references, reversals, conflicting statuses and other explainable rule-based indicators. Flags are review prompts, not proof of fraud.
+- Audit trails for source records, import mappings, edits/corrections, approvals, reconciliation runs, flag decisions and exports; actor, timestamp, reason and before/after evidence.
+- Exception workflow: severity/materiality, assignment, comments/evidence, resolution and reviewer approval.
+- Never silently rewrite source transactions or ledger rows. Corrections must be authorized, reversible where applicable and auditable.
+
+**Phase 4 exit gate:** PostgreSQL-backed financial accuracy and reconciliation tests, duplicate false-positive/negative coverage, multi-currency/minor-unit precision, tenant/role isolation, immutable audit history and review workflow verification.
+
+## Phase 5 — Reporting and intelligence
+
+**Status: PLANNED — NOT IMPLEMENTED.**
+
+- PDF and Excel reports with business identity, date range, currency, filters, units, generation timestamp and methodology/provenance notes.
+- Interactive charts and drill-downs based only on authorized, business-scoped datasets.
+- Report templates for statistical summaries, demographic/sampling results, quality-control findings, audit/reconciliation status and financial performance.
+- AI-assisted explanations that describe what the verified data shows, cite the relevant metrics and distinguish fact, inference and forecast.
+- Business recommendations with evidence, assumptions, confidence/uncertainty and limitations. No unsupported promises or fabricated figures.
+- Role-aware report access, safe sharing/downloads and audit logging for sensitive exports.
+
+**Phase 5 exit gate:** PDF/Excel integrity and formatting tests, chart-to-source consistency, export permission checks, AI grounding/evaluation and no cross-tenant leakage.
+
+## Phase 6 — Quality assurance and deployment
+
+**Status: PLANNED — FINAL DEDICATED RELEASE-HARDENING PHASE; NOT IMPLEMENTED.**
+
+- End-to-end test the full six-phase workflow and critical user journeys.
+- Verify tenant isolation across API, database queries, imports, analytics, audit trails, exports and background tasks.
+- Verify financial accuracy: exact minor-unit arithmetic, currency separation, transaction/ledger reconciliation and rounding.
+- Verify role permissions and least privilege for collection, import, review, reconciliation, reports and exports.
+- Responsive layout QA across mobile, tablet and desktop, including the branded mobile desktop-workspace notice and real desktop dashboard.
+- Migration validation against a fresh PostgreSQL database and safe upgrade/rollback planning.
+- Security checks for upload parsing, file access, injection, authorization, privacy, secrets and audit integrity.
+- Accessibility, performance, error handling, observability and operational runbooks.
+- Exact-head frontend/backend builds, unit/integration/E2E tests, Docker builds and any required smoke workflows.
+- Controlled production release; verify each relevant Render service is LIVE on the exact merge SHA, then run authenticated smoke checks. Keep deployment and user/device acceptance as separate status fields.
+
+**Phase 6 exit gate:** all critical acceptance suites pass, no unresolved release-blocking security/financial defects, required migrations and deployment verified on exact SHA, and user-facing acceptance completed for the agreed device journeys.
+
+## Phase control and reporting rules
+
+1. **One active phase at a time.** Current phase is Phase 2. Phase 3 must not start until Phase 2 exit criteria are satisfied.
+2. Keep a phase checklist with separate statuses: planned, in progress, coded, unit-tested, PostgreSQL-tested, exact-head CI passed, merged, Render LIVE on exact SHA, authenticated browser verified and user/device accepted.
+3. At the end of every phase update this file, `FEATURE_AUDIT.md`, `ENGINEERING_SOURCE_OF_TRUTH.md` and the dated continuation handover.
+4. Do not label planned work as built, tested or deployed. Never claim a deployment based only on a merge.
+5. Protect production data: no silent writes, destructive Git operations, invented analytics, cross-currency totals or unreviewed financial corrections.
+6. Continue phase-specific security, correctness and responsive tests throughout development; Phase 6 is the final integrated quality/release gate, not permission to postpone basic tests until the end.
+7. The user may request a scope change. Record it in this roadmap before implementation and explain whether it changes the current phase or a later phase.
