@@ -32,22 +32,24 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 
 ## Phase 2 — Safe staged data import foundation
 
-**Status: NEXT — DISCOVERY COMPLETE; IMPLEMENTATION NOT STARTED.**
+**Status: IN PROGRESS — implementation branch `feat/phase-2-safe-staged-data-import`; not yet merged or deployed.**
 
-- Start with CSV; consider XLSX only after choosing and reviewing a supported parser.
+- Initial supported file format is CSV (UTF-8), maximum 1 MB and 5,000 data rows; XLSX is explicitly not supported in this first release.
+- Initial approved targets are CRM customers and inventory products. Transaction and ledger imports remain out of scope until Phase 4 reconciliation safeguards are designed.
 - Secure upload with file size, type, encoding and malformed-file safeguards.
 - Bounded preview before processing the full file.
 - Explicit source-to-Kaira field mapping, including required and optional fields.
 - Row-level validation: required values, types, dates, currency, amount precision, lengths and business rules.
 - Detect duplicates within the upload and conflicts against existing business-scoped records; show the conflict and let the authorized user resolve it.
 - Store imports in isolated tenant-scoped staging, not directly in production finance/CRM tables.
-- Display accepted, rejected and warning rows with actionable errors and correction/retry support.
-- Require explicit review and confirmation before committing approved rows.
+- Display accepted, rejected and duplicate rows with actionable row-level errors; mapping can be adjusted and validation rerun.
+- Import history records file name, SHA-256 source fingerprint, actor, target, status, counts and timestamps; parsed source rows remain in tenant-scoped staging.
+- Require explicit review and confirmation before committing valid rows; only owner/admin can confirm. Commit runs in a database transaction and atomically claims the batch to prevent replay.
 - Preserve source hash, mapping, actor, timestamps, validation output and import history.
 - Derive business scope server-side; enforce existing membership and database RLS. Never trust a client-supplied business ID.
 - Exit tests: malformed uploads, duplicate/conflict cases, partial failures, retries, safe monetary precision, idempotency, tenant isolation and proof of no production writes before confirmation. Verify any migration/storage policy and private access.
 
-**Phase 2 exit gate:** complete staged import is deployed and verified. Only then begin Phase 3.
+**Phase 2 exit gate:** CSV preview/mapping/validation/history/explicit commit and cancellation are complete; PostgreSQL integration tests prove no writes before confirmation, tenant isolation, duplicate handling, atomic/idempotent commit and minor-unit precision; exact-head CI and Docker pass; API and frontend are deployed on the exact merge SHA; authenticated browser smoke and user acceptance are recorded. Only then begin Phase 3.
 
 ## Phase 3 — Advanced statistical analysis
 

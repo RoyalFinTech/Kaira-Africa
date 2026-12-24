@@ -747,3 +747,10 @@ The user explicitly supplied and approved the six phase names and scope. This su
 - Phase 6 — Quality assurance and deployment (tenant isolation, financial accuracy, permissions, mobile/desktop, migrations, end-to-end and production release).
 
 Strict sequence: complete and verify each phase before starting the next. Current active target is Phase 2; no Phase 3 implementation until Phase 2 exit criteria pass.
+
+
+## 2026-12-24 — Phase 2 safe staged import implementation started
+
+User approved moving to Phase 2 only after confirming the six-phase roadmap. PR #283 has merged the six-phase roadmap into main. Phase 2 implementation is underway on `feat/phase-2-safe-staged-data-import`; it is not deployed.
+
+The branch adds tenant-scoped Drizzle staging tables/migration, a bounded CSV parser, authenticated preview/history/detail/validation/cancel API, owner/admin atomic confirmation to CRM customer or inventory product tables, parser and PostgreSQL acceptance tests, OpenAPI documentation and a desktop-only import workspace. Transaction and ledger imports are deferred to Phase 4 because those need reconciliation controls. No production schema or records have been changed by this branch yet; the migration must pass fresh PostgreSQL CI before merge/deploy. Phase 2 remains active until exact-head CI, migration validation, Docker, Render exact-SHA deploy, authenticated smoke and user acceptance are complete.

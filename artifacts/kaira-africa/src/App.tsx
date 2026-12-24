@@ -59,6 +59,7 @@ const CustomerDetailPage = lazy(() => import('@/pages/app/CustomerDetailPage'));
 const TransactionsPage   = lazy(() => import('@/pages/app/TransactionsPage'));
 const AnalyticsPage      = lazy(() => import('@/pages/app/AnalyticsPage'));
 const DataIntelligencePage = lazy(() => import('@/pages/app/DataIntelligencePage'));
+const DataImportsPage = lazy(() => import('@/pages/app/DataImportsPage'));
 const ReportsPage        = lazy(() => import('@/pages/app/ReportsPage'));
 const ActivityPage       = lazy(() => import('@/pages/app/ActivityPage'));
 const NotificationsPage  = lazy(() => import('@/pages/app/NotificationsPage'));
@@ -439,6 +440,9 @@ function Router() {
         </Route>
         <Route path="/transactions">
           {() => <ProtectedRoute component={TransactionsPage} />}
+        </Route>
+        <Route path="/data-imports">
+          {() => <DesktopOnlyProtectedRoute component={DataImportsPage} />}
         </Route>
         <Route path="/data-intelligence">
           {() => <DesktopOnlyProtectedRoute component={DataIntelligencePage} />}

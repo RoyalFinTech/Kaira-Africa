@@ -673,3 +673,16 @@ The user's approved six-phase roadmap supersedes earlier provisional four-phase 
 6. **Phase 6 — Quality assurance and deployment:** planned final integrated release-hardening phase. Tenant isolation, financial accuracy, permissions, mobile/desktop layouts, migrations, end-to-end testing and production deployment.
 
 Work sequentially. Do not start Phase 3 until Phase 2's exit gate is satisfied. Keep phase status distinct across implementation, tests, exact-head CI, merge, Render LIVE and user acceptance.
+
+
+## Phase 2 — Safe staged data import implementation in progress (24 December 2026)
+
+- Phase 2 branch: `feat/phase-2-safe-staged-data-import`. This is not yet merged or deployed.
+- Added Drizzle schema and migration `0030_safe_staged_data_imports.sql` for business-scoped import batches and rows. Source file contents are parsed in memory; staged rows retain source field values, mappings, validation errors and status, plus SHA-256 source fingerprint.
+- Added bounded UTF-8 CSV parsing: 1 MB, 5,000 data rows, 100 columns; BOM, CRLF, escaped quotes, quoted commas/newlines; reject null bytes, duplicate/empty headers, unclosed quotes and inconsistent row widths.
+- Added authenticated owner/admin/manager endpoints for batch history, preview, details, mapping/validation, cancel; owner/admin-only atomic explicit commit.
+- Initial commit targets: CRM customers and inventory products. Transaction and ledger imports are intentionally excluded pending Phase 4 financial reconciliation controls.
+- Added a desktop-only Safe Data Imports workspace and sidebar link. UI includes target selection, CSV upload, preview, suggested/manual mapping, validation counts/errors, explicit confirmation and import history.
+- Preview/validation only write to staging tables; commit is the only endpoint that writes live CRM/inventory rows. Business ID is derived from the signed-in server session; API queries are business-scoped. Commit is transactional and uses a conditional status transition to prevent duplicate concurrent commits.
+- CSV parser unit tests and PostgreSQL route acceptance tests have been added. Exact-head CI, fresh database migration validation, Docker and Render deployment remain pending.
+- Phase 2 is not complete. Do not start Phase 3 until all exit gates in DATA-INTELLIGENCE-PHASE-ROADMAP.md pass and the user accepts the live workflow.
