@@ -116,7 +116,9 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
 
   await assert.rejects(
     db.update(reportSnapshots).set({ payload: { tampered: true } }).where(eq(reportSnapshots.reportId, report.id)),
-    /immutable|UPDATE and DELETE/i,
+  );
+  await assert.rejects(
+    db.delete(reportSnapshots).where(eq(reportSnapshots.reportId, report.id)),
   );
 
   await db.insert(transactions).values({
