@@ -1,6 +1,6 @@
 # Kaira Africa — Phase 5 Reporting and Intelligence Design
 
-**Status:** ACTIVE — implementation delivered in slices 5B–5D; full catalogue coverage, report snapshot drill-downs, permissions/sharing and snapshot-grounded AI explanations remain.  
+**Status:** ACTIVE — immutable aggregate snapshot storage and business-scoped inspection are being delivered in PR #329; snapshot-backed exports, full catalogue coverage, sharing and snapshot-grounded AI explanations remain.  
 **Activated:** 24 December 2026 after Phase 4 technical closeout.  
 **Baseline:** main `0b4920bea77bf4e24ca5e2c9f4aa13bf76384603` (PR #326).  
 **Owner:** Royal FinTech Company.
@@ -110,3 +110,14 @@ Do not claim the Reports page summary export is a complete source-domain report.
 - Current Reports page catalogue contains revenue, transaction, customer, activity and team cards. Generate persists aggregate summary records; its PDF/XLSX buttons export the summary metadata currently available, not complete source rows or chart-rich domain reports. Statistical/SPC workspaces have the richer report exports. Existing AI Reports page shows live analytics and existing AI/rule-based insights; it is not yet the Phase 5E narrative bound to an immutable generated report snapshot and provenance.
 - **Remaining Phase 5 work:** complete report catalogue/filter/source coverage across approved domains; report snapshot consistency and chart/table drill-downs using the same normalized filter contract; explicit report regeneration and role-controlled sharing/download; evidence-grounded explanations from stored aggregate snapshots with provenance and uncertainty; integrated tenant/role/privacy/export/accessibility QA. Do not imply that the current summary export or live AI Insights page completes these items.
 - Phase 5 remains ACTIVE. Phase 6 remains the final integrated QA and deployment-hardening phase. Phase 2/3 user/device acceptance, Phase 4 authenticated owner/admin UI acceptance, and Phase 5 hands-on desktop/mobile acceptance remain pending; no user acceptance is inferred from CI or deployment.
+
+
+## Immutable report snapshot foundation — PR #329 (24 December 2026)
+
+- Adds `report_snapshots`, a one-to-one immutable record for generated revenue, transaction, customer and activity reports. Each snapshot stores normalized UTC half-open boundaries, timezone, method version, business scope, source coverage, source-table high-watermarks, aggregate payload and SHA-256 content hash.
+- Generation runs in a PostgreSQL `REPEATABLE READ` transaction so the report row, aggregate queries, source watermarks and snapshot are captured from one consistent database view.
+- Financial amounts are grouped by original currency and stored as integer minor-unit strings. No unlike currencies are added together.
+- Customer snapshots contain aggregate country counts only; groups smaller than five are suppressed. Names, phone numbers, emails and free-text customer data are excluded.
+- Adds authenticated, business-scoped `GET /reports/:id/snapshot`; cross-business access returns not found. The database trigger blocks direct snapshot UPDATE/DELETE while allowing parent-lifecycle cascades.
+- Team reports now return an explicit unsupported-source response instead of persisting the previous placeholder description.
+- This is a first snapshot-storage slice, not the complete report catalogue or export integration. PDF/XLSX exports still need to consume the stored snapshot; detail/drill-down UI, role-specific export/share controls and snapshot-grounded AI remain outstanding. Exact-head CI and deployment evidence must be recorded before this slice is considered released.
