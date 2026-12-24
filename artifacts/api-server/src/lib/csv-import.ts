@@ -29,8 +29,8 @@ export function parseCsvDocument(input: string): ParsedCsv {
     }
     if (closedQuote) {
       if (char === ",") { record.push(field); field = ""; closedQuote = false; }
-      else if (char === "\\n" || char === "\\r") {
-        if (char === "\\r" && normalized[i + 1] === "\\n") i += 1;
+      else if (char === "\n" || char === "\r") {
+        if (char === "\r" && normalized[i + 1] === "\n") i += 1;
         record.push(field); field = ""; closedQuote = false;
         if (record.some((value) => value.trim() !== "")) records.push(record);
         record = [];
@@ -42,8 +42,8 @@ export function parseCsvDocument(input: string): ParsedCsv {
       if (field.length !== 0) throw new Error("The CSV contains a quote inside an unquoted field.");
       quoted = true;
     } else if (char === ",") { record.push(field); field = ""; }
-    else if (char === "\\n" || char === "\\r") {
-      if (char === "\\r" && normalized[i + 1] === "\\n") i += 1;
+    else if (char === "\n" || char === "\r") {
+      if (char === "\r" && normalized[i + 1] === "\n") i += 1;
       record.push(field); field = "";
       if (record.some((value) => value.trim() !== "")) records.push(record);
       record = [];
