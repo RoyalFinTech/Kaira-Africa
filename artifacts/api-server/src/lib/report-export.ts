@@ -45,7 +45,7 @@ export function createXlsxReport(report:ReportExport):Buffer{
   chartRanges.push({title:chart.title,type:chart.type,labelRow,seriesRows,lastCol:chart.labels.length+1});
   trendRows.push([]);
  }
- const all=[{name:"Overview",rows:overview},...tables,{name:"Trends",rows:trendRows}].slice(0,12);
+ const all=[{name:"Overview",rows:overview},...tables,{name:"Trends",rows:trendRows}];
  const sheetParts=all.map(s=>({name:s.name.replace(/[\\/?*\[\]:]/g," ").slice(0,31)||"Data",rows:s.rows}));
  const trendSheetIndex=sheetParts.length;
  const workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheetParts.map((s,i)=>'<sheet name="'+xml(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join("")+'</sheets></workbook>';
