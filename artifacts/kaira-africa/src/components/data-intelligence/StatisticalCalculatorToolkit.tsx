@@ -25,7 +25,7 @@ export function StatisticalCalculatorToolkit(){
  const values=useMemo(()=>parseValues(raw),[raw]);
  const descriptive=useMemo(()=>{
   if(!validValues(values))return null;
-  const s=[...values].sort((a,b)=>a-b),m=meanOf(s),sampleVar=varianceOf(s,true),popVar=varianceOf(s,false);
+  const s=[...values].sort((a,b)=>a-b),m=meanOf(s),sampleVar=varianceOf(s,true),popVar=varianceOf(s,false)!;
   const mid=Math.floor(s.length/2),lower=s.slice(0,mid),upper=s.slice(Math.ceil(s.length/2));
   const counts=new Map<number,number>();s.forEach(v=>counts.set(v,(counts.get(v)||0)+1));
   const maxCount=Math.max(...counts.values()),modes=[...counts].filter(([,c])=>c===maxCount&&maxCount>1).map(([v])=>v);
