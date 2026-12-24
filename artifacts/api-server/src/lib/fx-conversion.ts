@@ -15,3 +15,9 @@ export function convertFxAmount(amount:number,rate:number,targetCurrency:string)
  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(rate)||rate<=0)throw new Error("Invalid amount or exchange rate.");
  return fromMinorUnits(toMinorUnits(amount*rate,targetCurrency),targetCurrency);
 }
+
+
+/** Reject cross rates built from currency legs with different reference dates. */
+export function assertMatchingFxRateDates(sourceDate:string,targetDate:string):void {
+ if(sourceDate!==targetDate)throw new Error("Currency rates use different source dates.");
+}
