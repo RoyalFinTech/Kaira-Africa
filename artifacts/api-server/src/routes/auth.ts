@@ -493,6 +493,45 @@ router.post(
 
 // ─── Phone + OTP (business users) ───────────────────────────────────────────
 
+// ─── Temporary OTP-free signup (new phone numbers only) ─────────────────────
+router.post(
+  "/auth/register-without-otp",
+  rateLimit({ scope: "signup_no_otp_ip", windowMs: 60 * 60 * 1000, max: 5, keyFn: ipKey, message: "Too many signup attempts from this device." }),
+  rateLimit({ scope: "signup_no_otp_phone", windowMs: 60 * 60 * 1000, max: 3, keyFn: requestBodyKey("phoneNumber"), message: "Too many signup attempts for this number." }),
+  async (req, res) => {
+    const parsed = z.object({ phoneNumber: z.string().min(1).max(32) }).safeParse(req.body);
+    if (!parsed.success) throw new BadRequestError("Enter a valid Gambian phone number.");
+    const { countryCode, number } = normalizeGambianPhone(parsed.data.phoneNumber);
+    const existing = await getUserByPhone(countryCode, number);
+    if (existing?.pinHash) throw new HttpError(409, "pin_login_required", "This number already has an account. Sign in with your six-digit PIN.");
+    if (existing) throw new HttpError(409, "otp_recovery_required", "This number already has an account without a PIN. Use existing account recovery verification or contact support; a new account cannot be created with this number.");
+
+    let user: User;
+    try {
+      const [created] = await db.insert(users).values({
+        phoneCountryCode: countryCode, phoneNumber: number, role: "owner", status: "active", phoneVerifiedAt: null,
+      }).returning();
+      user = created;
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") throw new HttpError(409, "account_exists", "An account already uses this number. Please sign in instead.");
+      throw error;
+    }
+    const rawToken = generateSessionToken("usr");
+    await createUserSession({
+      userId: user.id, tokenHash: hashToken(rawToken),
+      expiresAt: new Date(Date.now() + USER_SESSION_TTL_MS),
+      userAgent: req.header("user-agent") ?? null, ipAddress: req.ip ?? null,
+    });
+    await recordAuthEvent({
+      actorType: "user", actorId: user.id, event: "signup_phone_unverified",
+      success: true, ipAddress: req.ip, userAgent: req.header("user-agent"),
+      metadata: { phone: `${countryCode}${number}`, verification: "pending" },
+    });
+    const refreshedUser = (await getUserById(user.id))!;
+    res.status(201).json({ token: rawToken, isNewUser: true, phoneVerified: false, user: await serializeUser(refreshedUser) });
+  },
+);
+
 router.post(
   "/auth/request-otp",
   rateLimit({ scope: "otp_request_ip", windowMs: 60 * 60 * 1000, max: 8, keyFn: ipKey, message: "Too many OTP requests from this device." }),
@@ -598,6 +637,7 @@ router.post(
     await consumeOtp(otp.id);
 
     const { user, isNewUser } = await findOrCreateUserByPhone(countryCode, number);
+    if (!user.phoneVerifiedAt) await db.update(users).set({ phoneVerifiedAt: new Date() }).where(eq(users.id, user.id));
     await touchLastLogin(user.id);
 
     const rawToken = generateSessionToken("usr");
