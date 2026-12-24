@@ -85,7 +85,7 @@ export default function FullNamePage() {
       <div className="flex w-full max-w-sm flex-1 flex-col justify-center">
         {/* Back */}
         <button
-          onClick={() => setLocation('/login/otp')}
+          onClick={() => setLocation('/login')}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-8 group"
         >
           <ChevronLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
@@ -104,7 +104,7 @@ export default function FullNamePage() {
             <div className="h-1.5 w-8 rounded-full bg-primary/40" />
             <div className="h-1.5 w-8 rounded-full bg-primary" />
           </div>
-          <span className="text-xs text-muted-foreground ml-1">Step 3 of 3</span>
+          <span className="text-xs text-muted-foreground ml-1">Step 2 of 2</span>
         </div>
 
         <motion.div
