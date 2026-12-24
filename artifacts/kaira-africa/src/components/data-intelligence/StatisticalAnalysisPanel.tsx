@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Activity, AlertTriangle, BarChart3, LineChart, Sigma, FileText, FileSpreadsheet } from "lucide-react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, Pie, PieChart, Cell, Legend } from "recharts";
 import { apiRequestJson, apiRequestBlob } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ type Analysis = {
 
 const number = (value:number|null|undefined) => value===null||value===undefined?"—":value.toLocaleString(undefined,{maximumFractionDigits:2});
 const currency = (value:number,currencyCode:string) => new Intl.NumberFormat(undefined,{style:"currency",currency:currencyCode}).format(value);
+const CHART_COLORS=["hsl(var(--chart-1))","hsl(var(--chart-2))","hsl(var(--chart-3))","hsl(var(--chart-4))","hsl(var(--chart-5))"];
 
 export function StatisticalAnalysisPanel() {
   const [months,setMonths]=useState(12);
@@ -119,6 +120,13 @@ export function StatisticalAnalysisPanel() {
         <Card><CardHeader><CardTitle>Data completeness</CardTitle><CardDescription>Optional CRM fields; missing values are not imputed.</CardDescription></CardHeader><CardContent className="space-y-3">{Object.entries(data.dataQuality.completeness).map(([field,item])=><div key={field}><div className="mb-1 flex justify-between text-sm"><span className="capitalize">{field}</span><span className="tabular-nums">{item.completeRate===null?"—":`${item.completeRate}%`} complete · {item.missing} missing</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${item.completeRate??0}%`}}/></div></div>)}<div className="mt-4 space-y-2 border-t pt-3 text-xs"><p>Records in duplicate email groups: <strong>{data.dataQuality.duplicates.emailRecords}</strong></p><p>Records in duplicate phone groups: <strong>{data.dataQuality.duplicates.phoneRecords}</strong></p><p>Basic invalid email formats: <strong>{data.dataQuality.invalid.emailRecords}</strong></p><p className="text-muted-foreground">These are review flags only. No records are merged or changed; email syntax does not verify ownership or deliverability.</p></div></CardContent></Card>
         <Card><CardHeader><CardTitle>Methodology & limitations</CardTitle><CardDescription>Interpret results in context; these are not audit opinions.</CardDescription></CardHeader><CardContent className="space-y-2 text-xs leading-5 text-muted-foreground"><p>{data.sample.samplingMethod}</p><p>{data.sample.samplingWarning}</p>{data.dataQuality.limitations.map(item=><p key={item}>• {item}</p>)}<p>{data.privacy.notice}</p></CardContent></Card>
       </div>
+      <section className="space-y-3" aria-label="Demographic visualisations">
+        <div><h3 className="text-lg font-semibold">Demographic breakdowns</h3><p className="text-sm text-muted-foreground">Pie charts use only categories meeting the minimum group-size privacy threshold.</p></div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Object.entries(data.demographics).map(([field,rows])=><Card key={field} className="min-w-0"><CardHeader><CardTitle className="capitalize">Customers by {field}</CardTitle><CardDescription>{rows.length} reportable categories · small groups suppressed</CardDescription></CardHeader><CardContent>{rows.length?<div className="h-[240px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={rows} dataKey="count" nameKey="value" cx="50%" cy="45%" outerRadius={78} label={({percent})=>(percent*100).toFixed(0)+"%"}>{rows.map((entry,index)=><Cell key={entry.value} fill={CHART_COLORS[index%CHART_COLORS.length]}/>)}</Pie><Tooltip formatter={(value:number)=>[value,"Customers"]}/><Legend/></PieChart></ResponsiveContainer></div>:<p className="py-8 text-center text-sm text-muted-foreground">No reportable demographic categories yet.</p>}</CardContent></Card>)}
+        </div>
+      </section>
+      <Card><CardHeader><CardTitle>CRM field completeness comparison</CardTitle><CardDescription>Share of stored customer records with each optional field completed.</CardDescription></CardHeader><CardContent><div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={Object.entries(data.dataQuality.completeness).map(([field,item])=>({field,complete:item.completeRate??0,missing:item.missing}))} margin={{top:8,right:12,left:8,bottom:8}}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="field" tick={{fontSize:11}}/><YAxis domain={[0,100]} tickFormatter={value=>value+"%"}/><Tooltip formatter={(value:number)=>[value+"%","Complete"]}/><Bar dataKey="complete" name="Complete percent" fill="hsl(var(--primary))" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></CardContent></Card>
     </>}
   </section>;
 }
