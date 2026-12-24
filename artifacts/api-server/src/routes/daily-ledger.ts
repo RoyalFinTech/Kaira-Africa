@@ -9,6 +9,7 @@ import { BadRequestError, NotFoundError } from "../lib/http-errors";
 import { fromMinorUnits, toMinorUnits } from "../lib/money";
 import { allocateDebtPayment } from "../lib/debt-allocation";
 import { dailyLedgerCurrencySchema } from "../lib/daily-ledger-currency";
+import { CURRENCY_MINOR_UNIT_EXPONENTS } from "../lib/currencies";
 
 const router: IRouter = Router();
 const entryTypes = ["sale", "expense", "debt", "debt_payment", "other_income"] as const;
@@ -185,7 +186,7 @@ router.post("/daily-ledger", requireUser, requireRole("owner", "admin", "manager
       }
       if (!allocation && amountMinor > totalDueMinor) {
         throw new BadRequestError("This payment exceeds " + input.customerName + "'s remaining debt of " +
-          fromMinorUnits(totalDueMinor, input.currency).toLocaleString("en", { maximumFractionDigits: 2 }) + " " + input.currency + ".");
+          fromMinorUnits(totalDueMinor, input.currency).toLocaleString("en", { maximumFractionDigits: CURRENCY_MINOR_UNIT_EXPONENTS[input.currency] ?? 2 }) + " " + input.currency + ".");
       }
       if (!allocation) throw new BadRequestError("Enter a valid payment amount and try again.");
       for (const item of allocation.allocations) {
@@ -267,7 +268,7 @@ router.post("/daily-ledger", requireUser, requireRole("owner", "admin", "manager
     businessId, userId: req.user!.id, userName: displayName(req.user!), action: "created",
     entityType: "daily_ledger_entry", entityId: entry.id, entityName: entry.description,
     description: displayName(req.user!) + " recorded a daily " + entry.entryType.replace("_", " ") + " of " +
-      input.amount.toLocaleString("en", { maximumFractionDigits: 2 }) + " " + input.currency,
+      input.amount.toLocaleString("en", { maximumFractionDigits: CURRENCY_MINOR_UNIT_EXPONENTS[input.currency] ?? 2 }) + " " + input.currency,
     status: "success",
   });
   res.status(201).json(serialize(entry));

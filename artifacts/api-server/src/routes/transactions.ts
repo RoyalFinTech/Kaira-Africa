@@ -137,7 +137,7 @@ router.post(
     }
     const amountMinor = toMinorUnits(input.amount, input.currency);
     if (amountMinor <= 0) {
-      throw new BadRequestError("Amount must be at least 0.01 in the selected currency.");
+      throw new BadRequestError("Amount must be at least one minor unit in the selected currency.");
     }
     const tx = await createTransaction(businessId, {
       amountMinor,
