@@ -733,3 +733,17 @@ PR #278 merged as `062606106dfb30b7b8db27f753dcebc3e1ccd8b2`. Exact-head fronten
 The user clarified that the Kaira Africa branding/desktop-computer visual belongs inside the mobile desktop-only instruction card in `artifacts/kaira-africa/src/App.tsx`, not the actual Data Intelligence desktop dashboard or main business dashboard. The focused feature branch `fix/branded-mobile-desktop-workspace-notice` updates that notice with the shared official KairaLogo and a decorative monitor mockup/chart preview. Existing route gating and message remain. No production records, analytics values, API behavior or database schema are changed.
 
 The user also requested a comprehensive statistical data collection and quality-control workstream covering demographics, sampling, validation, quality scoring, exception review, statistical analysis and appropriately qualified quality predictions. The existing roadmap does not explicitly number this as Phase 3; record it as a proposed workstream after the safe staged import foundation and confirm phase numbering before implementation. See FEATURE_AUDIT.md and the dated continuation handover for the detailed scope. This is planning only; no data collection, predictive model or new schema has been implemented.
+
+
+## 2026-12-24 — User-approved six-phase Data Intelligence plan
+
+The user explicitly supplied and approved the six phase names and scope. This supersedes earlier tentative roadmap structures and any provisional four-phase outline. The authoritative tracker is `docs/engineering/DATA-INTELLIGENCE-PHASE-ROADMAP.md`.
+
+- Phase 1 — Data Intelligence foundation (implemented/deployed; mobile notice branding correction merged, Render verification pending).
+- Phase 2 — Safe staged data import foundation (next; discovery complete, implementation not started).
+- Phase 3 — Advanced statistical analysis (descriptive statistics, variance, correlation, regression, trends, forecasting; include demographic analysis/collection, sampling and statistical data-quality checks as supporting capabilities).
+- Phase 4 — Audit and reconciliation (transaction checks, duplicate detection, financial reconciliation, audit trails, risk flags).
+- Phase 5 — Reporting and intelligence (PDF/Excel, interactive charts, AI-assisted explanations, business recommendations).
+- Phase 6 — Quality assurance and deployment (tenant isolation, financial accuracy, permissions, mobile/desktop, migrations, end-to-end and production release).
+
+Strict sequence: complete and verify each phase before starting the next. Current active target is Phase 2; no Phase 3 implementation until Phase 2 exit criteria pass.
