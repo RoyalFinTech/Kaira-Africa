@@ -154,13 +154,15 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
 
   await startTestServer();
 
-  // OTP requests are disabled for unknown numbers; signup does not require SMS.\n  const unknownOtpRequest = await request("/api/auth/request-otp", {
+  // OTP requests are disabled for unknown numbers; signup does not require SMS.
+  const unknownOtpRequest = await request("/api/auth/request-otp", {
     phoneNumber: `+220${randomPhone()}`,
   });
   assert.equal(unknownOtpRequest.status, 410);
   await unknownOtpRequest.body?.cancel();
 
-  // OTP-free signup creates only a brand-new, explicitly unverified account.\n  const unverifiedPhone = randomPhone();
+  // OTP-free signup creates only a brand-new, explicitly unverified account.
+  const unverifiedPhone = randomPhone();
   testPhoneNumbers.push(unverifiedPhone);
   const signupResponse = await request("/api/auth/register-without-otp", {
     phoneNumber: `+220${unverifiedPhone}`,
@@ -179,7 +181,10 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
   });
   assert.equal(duplicateSignup.status, 409);
   const duplicateError = await duplicateSignup.json() as { error?: { code?: string } };
-  assert.equal(duplicateError.error?.code, "otp_recovery_required");\n  const recoveryOtp = await request("/api/auth/request-otp", { phoneNumber: `+220${unverifiedPhone}` });\n  assert.equal(recoveryOtp.status, 200);\n  await recoveryOtp.body?.cancel();
+  assert.equal(duplicateError.error?.code, "otp_recovery_required");
+  const recoveryOtp = await request("/api/auth/request-otp", { phoneNumber: `+220${unverifiedPhone}` });
+  assert.equal(recoveryOtp.status, 200);
+  await recoveryOtp.body?.cancel();
 
   // Expired codes do not create users or sessions.
   const expiredPhone = randomPhone();
