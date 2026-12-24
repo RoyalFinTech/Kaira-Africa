@@ -1,5 +1,7 @@
 import { Router,type IRouter } from "express";
 import { createHash } from "node:crypto";
+import { z } from "zod";
+import { individualsMovingRangeChart } from "../lib/control-charts";
 import { and,eq,gte,lt,sql } from "drizzle-orm";
 import { db,customers,transactions } from "@workspace/db";
 import { requireUser,requireBusiness } from "../middlewares/auth";
@@ -42,4 +44,13 @@ router.get("/analytics/statistical-analysis",requireUser,async(req,res)=>{
  const snapshot={signatureAlgorithm:"SHA-256",signature:createHash("sha256").update(JSON.stringify(signaturePayload)).digest("hex"),signatureScope:"Deterministic signature of aggregate analysis output and source watermarks observed during this request; not an atomic database snapshot or a checksum of individual source rows.",sourceWatermarks:{customerRecords:customerSnapshot,transactionRecords:transactionSnapshot}};
  res.json({generatedAt,methodology,snapshot,periodMonths:months,period:{start:start.toISOString(),end:end.toISOString()},sample:{populationRecords:null,observedRecords:total,samplingFrame:"CRM customer records currently stored for this business",targetPopulationDefined:false,samplingMethod:"Descriptive extract of all CRM customer records currently stored for this business; not a probability sample.",samplingWarning:"The target population is not independently defined. Coverage depends on which customers have been entered; missing records and non-response may bias results. Representativeness is not claimed."},byCurrency,demographics,privacy:{minimumGroupSize:MIN_CELL,suppressedSmallGroups:true,notice:"Dimensions are grouped independently; cells smaller than five are suppressed."},dataQuality:{completeness,duplicates:{emailRecords:Number(duplicateEmailSummary[0]?.records??0),phoneRecords:Number(duplicatePhoneSummary[0]?.records??0)},invalid:{emailRecords:Number(invalidEmailSummary[0]?.records??0)},limitations:["Missing demographic values are not imputed.","No sensitive traits are inferred.","Currency series are analyzed separately; no FX rate is applied.","Zero-activity months are included.","Forecasts are linear projections with approximate prediction intervals; residual normality and independence assumptions are not automatically certified."]}});
 });
+
+router.post("/analytics/control-chart", requireUser, async (req, res) => {
+ const schema = z.object({ observations: z.array(z.object({ label: z.string().trim().min(1).max(80), value: z.number().finite() })).min(8).max(500) });
+ const parsed = schema.safeParse(req.body);
+ if (!parsed.success) { res.status(400).json({ error: "Provide between 8 and 500 labelled numeric observations.", details: parsed.error.flatten() }); return; }
+ try { res.json(individualsMovingRangeChart(parsed.data.observations)); }
+ catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "Control chart calculation failed." }); }
+});
+
 export default router;
