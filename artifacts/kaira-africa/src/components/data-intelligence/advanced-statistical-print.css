@@ -1,0 +1,62 @@
+@page { size: auto; margin: 14mm; }
+
+@media print {
+  html, body {
+    background: #fff !important;
+    color: #111 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .advanced-statistical-worksheet,
+  .advanced-statistical-worksheet * {
+    visibility: visible !important;
+  }
+
+  .advanced-statistical-worksheet {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #111 !important;
+    break-inside: auto !important;
+  }
+
+  .advanced-statistical-worksheet [data-print-hide] {
+    display: none !important;
+  }
+
+  .advanced-statistical-worksheet input,
+  .advanced-statistical-worksheet textarea,
+  .advanced-statistical-worksheet select {
+    border: 0 !important;
+    border-bottom: 1px solid #bbb !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .advanced-statistical-worksheet .text-muted-foreground {
+    color: #444 !important;
+  }
+
+  .advanced-statistical-worksheet .rounded-lg {
+    break-inside: avoid;
+  }
+
+  .advanced-statistical-worksheet p,
+  .advanced-statistical-worksheet h3 {
+    color: #111 !important;
+  }
+}
