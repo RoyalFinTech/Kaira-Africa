@@ -282,11 +282,13 @@ try {
   });
   assert.ok(heroStats.backgroundImage.includes('images.unsplash.com'), `Login hero must use the business background image: ${JSON.stringify(heroStats)}`);
   assert.ok(heroStats.backgroundSize.split(',').every((layer) => layer.trim() === 'cover'), `Every login hero background layer must cover the whole panel: ${JSON.stringify(heroStats)}`);
-  const flag = page.locator('form').getByRole('img', { name: 'Flag of The Gambia' });
-  await flag.waitFor({ state: 'visible', timeout: 10_000 });
-  assert.equal(await flag.locator('rect').count(), 5, 'Gambia SVG flag must show all five horizontal color bands');
+  const countrySelector = page.getByRole('combobox', { name: 'Select your country' });
+  await countrySelector.waitFor({ state: 'visible', timeout: 10_000 });
+  const countrySelectorText = await countrySelector.innerText();
+  assert.match(countrySelectorText, /Gambia/, 'Gambia must remain the default selected country');
+  assert.match(countrySelectorText, /\+220/, 'Default country selector must show Gambia calling code');
   await page.screenshot({ path: resolve(outputDir, 'login-phone-screen.png'), fullPage: true });
-  console.log('LOGIN HERO AND FLAG VERIFIED:', JSON.stringify({ heroStatus: heroResponse.status(), heroStats, flagBands: await flag.locator('rect').count() }));
+  console.log('LOGIN HERO AND DEFAULT COUNTRY SELECTOR VERIFIED:', JSON.stringify({ heroStatus: heroResponse.status(), heroStats, countrySelectorText }));
 
   // A direct open/refresh on /onboarding must return to splash first.
   await page.evaluate(() => sessionStorage.removeItem('kaira_splash_complete'));
