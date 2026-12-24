@@ -61,7 +61,7 @@ export function SubgroupControlChartPanel(){
    recommendations.push("Control limits assume independent, representative rational subgroups and an adequately stable process. Warning limits use an approximate two-sigma calculation.");
    const blob=await apiRequestBlob("/reports/export/"+format,{
     title:"Kaira Africa "+(kind==="xbar-r"?"X-bar/R":"X-bar/S")+" Subgroup Control Chart",
-    generatedAt,filters:{startDate:day,endDate:day,timezone:"Africa/Banjul",currency:"N/A"},
+    generatedAt,filters:{startDate:day,endDate:day,timezone:"Africa/Banjul",currency:"ALL"},
     summary,tables,charts,recommendations
    });
    const url=URL.createObjectURL(blob),anchor=document.createElement("a");
