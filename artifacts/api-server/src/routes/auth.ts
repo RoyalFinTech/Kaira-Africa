@@ -544,6 +544,13 @@ router.post(
     // receiving a fresh OTP on every visit. Accounts without a PIN can still
     // recover through verified SMS and configure one from their profile.
     const existingUser = await getUserByPhone(countryCode, number);
+    if (!existingUser) {
+      throw new HttpError(
+        410,
+        "otp_signup_disabled",
+        "SMS OTP is temporarily disabled for new registrations. Create your account first, then verify the number from account settings when available.",
+      );
+    }
     if (existingUser?.pinHash) {
       throw new HttpError(
         409,
