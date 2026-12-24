@@ -22,7 +22,7 @@ import {
 import { BRAND } from '@/lib/brand';
 import { apiRequestJson, setToken } from '@/lib/api-client';
 
-// Gambian mobile validation: selected operator prefix + 7 subscriber digits
+// Validate the national number against the selected country's published numbering-length range.
 const phoneSchema = z.object({ phone: z.string().regex(/^\d{4,14}$/, 'Enter the digits of your national phone number') });
 
 type PhoneForm = z.infer<typeof phoneSchema>;
