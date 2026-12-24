@@ -70,6 +70,7 @@ const AFRICAN:CurrencyPickerOption[]=[
 {value:"DJF",flag:"🇩🇯",label:"DJF — Djiboutian franc"} ,
 {value:"KMF",flag:"🇰🇲",label:"KMF — Comorian franc"} ,
 {value:"ERN",flag:"🇪🇷",label:"ERN — Eritrean nakfa"} ,
+{value:"ZWG",flag:"🇿🇼",label:"ZWG — Zimbabwe Gold (ZiG)"} ,
 ];
 const GLOBAL:CurrencyPickerOption[]=[
 {value:"USD",flag:"🇺🇸",label:"USD — US dollar"} ,
