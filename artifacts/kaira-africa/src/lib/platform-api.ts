@@ -254,7 +254,7 @@ export interface AdminDailyLedgerRow extends DailyLedgerEntry {
 export interface AdminDailyLedgerResponse {
   data: AdminDailyLedgerRow[];
   pagination: PaginationMeta;
-  summary: { sales: number; expenses: number; unpaidDebt: number };
+  summaryByCurrency: Array<{ currency: string; salesMinor: string; expenseMinor: string; unpaidDebtMinor: string }>;
 }
 export const getAdminDailyLedger = (page = 1, pageSize = 50) =>
   request<AdminDailyLedgerResponse>("/api/admin/platform/daily-ledger?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());

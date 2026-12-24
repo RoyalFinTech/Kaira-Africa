@@ -132,7 +132,7 @@ router.get("/admin/platform/crm", requireAdmin, async (req, res) => {
 router.get("/admin/platform/daily-ledger", requireAdmin, async (req, res) => {
   const { page, pageSize } = pageQuery.parse(req.query);
   const offset = (page - 1) * pageSize;
-  const [rows, [summary]] = await Promise.all([
+  const [rows, [countRow], summaryRows] = await Promise.all([
     db.select({
       id: dailyLedgerEntries.id,
       businessId: dailyLedgerEntries.businessId,
@@ -152,12 +152,13 @@ router.get("/admin/platform/daily-ledger", requireAdmin, async (req, res) => {
       .innerJoin(businesses, eq(businesses.id, dailyLedgerEntries.businessId))
       .orderBy(desc(dailyLedgerEntries.recordedDate), desc(dailyLedgerEntries.createdAt))
       .limit(pageSize).offset(offset),
+    db.select({ total: count() }).from(dailyLedgerEntries),
     db.select({
-      total: count(),
-      salesMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'sale' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
-      expenseMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'expense' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
-      unpaidDebtMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'debt' and ${dailyLedgerEntries.status} = 'unpaid' then coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor}) else 0 end), 0)`,
-    }).from(dailyLedgerEntries),
+      currency: dailyLedgerEntries.currency,
+      salesMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'sale' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
+      expenseMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'expense' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
+      unpaidDebtMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'debt' and ${dailyLedgerEntries.status} = 'unpaid' then coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor}) else 0 end), 0)`,
+    }).from(dailyLedgerEntries).groupBy(dailyLedgerEntries.currency),
   ]);
   res.json({
     data: rows.map((row) => ({
@@ -166,37 +167,42 @@ router.get("/admin/platform/daily-ledger", requireAdmin, async (req, res) => {
       balance: row.entryType === "debt" ? fromMinorUnits(Number(row.balanceMinor ?? row.amountMinor), row.currency) : null,
       createdAt: row.createdAt.toISOString(),
     })),
-    pagination: pageMeta(page, pageSize, Number(summary.total)),
-    summary: {
-      sales: fromMinorUnits(Number(summary.salesMinor), "GMD"),
-      expenses: fromMinorUnits(Number(summary.expenseMinor), "GMD"),
-      unpaidDebt: fromMinorUnits(Number(summary.unpaidDebtMinor), "GMD"),
-    },
+    pagination: pageMeta(page, pageSize, Number(countRow.total)),
+    summaryByCurrency: summaryRows.map((row) => ({
+      currency: row.currency,
+      salesMinor: String(row.salesMinor),
+      expenseMinor: String(row.expenseMinor),
+      unpaidDebtMinor: String(row.unpaidDebtMinor),
+    })),
   });
 });
 
 router.get("/admin/platform/inventory", requireAdmin, async (req, res) => {
   const { page, pageSize } = pageQuery.parse(req.query);
-  const [rows, [summary]] = await Promise.all([
+  const [rows, [countRow], summaryRows] = await Promise.all([
     db.select({
       id: inventoryProducts.id, name: inventoryProducts.name, sku: inventoryProducts.sku,
       businessName: businesses.name, quantity: inventoryProducts.quantity, reorderLevel: inventoryProducts.reorderLevel,
-      inventoryValueMinor: sql.raw("(inventory_products.quantity * inventory_products.unit_cost_minor)"),
+      currency: inventoryProducts.currency,
+      inventoryValueMinor: sql<string>`(inventory_products.quantity * inventory_products.unit_cost_minor)`,
     }).from(inventoryProducts).innerJoin(businesses, eq(businesses.id, inventoryProducts.businessId))
       .orderBy(inventoryProducts.quantity).limit(pageSize).offset((page - 1) * pageSize),
     db.select({
       total: count(),
       lowStock: sql<number>`coalesce(sum(case when ${inventoryProducts.quantity} <= ${inventoryProducts.reorderLevel} then 1 else 0 end), 0)`,
-      totalValueMinor: sql<number>`coalesce(sum(${inventoryProducts.quantity} * ${inventoryProducts.unitCostMinor}), 0)`,
     }).from(inventoryProducts),
+    db.select({
+      currency: inventoryProducts.currency,
+      totalValueMinor: sql<string>`coalesce(sum(${inventoryProducts.quantity} * ${inventoryProducts.unitCostMinor}), 0)`,
+    }).from(inventoryProducts).groupBy(inventoryProducts.currency),
   ]);
   res.json({
-    data: rows.map((r) => ({ ...r, inventoryValue: Number(r.inventoryValueMinor) / 100 })),
-    pagination: pageMeta(page, pageSize, Number(summary.total)),
+    data: rows.map((r) => ({ ...r, inventoryValueMinor: String(r.inventoryValueMinor) })),
+    pagination: pageMeta(page, pageSize, Number(countRow.total)),
     summary: {
-      totalProducts: Number(summary.total),
-      lowStockProducts: Number(summary.lowStock),
-      totalValue: Number(summary.totalValueMinor) / 100,
+      totalProducts: Number(countRow.total),
+      lowStockProducts: Number(countRow.lowStock),
+      totalValueByCurrency: summaryRows.map((row) => ({ currency: row.currency, totalValueMinor: String(row.totalValueMinor) })),
     },
   });
 });
