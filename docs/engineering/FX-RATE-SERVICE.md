@@ -2,9 +2,9 @@
 
 ## Provider and licence
 
-Kaira Africa uses [exchangerates.dev](https://exchangerates.dev/) as its reference-rate provider. The provider's published terms permit commercial use, caching and displaying rates inside an application. The application must not redistribute the raw feed or operate as a competing exchange-rate data service. Review the current [terms](https://exchangerates.dev/terms) and [acceptable use policy](https://exchangerates.dev/acceptable-use-policy) before changing providers or usage patterns.
+Kaira Africa uses [exchangerates.dev](https://exchangerates.dev/) as its reference-rate provider. The provider's published terms permit commercial use, caching and displaying rates inside an application. The application must not redistribute the raw feed or operate as a competing exchange-rate data service. Review the current [terms](https://lavrox.com/legal/master-saas-agreement) and [acceptable use policy](https://lavrox.com/legal/acceptable-use) before changing providers or usage patterns.
 
-The provider's free tier advertises up to 1,000 requests per day. Kaira caches the latest USD-base snapshot in PostgreSQL and refreshes it on the provider's daily schedule, so normal conversion requests use the cached snapshot. Historical pair lookups call the provider's historical endpoint.
+The provider's free tier advertises up to 1,000 requests per day, but its legal agreement limits free-plan liability to AUD $100 and does not provide a financial-settlement guarantee. Treat these rates as indicative reference data only; do not use them as the sole basis for booked settlement rates or regulated financial decisions. Kaira caches the latest USD-base snapshot in PostgreSQL and refreshes it on the provider's daily schedule, so normal conversion requests use the cached snapshot. Historical pair lookups call the provider's historical endpoint.
 
 ## Configuration
 

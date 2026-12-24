@@ -179,7 +179,7 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       const currency = String(mapped.currency ?? "GMD").toUpperCase();
       const supportedCurrency = SUPPORTED_CURRENCY_CODES.includes(currency as typeof SUPPORTED_CURRENCY_CODES[number]);
       if (!supportedCurrency) errors.push("currency must be a supported ISO 4217 currency code.");
-      const exponent = supportedCurrency ? CURRENCY_MINOR_UNIT_EXPONENTS[currency] : 2;
+      const exponent = supportedCurrency ? CURRENCY_MINOR_UNIT_EXPONENTS[currency as keyof typeof CURRENCY_MINOR_UNIT_EXPONENTS] : 2;
       const amountPattern = exponent === 0 ? /^\d+$/ : new RegExp("^\\d+(?:\\.\\d{1," + exponent + "})?$");
       for (const field of ["unitCost", "salePrice"]) {
         const value = mapped[field] === undefined || mapped[field] === "" ? 0 : Number(mapped[field]);
