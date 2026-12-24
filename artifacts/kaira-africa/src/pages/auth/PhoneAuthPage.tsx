@@ -270,12 +270,14 @@ export default function PhoneAuthPage() {
 
                       <div className="space-y-1.5">
                         <FormLabel htmlFor="national-phone">Phone number</FormLabel>
-                        <div className="flex min-w-0 items-stretch gap-2">
+                        <div className={selectedCountry.iso === 'GM'
+                          ? "grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-end gap-3"
+                          : "flex min-w-0 items-end gap-2"}>
                           {selectedCountry.iso === 'GM' ? (
-                            <div className="w-[44%] min-w-0 shrink-0 space-y-1">
-                              <span className="block text-[11px] font-medium text-muted-foreground">Mobile network</span>
+                            <div className="min-w-0 space-y-1">
+                              <label className="block text-xs font-medium leading-5 text-muted-foreground" htmlFor="gambian-network">Mobile network</label>
                               <Select value={networkPrefix || 'none'} onValueChange={(value) => setNetworkPrefix(value === 'none' ? '' : value)}>
-                                <SelectTrigger aria-label="Select Gambian mobile network" className="h-11 w-full min-w-0 px-2">
+                                <SelectTrigger id="gambian-network" aria-label="Select Gambian mobile network" className="h-12 w-full min-w-0 px-2">
                                   <SelectValue placeholder="Network" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -286,26 +288,31 @@ export default function PhoneAuthPage() {
                               </Select>
                             </div>
                           ) : (
-                            <div className="flex h-11 shrink-0 items-center rounded-md border border-input bg-muted/50 px-3 text-sm font-semibold text-foreground" aria-label={`Calling code ${selectedCountry.dial}`}>
+                            <div className="flex h-12 shrink-0 items-center rounded-md border border-input bg-muted/50 px-3 text-sm font-semibold text-foreground" aria-label={`Calling code ${selectedCountry.dial}`}>
                               {selectedCountry.dial}
                             </div>
                           )}
-                          <Input
-                            id="national-phone"
-                            type="tel"
-                            inputMode="numeric"
-                            placeholder={selectedCountry.iso === 'GM' ? 'Enter 7 digits' : `Enter ${selectedCountry.min === selectedCountry.max ? selectedCountry.min : `${selectedCountry.min}–${selectedCountry.max}`} digits`}
-                            maxLength={selectedCountry.iso === 'GM' ? 7 : selectedCountry.max}
-                            className="h-11 min-w-0 flex-1 tracking-wider font-semibold"
-                            autoComplete="tel-national"
-                            autoFocus
-                            {...field}
-                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, selectedCountry.iso === 'GM' ? 7 : selectedCountry.max))}
-                          />
+                          <div className="min-w-0 space-y-1">
+                            {selectedCountry.iso === 'GM' && (
+                              <label className="block text-xs font-medium leading-5 text-muted-foreground" htmlFor="national-phone">Subscriber number</label>
+                            )}
+                            <Input
+                              id="national-phone"
+                              type="tel"
+                              inputMode="numeric"
+                              placeholder={selectedCountry.iso === 'GM' ? 'Enter 7 digits' : `Enter ${selectedCountry.min === selectedCountry.max ? selectedCountry.min : `${selectedCountry.min}–${selectedCountry.max}`} digits`}
+                              maxLength={selectedCountry.iso === 'GM' ? 7 : selectedCountry.max}
+                              className="h-12 min-w-0 w-full tracking-wider font-semibold"
+                              autoComplete="tel-national"
+                              autoFocus
+                              {...field}
+                              onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, selectedCountry.iso === 'GM' ? 7 : selectedCountry.max))}
+                            />
+                          </div>
                         </div>
                         <p className="text-xs leading-relaxed text-muted-foreground">
                           {selectedCountry.iso === 'GM'
-                            ? 'Choose your Gambian mobile network, then enter the seven subscriber digits without the leading zero.'
+                            ? 'Choose your Gambian mobile network and enter the seven subscriber digits without the leading zero.'
                             : `Enter your national phone number without the leading zero. The selected country code ${selectedCountry.dial} will be applied automatically.`}
                         </p>
                       </div>
