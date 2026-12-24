@@ -14,7 +14,7 @@ import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyP
 import { createInvestmentDailyRecord, createInvestmentPlan, getInvestmentDailyRecords, getInvestmentPlans, updateInvestmentPlanStatus, type InvestmentCurrency, type InvestmentPlan } from "@/lib/platform-api";
 
 const CATEGORIES = ["Retail shop / mini-market","Wholesale / distribution","Foodstuff / grocery","Restaurant / fast food","Catering / event food","Bakery / confectionery","Agriculture / farming","Livestock / poultry / fishery","Food processing","Fashion / tailoring","Beauty salon / barbershop","Cosmetics / skincare","Mobile money / agent services","Transport / logistics","Real estate / property","Construction / building materials","Manufacturing / production","Education / training","Health / pharmacy","Electronics / phone accessories","Repair / maintenance","Hospitality / hotel / guesthouse","Events / entertainment","Professional services","Online store / e-commerce","Digital services / software","Content / media","Import / export","Personal services","Other"];
-const money = (n:number,c:InvestmentCurrency) => new Intl.NumberFormat("en",{style:"currency",currency:c,maximumFractionDigits:2}).format(n);
+const money = (n:number,c:InvestmentCurrency) => new Intl.NumberFormat("en",{style:"currency",currency:c}).format(n);
 
 const Hint = ({children}:{children:React.ReactNode}) => <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{children}</p>;
 

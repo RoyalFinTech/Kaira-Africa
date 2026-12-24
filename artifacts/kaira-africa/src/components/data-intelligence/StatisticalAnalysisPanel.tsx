@@ -17,7 +17,7 @@ type Analysis = {
 };
 
 const number = (value:number|null|undefined) => value===null||value===undefined?"—":value.toLocaleString(undefined,{maximumFractionDigits:2});
-const currency = (value:number,currencyCode:string) => new Intl.NumberFormat(undefined,{style:"currency",currency:currencyCode,maximumFractionDigits:2}).format(value);
+const currency = (value:number,currencyCode:string) => new Intl.NumberFormat(undefined,{style:"currency",currency:currencyCode}).format(value);
 
 export function StatisticalAnalysisPanel() {
   const [months,setMonths]=useState(12);
