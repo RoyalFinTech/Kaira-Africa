@@ -34,7 +34,7 @@ type PhoneForm = z.infer<typeof phoneSchema>;
 
 export default function PhoneAuthPage() {
   const [, setLocation] = useLocation();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);\n  const [isSubmitting, setIsSubmitting] = useState(false);
   const isInvitationSignIn = Boolean(sessionStorage.getItem("kaira_pending_invitation_token"));
   const [networkPrefix, setNetworkPrefix] = useState('87');
   const networks = [
@@ -86,6 +86,8 @@ export default function PhoneAuthPage() {
         }
       }
       setFormError(candidate.message || 'Kaira Africa could not complete registration. Please check your connection and try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -276,12 +278,12 @@ export default function PhoneAuthPage() {
                   type="submit"
                   size="lg"
                   className="w-full font-semibold"
-                  disabled={requestOtp.isPending}
+                  disabled={isSubmitting}
                 >
-                  {requestOtp.isPending ? (
+                  {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                      Sending code…
+                      Creating account…
                     </span>
                   ) : (
                     <span className="flex items-center gap-2">
