@@ -193,7 +193,7 @@ export default function DataImportsPage() {
               </Select>
             </label>)}
           </div>
-          <div className="flex flex-wrap gap-2"><Button onClick={validateRows} disabled={busy}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Validate rows</Button>{batch.status !== "committed" && <Button variant="outline" onClick={cancelBatch} disabled={busy}><XCircle className="mr-2 h-4 w-4" />Cancel staged import</Button>}</div>
+          <div className="flex flex-wrap gap-2"><Button onClick={validateRows} disabled={busy}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Validate rows</Button>{batch.status !== "committed" && batch.status !== "cancelled" && <Button variant="outline" onClick={cancelBatch} disabled={busy}><XCircle className="mr-2 h-4 w-4" />Cancel staged import</Button>}</div>
           {previewRows.length > 0 && <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[560px] text-left text-xs"><thead className="bg-muted"><tr>{batch.headers.map((header) => <th key={header} className="px-3 py-2 font-semibold">{header}</th>)}</tr></thead><tbody>{previewRows.map((row, index) => <tr key={index} className="border-t">{batch.headers.map((header) => <td key={header} className="max-w-48 truncate px-3 py-2">{row[header]}</td>)}</tr>)}</tbody></table></div>}
         </CardContent>
       </Card>}

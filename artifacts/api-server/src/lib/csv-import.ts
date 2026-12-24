@@ -12,6 +12,7 @@ export function parseCsvDocument(input: string): ParsedCsv {
   const byteLength = Buffer.byteLength(normalized, "utf8");
   if (byteLength > MAX_IMPORT_BYTES) throw new Error("CSV files must be 1 MB or smaller.");
   if (normalized.includes("\u0000")) throw new Error("The CSV contains invalid null characters.");
+  if (normalized.includes("\uFFFD")) throw new Error("The CSV is not valid UTF-8. Save it as UTF-8 and upload again.");
 
   const records: string[][] = [];
   let record: string[] = [];

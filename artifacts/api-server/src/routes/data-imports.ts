@@ -31,8 +31,9 @@ function safeFileName(name: string) {
 }
 
 async function getOwnedBatch(batchId: string, businessId: string) {
+  const validId = z.string().uuid().parse(batchId);
   const [batch] = await db.select().from(dataImportBatches).where(and(
-    eq(dataImportBatches.id, batchId),
+    eq(dataImportBatches.id, validId),
     eq(dataImportBatches.businessId, businessId),
   )).limit(1);
   if (!batch) throw new NotFoundError("Import batch not found.");
@@ -50,6 +51,7 @@ router.get("/data-imports", requireUser, requireRole("owner", "admin", "manager"
 router.post("/data-imports/preview", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {
   const businessId = requireBusiness(req);
   const input = previewInput.parse(req.body);
+  if (!input.fileName.toLowerCase().endsWith(".csv")) throw new BadRequestError("Upload a CSV file with a .csv extension.");
   let parsed;
   try { parsed = parseCsvDocument(input.csvContent); }
   catch (error) { throw new BadRequestError(error instanceof Error ? error.message : "The CSV could not be read."); }
