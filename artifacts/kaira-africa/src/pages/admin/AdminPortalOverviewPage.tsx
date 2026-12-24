@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { getAdminOverview } from "@/lib/platform-api";
+import { formatMinorUnits } from "@/lib/utils";
 
 const numberFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 
@@ -146,8 +147,8 @@ export default function AdminPortalOverviewPage() {
             </div>
             <div className="mt-6 space-y-4">
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                <span className="text-xs text-slate-500">Platform revenue total</span>
-                <span className="text-sm font-bold text-slate-900">{isLoading ? "—" : numberFormat.format(Number(data?.metrics?.revenue ?? 0))}</span>
+                <span className="text-xs text-slate-500">Completed revenue by currency</span>
+                {isLoading ? <span className="text-sm font-bold text-slate-900">—</span> : <div className="mt-1 space-y-1">{(data?.revenueByCurrency??[]).map((item)=><p key={item.currency} className="text-sm font-bold text-slate-900">{formatMinorUnits(item.amountMinor,item.currency)}</p>)}</div>}
               </div>
               <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <span className="text-xs text-slate-500">Countries represented</span>
@@ -155,7 +156,7 @@ export default function AdminPortalOverviewPage() {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-slate-500">Revenue trend points</span>
-                <span className="text-sm font-bold text-slate-900">{isLoading ? "—" : (data?.revenueTrend?.length ?? 0)}</span>
+                <span className="text-sm font-bold text-slate-900">{isLoading ? "—" : (data?.revenueTrendByCurrency?.reduce((total,group)=>total+group.points.length,0) ?? 0)}</span>
               </div>
             </div>
             <p className="mt-6 rounded-xl bg-slate-50 px-3 py-3 text-[11px] leading-5 text-slate-500">
