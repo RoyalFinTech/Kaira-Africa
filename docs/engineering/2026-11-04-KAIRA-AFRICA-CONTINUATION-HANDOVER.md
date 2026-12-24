@@ -905,3 +905,15 @@ User requires strict phase-by-phase execution: close the current phase's impleme
 - Safety model: 1 MB CSV/5,000 rows/100 columns; staged source rows; explicit field mapping; row-level validation and duplicate detection; server-derived business scope; owner/admin commit only; transactional commit with replay protection; activity log. No production write before explicit confirmation.
 - Tests added: parser unit coverage and PostgreSQL route acceptance for staged-only preview, cross-business 404, invalid/duplicate row handling, explicit commit and replay rejection. Need run exact-head CI and inspect failures before merge.
 - Phase 2 exit gate remains: migration passes fresh PostgreSQL, route/parser tests and tenant isolation pass, full workspace typecheck/build and Docker pass, frontend/API deploy verified on exact merge SHA, authenticated smoke confirms actual flow, and user accepts. Do not begin Phase 3 early.
+
+
+## 2026-12-24 — Phase 2 deployment handover
+
+- PR #284 merged to main: `913e4eaf1aa649dfced55b9b01a180f0628eeb30`.
+- Exact-head checks passed: typecheck/build, full backend/workspace validation including fresh PostgreSQL migration and import acceptance tests, and Docker build.
+- Render frontend `dep-dcmdbbjl550s73c5u9u0` LIVE on merge SHA.
+- Render API `dep-dcmdbbjl550s73c5u9gg` LIVE on merge SHA.
+- API logs: migration 0030 applied successfully; server listening; Redis connected; /ready returned 200.
+- Live import page: `https://kaira-africa-frontend.onrender.com/data-imports`.
+- User acceptance is pending. Assistant has not authenticated into the user's account or performed a real customer-device browser test. User must sign in on desktop/laptop, test a small CSV in preview/mapping/validation and, only if intended, confirm import. Do not begin Phase 3 until user accepts Phase 2.
+- Phase 2 initial import targets are CRM customers and inventory products; transactions and ledger remain deferred to Phase 4 reconciliation safeguards.

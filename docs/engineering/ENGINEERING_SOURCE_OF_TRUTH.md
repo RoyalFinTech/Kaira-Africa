@@ -754,3 +754,8 @@ Strict sequence: complete and verify each phase before starting the next. Curren
 User approved moving to Phase 2 only after confirming the six-phase roadmap. PR #283 has merged the six-phase roadmap into main. Phase 2 implementation is underway on `feat/phase-2-safe-staged-data-import`; it is not deployed.
 
 The branch adds tenant-scoped Drizzle staging tables/migration, a bounded CSV parser, authenticated preview/history/detail/validation/cancel API, owner/admin atomic confirmation to CRM customer or inventory product tables, parser and PostgreSQL acceptance tests, OpenAPI documentation and a desktop-only import workspace. Transaction and ledger imports are deferred to Phase 4 because those need reconciliation controls. No production schema or records have been changed by this branch yet; the migration must pass fresh PostgreSQL CI before merge/deploy. Phase 2 remains active until exact-head CI, migration validation, Docker, Render exact-SHA deploy, authenticated smoke and user acceptance are complete.
+
+
+## 2026-12-24 — Phase 2 deployed; user acceptance pending
+
+PR #284 merged as `913e4eaf1aa649dfced55b9b01a180f0628eeb30`. Exact-head typecheck/build, full backend/workspace tests, fresh PostgreSQL migration/route acceptance tests and Docker build all passed. Render frontend deployment `dep-dcmdbbjl550s73c5u9u0` and API deployment `dep-dcmdbbjl550s73c5u9gg` both report LIVE on that exact SHA. API startup logs confirm migration 0030 applied, service listening, Redis connected and /ready HTTP 200. Phase 2 is implemented and deployed. Authenticated browser/device acceptance by the user remains pending; do not begin Phase 3 until the user tests and accepts the live workflow.

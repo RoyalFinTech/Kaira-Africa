@@ -686,3 +686,16 @@ Work sequentially. Do not start Phase 3 until Phase 2's exit gate is satisfied. 
 - Preview/validation only write to staging tables; commit is the only endpoint that writes live CRM/inventory rows. Business ID is derived from the signed-in server session; API queries are business-scoped. Commit is transactional and uses a conditional status transition to prevent duplicate concurrent commits.
 - CSV parser unit tests and PostgreSQL route acceptance tests have been added. Exact-head CI, fresh database migration validation, Docker and Render deployment remain pending.
 - Phase 2 is not complete. Do not start Phase 3 until all exit gates in DATA-INTELLIGENCE-PHASE-ROADMAP.md pass and the user accepts the live workflow.
+
+
+## Phase 2 — Safe staged data import deployed (24 December 2026)
+
+- PR #284 merged to main as `913e4eaf1aa649dfced55b9b01a180f0628eeb30`.
+- Exact-head required checks passed: `typecheck-and-build`, `install-typecheck-build-test`, and `docker-build`.
+- Frontend Render deployment `dep-dcmdbbjl550s73c5u9u0` is LIVE on the exact merge SHA.
+- API Render deployment `dep-dcmdbbjl550s73c5u9gg` is LIVE on the exact merge SHA.
+- API startup logs confirm migration `0030_safe_staged_data_imports.sql` applied successfully, server listening, Redis connected and `/ready` returned HTTP 200.
+- Implemented CSV preview, mapping, row validation, duplicate detection, pagination, import history, cancellation and explicit commit for CRM customers and inventory products. Only owner/admin can confirm. Transaction/ledger import is deferred to Phase 4.
+- PostgreSQL tests cover staged-only preview, tenant isolation, invalid/duplicate rows, explicit commit/replay rejection and inventory minor-unit accuracy.
+- User-facing workspace: `https://kaira-africa-frontend.onrender.com/data-imports`.
+- **Acceptance pending:** no authenticated browser session or user's device walkthrough has been performed by the assistant. User must test the live workflow on desktop/laptop and confirm. Phase 2 remains active until user acceptance; do not start Phase 3 before confirmation.
