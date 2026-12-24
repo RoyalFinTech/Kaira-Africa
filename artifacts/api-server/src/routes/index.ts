@@ -24,7 +24,7 @@ import workTimeRouter from "./work-time";
 import dataImportsRouter from "./data-imports";
 import statisticalAnalysisRouter from "./statistical-analysis";
 import fxRatesRouter from "./fx-rates";
-
+import financialIntegrityRouter from "./financial-integrity";
 const router: IRouter = Router();
 router.use(healthRouter);
 router.use(authRouter);
@@ -51,4 +51,5 @@ router.use(workTimeRouter);
 router.use(dataImportsRouter);
 router.use(statisticalAnalysisRouter);
 router.use(fxRatesRouter);
+router.use(financialIntegrityRouter);
 export default router;

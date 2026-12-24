@@ -975,3 +975,24 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - Sampling provenance is explicitly a descriptive extract of all CRM customer records currently stored for the business, not a probability sample; target population is not independently defined and missing CRM entry/non-response may bias coverage. Forecast residual assumptions are not certified; seasonality is not a significance test; approximate intervals and backtesting limitations are disclosed.
 - Phase 3 technical exit gate is CLOSED. Phase 4 Audit and Reconciliation is ACTIVE following the user's explicit instruction to finish Phase 3 technical work and begin Phase 4 immediately. Phases 2 and 3 authenticated desktop/mobile user acceptance remain pending until the user can test on their laptop/device; do not label them accepted.
 - Phase 4 starts with read-only audit design and implementation: inventory transaction/ledger source fields and state transitions, define reconciliation keys and exact minor-unit/currency matching, design duplicate false-positive controls, tenant/role isolation, immutable audit events, exception review/resolution workflow, and PostgreSQL acceptance coverage. No silent source financial writes; correction actions must be separately authorized and traceable.
+
+
+## 24 December 2026 — Phase 4 first implementation slice
+
+- Phase 4 is active. Branch `feat/phase-4-readonly-financial-integrity` starts from current main `906dd6b321fcc09360265e29107c475aeb0d3d61`.
+- Initial API route: owner/admin-only `GET /api/audit-reconciliation/integrity`; business ID is derived from the authenticated user. Read-only transaction and daily-ledger scans; no writes or migration.
+- Report includes per-currency exact minor-unit totals, record counts, basic malformed amount/reference/description indicators, and conservative duplicate-payment review candidates.
+- Candidate key requires same customer, currency, exact amount, transaction type and payment method, with records within 24 hours. These are review prompts only, never automatic duplicate decisions.
+- Reconciliation is explicitly `not_linked`: daily ledger has no transaction ID/reference FK. Never match by amount/date alone.
+- Added pure unit tests for duplicate safeguards, exclusion conditions, currency separation and integrity exceptions. Exact-head CI, PostgreSQL-backed route/tenant authorization tests, Docker and deployment have not yet been verified. No merge/deploy claim.
+- Next: run exact-head checks; add PostgreSQL-backed authorization and tenant-isolation coverage if existing test harness supports it; resolve any CI failures before opening/merging PR. Then proceed to explicit reviewed link schema and formal append-only audit event store.
+
+
+## Phase 4 PR #308 validation update — 24 December 2026
+
+- Exact final PR head at this validation: `9d4c42c47a3dd41204dfe2ba13c88e952533f2f0`.
+- Backend CI run `51627355343` passed: shared/API/frontend typechecks, frontend and API builds, fresh PostgreSQL migration validation, API unit and PostgreSQL-backed acceptance tests, built API health check, and production Docker image build.
+- Work Management Build Checks run `51627355288` passed: workspace typecheck/build and API tests.
+- The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
+- PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
+- The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.

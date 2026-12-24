@@ -153,3 +153,23 @@ The user explicitly instructed Royal FinTech to proceed to Phase 3 now because t
 - Forecast interpretation remains limited: three-step linear extrapolation, approximate finite-df Student-t prediction intervals, and diagnostic—not certification—of residual assumptions. Backtest comparison is one-step-ahead expanding-window, not evidence of future performance. Negative change versus naïve means the trend model performed worse; zero baseline MAE makes percentage comparison unavailable.
 - Phase 3 remains IN PROGRESS. Remaining exit work includes diagnostics and forecast backtesting review, reproducibility/sampling methodology, synthetic/reference and edge-case coverage, tenant/privacy verification, UI/documentation and final exact-head CI/deployment. Phase 4 Audit and Reconciliation remains PLANNED and must not start until Phase 3 exit criteria are satisfied.
 - Phase 2 Safe Data Imports remains deployed and technically validated, but the user's authenticated desktop acceptance is explicitly deferred until laptop internet is available; it is not marked user-accepted.
+
+
+## Phase 4 implementation checkpoint — 24 December 2026 (first read-only slice)
+
+- Branch `feat/phase-4-readonly-financial-integrity` starts from main `906dd6b321fcc09360265e29107c475aeb0d3d61`.
+- Adds owner/admin-only `GET /api/audit-reconciliation/integrity`, scoped from the authenticated user's business. It reads transaction and daily-ledger rows only; it performs no writes.
+- Reports transaction and ledger counts, exact integer minor-unit totals grouped separately by currency, and basic malformed amount/reference/description indicators.
+- Duplicate-payment candidates are deliberately conservative: completed transactions must share customer, currency, exact minor-unit amount, type and payment method within 24 hours. Candidate status is review-only and does not declare a duplicate.
+- Transaction-to-ledger reconciliation remains explicitly `not_linked`; amount/date similarity is never treated as a match because the current ledger schema has no explicit transaction relationship.
+- Unit tests cover candidate safeguards, exclusion dimensions, 24-hour boundary behavior, separate-currency exact totals and integrity exceptions. Exact-head CI, PostgreSQL route/tenant acceptance, Docker and deployment remain pending; this is not yet merged or deployed.
+
+
+## Phase 4 PR #308 validation update — 24 December 2026
+
+- Exact final PR head at this validation: `9d4c42c47a3dd41204dfe2ba13c88e952533f2f0`.
+- Backend CI run `51627355343` passed: shared/API/frontend typechecks, frontend and API builds, fresh PostgreSQL migration validation, API unit and PostgreSQL-backed acceptance tests, built API health check, and production Docker image build.
+- Work Management Build Checks run `51627355288` passed: workspace typecheck/build and API tests.
+- The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
+- PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
+- The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.
