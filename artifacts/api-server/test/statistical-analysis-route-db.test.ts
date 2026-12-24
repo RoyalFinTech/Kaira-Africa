@@ -44,7 +44,7 @@ after(async()=>{
 
 test("statistical analysis enforces auth, tenant isolation, UTC period and small-cell suppression",{skip:!enabled},async()=>{
  const owner=await makeOwner(),outsider=await makeOwner();
- const ownCustomers=Array.from({length:9},(_,i)=>({businessId:owner.business.id,firstName:"CI",lastName:`Customer ${i}`,country:"The Gambia",city:"Banjul",profileData:{gender:i<4?"female":"male",occupation:"Retail"}}));
+ const ownCustomers=Array.from({length:9},(_,i)=>({businessId:owner.business.id,firstName:"CI",lastName:`Customer ${i}`,email:i<2?"duplicate@example.com":i===2?"not-an-email":`customer${i}@example.com`,phone:i<2?"+220871234567":`+22087123456${i}`,country:"The Gambia",city:"Banjul",profileData:{gender:i<4?"female":"male",occupation:"Retail"}}));
  const otherCustomers=Array.from({length:8},(_,i)=>({businessId:outsider.business.id,firstName:"Other",lastName:`Customer ${i}`,profileData:{gender:"outsider"}}));
  await db.insert(customers).values([...ownCustomers,...otherCustomers]);
  const now=new Date();
@@ -61,8 +61,8 @@ test("statistical analysis enforces auth, tenant isolation, UTC period and small
  const anonymous=await request("/api/analytics/statistical-analysis");assert.equal(anonymous.status,401);await anonymous.body?.cancel();
  const malformed=await request("/api/analytics/statistical-analysis?months=12abc",owner.token);assert.equal(malformed.status,400);await malformed.body?.cancel();
  const response=await request("/api/analytics/statistical-analysis?months=6",owner.token);assert.equal(response.status,200);
- const result=await response.json() as {sample:{populationRecords:number|null;observedRecords:number;targetPopulationDefined:boolean};byCurrency:Array<{currency:string;series:Array<{amount:number;count:number}>}>;demographics:{gender:Array<{value:string;count:number}>};privacy:{minimumGroupSize:number}};
- assert.equal(result.sample.populationRecords,null);assert.equal(result.sample.observedRecords,9);assert.equal(result.sample.targetPopulationDefined,false);
+ const result=await response.json() as {sample:{populationRecords:number|null;observedRecords:number;targetPopulationDefined:boolean};byCurrency:Array<{currency:string;series:Array<{amount:number;count:number}>}>;demographics:{gender:Array<{value:string;count:number}>};privacy:{minimumGroupSize:number};dataQuality:{duplicates:{emailRecords:number;phoneRecords:number};invalid:{emailRecords:number}}};
+ assert.equal(result.sample.populationRecords,null);assert.equal(result.sample.observedRecords,9);assert.equal(result.sample.targetPopulationDefined,false);assert.equal(result.dataQuality.duplicates.emailRecords,2);assert.equal(result.dataQuality.duplicates.phoneRecords,2);assert.equal(result.dataQuality.invalid.emailRecords,1);
  assert.equal(result.privacy.minimumGroupSize,5);assert.deepEqual(result.demographics.gender,[{value:"male",count:5}]);
  assert.equal(result.byCurrency.length,1);assert.equal(result.byCurrency[0]?.currency,"GMD");assert.equal(result.byCurrency[0]?.series.length,6);
  assert.equal(result.byCurrency[0]?.series.reduce((sum,row)=>sum+row.count,0),6);
