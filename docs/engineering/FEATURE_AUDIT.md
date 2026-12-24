@@ -749,3 +749,33 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
 - PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
 - The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.
+
+
+## Data Intelligence release status — 24 December 2026 (Phase 4 / Phase 5)
+
+### Phase 4 Audit and Reconciliation — TECHNICAL COMPLETE / DEPLOYED
+
+PR #315 merged as `99b473a3e921718a3c1be26f851c485fd7e3d8f4` from exact head `3f63a5aa08ce1b1b1920c3a27844d9048ab74058`. Backend CI `51637466716` and Work Management Build Checks `51637466513` passed. Both Render services are LIVE on the exact merge SHA: frontend `dep-dcmlorjl550s73cio7jg`, API `dep-dcmlorjl550s73cio730`; API `/ready` returned 200.
+
+Implemented across PRs #308, #313 and #315:
+- Owner/admin-only, tenant-scoped integrity and risk review.
+- Exact minor-unit totals and separate currency populations; conservative duplicate-payment candidates remain review-only.
+- Explicit transaction-to-ledger allocation links and matched/unmatched/partial/exception status.
+- Append-only financial audit events and immutable reconciliation run snapshots, generated atomically with audit events under PostgreSQL REPEATABLE READ.
+- Exception cases with source evidence, notes, review progression and final decision reason.
+- Separation of duties: the case creator cannot approve/dismiss their own case; a different owner/admin reviewer must decide.
+- Data Intelligence UI for risk indicators, saved snapshots and case workflow.
+
+Automated technical gate is closed. No automated fraud determination or source financial correction is performed. Authenticated owner/admin UI acceptance is still pending and must be recorded separately.
+
+### Phase 5 Reporting and Intelligence — ACTIVE / NEXT IMPLEMENTATION
+
+Scope to implement:
+- PDF and Excel report generation with date/period, timezone, currency and source filters.
+- Interactive charts, drill-downs and totals that reconcile to scoped source records.
+- Saved report definitions/history and permission-controlled exports.
+- Grounded AI-assisted business explanations and recommendations that cite underlying metrics, state assumptions/uncertainty and distinguish observed data from suggestions.
+- Tenant/role isolation, exact minor-unit arithmetic, no implicit FX, privacy/small-cell controls, audit logs for sensitive exports and PostgreSQL-backed acceptance tests.
+
+No Phase 5 report/export/AI implementation is claimed yet. Phase 6 remains the final integrated QA and deployment-hardening phase. Phase 2/3 hands-on acceptance and Phase 4 authenticated UI acceptance remain pending.
+
