@@ -771,3 +771,11 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - New accounts are explicitly marked with `phone_verified_at = NULL`; existing accounts are backfilled as verified because they were created through the former OTP flow. Successful OTP recovery sets the timestamp.
 - OTP-free registration is rate-limited and refuses every existing phone number. PIN-enabled accounts route to PIN login; legacy accounts without a PIN retain SMS OTP recovery so they are not locked out. Admin email/password authentication is unchanged.
 - Trade-off: a new account's phone ownership is not proven until SMS verification is restored. The unique phone constraint and server-side existing-account rejection prevent this flow from taking over an existing account.
+
+
+### International phone registration
+- Phone signup now offers a country selector with Gambia pinned as the default and all other listed countries sorted alphabetically. The country selection supplies the calling code; country-specific national digit lengths are validated in the UI.
+- The country registry covers the countries represented by Kaira's Africa-first and global currency picker, including Sierra Leone (+232), Nigeria (+234), United States/Canada (+1), United Kingdom (+44), Euro-area examples, and the CFA currency-zone countries.
+- API phone normalization accepts supported E.164 numbers and stores calling code + national digits in the existing unique identity columns. PIN sign-in uses the same country selector. SMS recovery continues to normalize the same international identities.
+- Gambia retains its local network selector (Africell, QCell, Comium, Gamtel); its 7 subscriber digits are combined with the selected operator prefix.
+- Country-specific length checks are pragmatic registry checks, not a substitute for full carrier/number allocation validation. SMS deliverability depends on SMS provider coverage once OTP is restored.
