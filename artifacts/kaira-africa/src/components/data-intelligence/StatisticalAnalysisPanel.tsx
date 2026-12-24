@@ -47,6 +47,8 @@ export function StatisticalAnalysisPanel() {
       selected.forEach(item=>{if(item.seasonality.available)tables.push({name:item.currency+" seasonal averages",columns:["Month","Average amount","Observations"],rows:item.seasonality.monthlyAverages.map(row=>[row.month,row.average,row.observations])});});
       const charts:Array<{title:string;type:"line"|"bar"|"pie";labels:string[];series:Array<{name:string;values:number[]}>}>=[];
       Object.entries(data.demographics).forEach(([field,rows])=>{if(rows.length>0){charts.push({title:"Customer demographics by "+field,type:"pie",labels:rows.map(row=>row.value),series:[{name:"Customers",values:rows.map(row=>row.count)}]});}});
+      const completenessRows=Object.entries(data.dataQuality.completeness);
+      if(completenessRows.length){charts.push({title:"CRM data completeness",type:"bar",labels:completenessRows.map(([field])=>field),series:[{name:"Complete percent",values:completenessRows.map(([,item])=>item.completeRate??0)}]});}
       selected.forEach(item=>{
         charts.push({title:item.currency+" monthly payment trend",type:"line",labels:item.series.map(row=>row.month),series:[{name:item.currency,values:item.series.map(row=>row.amount)}]});
         if(item.seasonality.available)charts.push({title:item.currency+" seasonal month averages",type:"bar",labels:item.seasonality.monthlyAverages.map(row=>row.month),series:[{name:"Average",values:item.seasonality.monthlyAverages.map(row=>row.average)}]});
