@@ -9,7 +9,7 @@ const PROVIDER = "ExchangeRate-API Open Access";
 const PROVIDER_URL = "https://open.er-api.com/v6/latest/USD";
 const MAX_STALE_MS = 36 * 60 * 60 * 1000;
 type ProviderPayload = {
- result?: string; provider?: string; time_last_update_unix?: number;
+ result?: string; provider?: string; base_code?: string; time_last_update_unix?: number;
  time_next_update_unix?: number; rates?: Record<string,number>;
 };
 export type FxSnapshotResult={snapshot:FxRateSnapshot;stale:boolean};
@@ -18,7 +18,7 @@ async function fetchProviderSnapshot():Promise<FxRateSnapshot>{
  const response=await fetch(PROVIDER_URL,{headers:{accept:"application/json"},signal:AbortSignal.timeout(12000)});
  if(!response.ok)throw new HttpError(503,"fx_provider_unavailable","The exchange-rate provider is temporarily unavailable.");
  const payload=await response.json() as ProviderPayload;
- if(payload.result!=="success"||payload.provider!=="https://www.exchangerate-api.com"||!payload.rates||!payload.time_last_update_unix||!payload.time_next_update_unix)
+ if(payload.result!=="success"||payload.provider!=="https://www.exchangerate-api.com"||payload.base_code!=="USD"||!payload.rates||payload.rates.USD!==1||!payload.time_last_update_unix||!payload.time_next_update_unix)
   throw new HttpError(503,"fx_provider_invalid_response","The exchange-rate provider returned an invalid response.");
  const rates:Record<string,number>={};
  for(const [code,value] of Object.entries(payload.rates)){
