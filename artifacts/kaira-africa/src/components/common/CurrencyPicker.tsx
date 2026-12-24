@@ -89,6 +89,11 @@ const GLOBAL:CurrencyPickerOption[]=[
 {value:"NZD",flag:"🇳🇿",label:"NZD — New Zealand dollar"} ,
 {value:"SGD",flag:"🇸🇬",label:"SGD — Singapore dollar"} ,
 {value:"HKD",flag:"🇭🇰",label:"HKD — Hong Kong dollar"} ,
+{value:"BHD",flag:"🇧🇭",label:"BHD — Bahraini dinar"} ,
+{value:"IQD",flag:"🇮🇶",label:"IQD — Iraqi dinar"} ,
+{value:"JOD",flag:"🇯🇴",label:"JOD — Jordanian dinar"} ,
+{value:"KWD",flag:"🇰🇼",label:"KWD — Kuwaiti dinar"} ,
+{value:"OMR",flag:"🇴🇲",label:"OMR — Omani rial"} ,
 ];
 export const COMMON_CURRENCIES:CurrencyPickerOption[]=[...AFRICAN,...GLOBAL];
 export const TRANSACTION_CURRENCIES:CurrencyPickerOption[]=[...AFRICAN,...GLOBAL];

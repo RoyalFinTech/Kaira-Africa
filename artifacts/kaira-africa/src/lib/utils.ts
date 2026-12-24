@@ -3,7 +3,7 @@ import { twMerge } from "tailwind-merge";
 import { format, formatDistanceToNow } from "date-fns";
 export function cn(...inputs:ClassValue[]){return twMerge(clsx(inputs));}
 const ZERO_DECIMAL_CURRENCIES=new Set(["BIF","DJF","GNF","KMF","RWF","UGX","XAF","XOF","JPY"]);
-const THREE_DECIMAL_CURRENCIES=new Set(["LYD","TND"]);
+const THREE_DECIMAL_CURRENCIES=new Set(["BHD","IQD","JOD","KWD","LYD","OMR","TND"]);
 export function getCurrencyMinorUnitExponent(currency:string="GMD"):number{const code=currency.toUpperCase();return ZERO_DECIMAL_CURRENCIES.has(code)?0:THREE_DECIMAL_CURRENCIES.has(code)?3:2;}
 export function formatCurrency(amount:number,currency:string="GMD"):string{return new Intl.NumberFormat(currency==="GMD"?"en-GM":"en-US",{style:"currency",currency}).format(amount);}
 /** Format an exact integer minor-unit amount without converting it to Number. */
