@@ -61,7 +61,7 @@ import {
 } from "../repositories/admin-password-resets";
 import { recordAuthEvent } from "../repositories/auth-audit";
 import { NotFoundError, BadRequestError, UnauthorizedError, ForbiddenError, HttpError } from "../lib/http-errors";
-import { normalizeGambianPhone } from "../lib/phone";
+import { normalizeInternationalPhone } from "../lib/phone";
 import { generateOtp, hashOtp, OTP_TTL_MINUTES, OTP_RESEND_COOLDOWN_SECONDS } from "../lib/otp";
 import { generateSessionToken, hashToken, hashResetToken, tokenKind } from "../lib/tokens";
 import { hashPassword, verifyPassword, validatePasswordComplexity } from "../lib/password";
@@ -99,7 +99,7 @@ const SetPinBody = z.object({
 function pinPhoneKey(req: Request): string {
   const raw = String((req.body as Record<string, unknown> | undefined)?.phoneNumber ?? "");
   try {
-    const { countryCode, number } = normalizeGambianPhone(raw);
+    const { countryCode, number } = normalizeInternationalPhone(raw);
     return `${countryCode}${number}`;
   } catch {
     // Invalid input still receives an IP-based limit; normalizing here must not
@@ -441,7 +441,7 @@ router.post(
       throw new BadRequestError("Enter a valid international phone number and six-digit PIN.");
     }
     const { phoneNumber, pin } = parsed.data;
-    const { countryCode, number } = normalizeGambianPhone(phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(phoneNumber);
     const user = await getUserByPhone(countryCode, number);
     const validPin = Boolean(
       user?.pinHash && await verifyPin(user.pinHash, pin),
@@ -501,7 +501,7 @@ router.post(
   async (req, res) => {
     const parsed = z.object({ phoneNumber: z.string().min(1).max(32) }).safeParse(req.body);
     if (!parsed.success) throw new BadRequestError("Enter a valid international phone number.");
-    const { countryCode, number } = normalizeGambianPhone(parsed.data.phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(parsed.data.phoneNumber);
     const existing = await getUserByPhone(countryCode, number);
     if (existing?.pinHash) throw new HttpError(409, "pin_login_required", "This number already has an account. Sign in with your six-digit PIN.");
     if (existing) throw new HttpError(409, "otp_recovery_required", "This number already has an account without a PIN. Use existing account recovery verification or contact support; a new account cannot be created with this number.");
@@ -538,7 +538,7 @@ router.post(
   rateLimit({ scope: "otp_request_phone", windowMs: 60 * 60 * 1000, max: 5, keyFn: requestBodyKey("phoneNumber"), message: "Too many OTP requests for this number." }),
   validate({ body: RequestOtpBody }),
   async (req, res) => {
-    const { countryCode, number } = normalizeGambianPhone(req.body.phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(req.body.phoneNumber);
 
     // Returning users with a configured PIN must use PIN sign-in instead of
     // receiving a fresh OTP on every visit. Accounts without a PIN can still
@@ -609,7 +609,7 @@ router.post(
   rateLimit({ scope: "otp_verify_ip", windowMs: 15 * 60 * 1000, max: 10, keyFn: ipKey, message: "Too many attempts from this device." }),
   validate({ body: VerifyOtpBody }),
   async (req, res) => {
-    const { countryCode, number } = normalizeGambianPhone(req.body.phoneNumber);
+    const { countryCode, number } = normalizeInternationalPhone(req.body.phoneNumber);
     const phoneKey = `${countryCode}${number}`;
 
     const otp = await getActiveOtp(countryCode, number);
