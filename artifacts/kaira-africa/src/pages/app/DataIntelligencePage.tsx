@@ -194,16 +194,16 @@ export default function DataIntelligencePage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" /> Analysis boundaries</CardTitle>
-              <CardDescription>What this first foundation currently does—and does not do.</CardDescription>
+              <CardDescription>What is available in this workspace and what comes next.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="rounded-lg bg-emerald-500/10 p-3">
                 <p className="font-medium text-foreground">Available now</p>
-                <p className="mt-1 text-muted-foreground">Business-scoped revenue, customer and transaction summaries, plus currency-separated completed payment totals.</p>
+                <p className="mt-1 text-muted-foreground">Phase 1 business intelligence, Phase 2 safe staged imports, and Phase 3 advanced statistical analysis: descriptive statistics, variance, correlation, regression, trend diagnostics and preliminary forecasts.</p>
               </div>
               <div className="rounded-lg bg-muted p-3">
-                <p className="font-medium text-foreground">Next phases</p>
-                <p className="mt-1 text-muted-foreground">Data imports, cleaning and validation, reconciliation, audit trails, exception review and advanced statistical analysis.</p>
+                <p className="font-medium text-foreground">Next phase · Phase 4</p>
+                <p className="mt-1 text-muted-foreground">Audit and reconciliation: transaction checks, duplicate detection, financial reconciliation, audit trails and risk flags.</p>
               </div>
               <p className="text-xs leading-5 text-muted-foreground">This dashboard is analytical and read-only. It does not edit transactions, certify accounts, or replace an independent audit.</p>
             </CardContent>
