@@ -922,3 +922,13 @@ User requires strict phase-by-phase execution: close the current phase's impleme
 ## 2026-12-24 — Phase 3 implementation started
 
 The user explicitly authorized proceeding to Phase 3 while deferring their Phase 2 laptop walkthrough until later (temporary internet access constraint). Phase 2 remains deployed and technically validated; hands-on user acceptance is pending, not claimed. Phase 3 active branch: `feat/phase-3-advanced-statistical-analysis`. Initial backend statistical analysis endpoint and test foundation added for descriptive summaries, sample variance/standard deviation, linear trend projections, amount/count correlation, privacy-suppressed optional CRM demographic distributions, and CRM field completeness. Work remains in progress; complete diagnostics, backtesting/uncertainty, sampling and quality-control capabilities, frontend UI, tests, CI and deployment before closing Phase 3.
+
+
+## 2026-12-24 — Dropdown, statistics navigation and temporary OTP-free signup
+
+- PR #288 merged to main as `fe9467fc26b48f171204e69cc974f8843bb1d9c8`. Exact-head frontend typecheck/build, backend/workspace validation and Docker passed. Render frontend `dep-dcmfb7q9lscs73f4np40` and API `dep-dcmfb7q9lscs73f4nom0` are LIVE on the exact merge SHA.
+- Currency picker Radix select menus now use a bounded, independently scrollable option viewport with touch scrolling and an elevated overlay layer. Android real-device scrolling still requires user confirmation.
+- Added desktop-protected `/statistical-analysis` page and direct hamburger menu item under DATA & FINANCE. Existing Data Intelligence page retains its Phase 3 analysis panel.
+- PR #289 `feat/temporary-otp-free-registration` is open and exact-head CI is pending. New phone numbers use a rate-limited no-OTP registration endpoint, then proceed directly to Full Name and mandatory Argon2id PIN setup. New records have `phone_verified_at = NULL`; migration 0032 backfills existing accounts as verified.
+- Security boundary: endpoint rejects every existing phone identity; unique DB constraint closes concurrent registration races. Existing PIN users go to PIN login. Existing accounts without a PIN retain OTP recovery so they are not locked out. OTP requests for unknown/unregistered numbers return 410, preventing the old OTP route from bypassing the new signup flow. Admin auth remains separate.
+- Temporary trade-off: a new account's phone ownership is not proven until SMS verification is restored. Do not describe the phone as verified. Review exact-head CI and migration tests before merge/deploy. Do not proceed to Phase 4 until PR #289 is validated and deployed.
