@@ -14,7 +14,7 @@ import { formatMoneyInput, parseMoneyInput } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 
 const MAX_IMAGE_BYTES = 200 * 1024;
-type Currency = "GMD" | "NGN" | "USD";
+type Currency = string;
 const money = (amount: number, currency: Currency) => new Intl.NumberFormat("en", {
   style: "currency", currency, maximumFractionDigits: 2,
 }).format(amount);

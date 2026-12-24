@@ -7,9 +7,10 @@ import { BadRequestError, NotFoundError } from "../lib/http-errors";
 import { fromMinorUnits, toMinorUnits } from "../lib/money";
 import { calculateSavingsBalanceMinor, canWithdrawFromSavingsPool } from "../lib/savings-ledger";
 import { dateInBusinessTimeZone } from "../lib/business-date";
+import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
 
 const router: IRouter = Router();
-const currencies = ["GMD", "NGN", "USD"] as const;
+const currencies = SUPPORTED_CURRENCY_CODES;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 function isValidCalendarDate(value: string) {
   if (!datePattern.test(value)) return false;
@@ -77,7 +78,7 @@ router.get("/savings/overview", requireUser, async (req,res) => {
 router.post("/savings/goals", requireUser, async(req,res)=>{
   const businessId=requireBusiness(req), input=goalInput.parse(req.body);
   const targetMinor = toMinorUnits(input.targetAmount,input.currency);
-  if (targetMinor <= 0) throw new BadRequestError("Target amount must be at least 0.01 in the selected currency.");
+  if (targetMinor <= 0) throw new BadRequestError("Target amount must be at least one minor unit in the selected currency.");
   const [g]=await db.insert(savingsGoals).values({businessId,createdBy:req.user!.id,name:input.name,purpose:input.purpose||null,
     currency:input.currency,targetMinor,targetDate:input.targetDate||null,savingFrequency:input.savingFrequency}).returning();
   res.status(201).json({...serializeGoal(g),savedAmount:0,progressPercent:0});

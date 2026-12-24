@@ -131,12 +131,12 @@ export const completeCrmInteraction = (id: string) =>
 
 export interface InventoryProduct {
   id: string; name: string; sku: string; category: string | null; unit: string; quantity: number;
-  reorderLevel: number; unitCost: number; salePrice: number; active: boolean; imageUrl?: string | null; currency: "GMD" | "NGN" | "USD";
+  reorderLevel: number; unitCost: number; salePrice: number; active: boolean; imageUrl?: string | null; currency: string;
 }
 export const getInventoryProducts = () => request<InventoryProduct[]>("/api/inventory/products");
 export const createInventoryProduct = (input: {
   name: string; sku: string; category?: string; unit?: string; quantity?: number;
-  reorderLevel?: number; unitCost?: number; salePrice?: number; currency?: "GMD" | "NGN" | "USD";
+  reorderLevel?: number; unitCost?: number; salePrice?: number; currency?: string;
 }) => request<InventoryProduct>("/api/inventory/products", { method: "POST", body: JSON.stringify(input) });
 export const updateInventoryProduct = (id: string, input: {
   name?: string; sku?: string; category?: string | null; unit?: string; reorderLevel?: number; unitCost?: number; salePrice?: number;
@@ -186,7 +186,7 @@ export const getAdminInventory = (page = 1, pageSize = 50) =>
   request<AdminInventoryResponse>("/api/admin/platform/inventory?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());
 
 
-export type DailyLedgerCurrency = "GMD" | "NGN" | "USD";
+export type DailyLedgerCurrency = string;
 export type DailyLedgerType = "sale" | "expense" | "debt" | "debt_payment" | "other_income";
 export interface DailyLedgerEntry {
   id: string;
@@ -333,7 +333,7 @@ export const uploadProfileAvatar = async (dataUrl: string) => {
 };
 export const removeProfileAvatar = () =>
   request<{ avatarUrl: string | null }>("/api/auth/profile/avatar", { method: "DELETE" });
-export type TransactionCurrency = "GMD" | "NGN" | "USD" | "EUR" | "GBP";
+export type TransactionCurrency = string;
 export type TransactionPaymentMethod = "manual_entry" | "cash" | "bank_transfer" | "mobile_money" | "card" | "paypal" | "cheque" | "other";
 export type ManagedTransactionStatus = "completed" | "pending" | "failed" | "cancelled";
 export interface ManagedTransaction {
@@ -394,7 +394,7 @@ export const removeReceiptLogo = () =>
   request<ReceiptBrandingSettings>("/api/businesses/me/receipt-logo", { method: "DELETE" });
 
 
-export type InvestmentCurrency = "GMD" | "NGN" | "USD";
+export type InvestmentCurrency = string;
 export interface InvestmentPlan {
   id: string; name: string; businessCategory: string; customCategory: string | null;
   businessModel: "offline" | "online" | "hybrid"; description: string | null;
@@ -420,7 +420,7 @@ export const getInvestmentDailyRecords = (id: string) =>
 export const createInvestmentDailyRecord = (id: string, input: { recordDate?: string; sales: number; expenses: number; notes?: string }) =>
   request<InvestmentDailyRecord>("/api/investment-plans/" + encodeURIComponent(id) + "/daily", { method: "POST", body: JSON.stringify(input) });
 
-export type SavingsCurrency = "GMD" | "NGN" | "USD";
+export type SavingsCurrency = string;
 export interface SavingsGoal {
   id:string; name:string; purpose:string|null; currency:SavingsCurrency; targetAmount:number;
   targetDate:string|null; savingFrequency:"daily"|"weekly"|"monthly"|"flexible"; status:string;

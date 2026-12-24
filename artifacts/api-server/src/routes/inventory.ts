@@ -8,6 +8,8 @@ import { recordActivitySafely } from "../repositories/activity-logs";
 import { BadRequestError, HttpError, NotFoundError } from "../lib/http-errors";
 import { hasSupabaseStorageConfig, requireSupabaseStorageConfig } from "../lib/supabase-storage";
 import { logger } from "../lib/logger";
+import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
+import { fromMinorUnits, toMinorUnits } from "../lib/money";
 import { inventoryImageObjectPath, isInventoryImagePathForProduct, extractSignedInventoryImageUrl, parseInventoryPhotoDataUrl } from "../lib/inventory-image";
 
 const router: IRouter = Router();
@@ -17,7 +19,7 @@ const productInput = z.object({
   category: z.string().trim().max(80).optional(), unit: z.string().trim().max(30).default("unit"),
   quantity: z.number().int().min(0).default(0), reorderLevel: z.number().int().min(0).default(5),
   unitCost: z.number().min(0).default(0), salePrice: z.number().min(0).default(0),
-  currency: z.enum(["GMD", "NGN", "USD"]).default("GMD"),
+  currency: z.enum(SUPPORTED_CURRENCY_CODES).default("GMD"),
 });
 const productUpdateInput = z.object({
   name: z.string().trim().min(1).max(160).optional(),
@@ -25,8 +27,8 @@ const productUpdateInput = z.object({
   category: z.string().trim().max(80).nullable().optional(),
   unit: z.string().trim().min(1).max(30).optional(),
   reorderLevel: z.number().int().min(0).optional(),
-  unitCost: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100)) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-7).optional(),
-  salePrice: z.number().min(0).refine((value) => Number.isSafeInteger(Math.round(value * 100))).optional(),
+  unitCost: z.number().min(0).optional(),
+  salePrice: z.number().min(0).optional(),
 }).refine((value) => Object.keys(value).length > 0, "Provide at least one product field to update.");
 
 const adjustmentInput = z.object({
@@ -35,7 +37,7 @@ const adjustmentInput = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 function serialize(p: typeof inventoryProducts.$inferSelect) {
-  return { ...p, unitCost: Number(p.unitCostMinor) / 100, salePrice: Number(p.salePriceMinor) / 100,
+  return { ...p, unitCost: fromMinorUnits(Number(p.unitCostMinor), p.currency), salePrice: fromMinorUnits(Number(p.salePriceMinor), p.currency),
     createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString() };
 }
 
@@ -140,8 +142,8 @@ router.post("/inventory/products", requireUser, requireRole("owner", "admin", "m
     const created = await db.transaction(async (tx) => {
       const [product] = await tx.insert(inventoryProducts).values({
         businessId, name: input.name, sku: input.sku, category: input.category || null, unit: input.unit,
-        quantity: input.quantity, reorderLevel: input.reorderLevel, unitCostMinor: Math.round(input.unitCost * 100),
-        salePriceMinor: Math.round(input.salePrice * 100), currency: input.currency,
+        quantity: input.quantity, reorderLevel: input.reorderLevel, unitCostMinor: toMinorUnits(input.unitCost, input.currency),
+        salePriceMinor: toMinorUnits(input.salePrice, input.currency), currency: input.currency,
       }).returning();
       if (input.quantity) await tx.insert(inventoryMovements).values({
         businessId, productId: product.id, userId: req.user!.id, quantityDelta: input.quantity, type: "initial", reason: "Opening stock",
@@ -168,6 +170,14 @@ router.patch("/inventory/products/:id", requireUser, requireRole("owner", "admin
     eq(inventoryProducts.id, id), eq(inventoryProducts.businessId, businessId),
   )).limit(1);
   if (!existing) throw new NotFoundError("Inventory product not found");
+  let unitCostMinor: number | undefined;
+  let salePriceMinor: number | undefined;
+  try {
+    if (input.unitCost !== undefined) unitCostMinor = toMinorUnits(input.unitCost, existing.currency);
+    if (input.salePrice !== undefined) salePriceMinor = toMinorUnits(input.salePrice, existing.currency);
+  } catch (error) {
+    throw new BadRequestError(error instanceof Error ? error.message : "Use an amount supported by the product currency.");
+  }
   try {
     const [updated] = await db.update(inventoryProducts).set({
       ...(input.name !== undefined ? { name: input.name } : {}),
@@ -175,8 +185,8 @@ router.patch("/inventory/products/:id", requireUser, requireRole("owner", "admin
       ...(input.category !== undefined ? { category: input.category?.trim() || null } : {}),
       ...(input.unit !== undefined ? { unit: input.unit } : {}),
       ...(input.reorderLevel !== undefined ? { reorderLevel: input.reorderLevel } : {}),
-      ...(input.unitCost !== undefined ? { unitCostMinor: Math.round(input.unitCost * 100) } : {}),
-      ...(input.salePrice !== undefined ? { salePriceMinor: Math.round(input.salePrice * 100) } : {}),
+      ...(unitCostMinor !== undefined ? { unitCostMinor } : {}),
+      ...(salePriceMinor !== undefined ? { salePriceMinor } : {}),
       updatedAt: new Date(),
     }).where(and(eq(inventoryProducts.id, id), eq(inventoryProducts.businessId, businessId))).returning();
     if (!updated) throw new NotFoundError("Inventory product not found");
