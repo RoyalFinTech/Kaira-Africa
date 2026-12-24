@@ -30,7 +30,7 @@ ALTER TABLE financial_audit_events
 
 CREATE TABLE IF NOT EXISTS financial_review_cases (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+  business_id uuid NOT NULL,
   case_key text NOT NULL CHECK (length(case_key) BETWEEN 1 AND 1000),
   case_type text NOT NULL CHECK (case_type IN (
     'transaction_integrity',
@@ -74,7 +74,7 @@ CREATE INDEX IF NOT EXISTS financial_review_cases_business_assignee_idx
 CREATE TABLE IF NOT EXISTS financial_review_case_comments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL,
-  case_id uuid NOT NULL REFERENCES financial_review_cases(id) ON DELETE CASCADE,
+  case_id uuid NOT NULL REFERENCES financial_review_cases(id) ON DELETE RESTRICT,
   author_user_id uuid NOT NULL,
   comment text NOT NULL CHECK (length(btrim(comment)) BETWEEN 1 AND 4000),
   evidence jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(evidence) = 'array'),
@@ -102,11 +102,8 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF pg_trigger_depth() <= 1 THEN
-    RAISE EXCEPTION 'Financial review cases cannot be deleted; resolve or dismiss the case instead'
-      USING ERRCODE = '55000';
-  END IF;
-  RETURN OLD;
+  RAISE EXCEPTION 'Financial review cases cannot be deleted; resolve or dismiss the case instead'
+    USING ERRCODE = '55000';
 END;
 $$;
 
@@ -120,10 +117,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF TG_OP = 'DELETE' AND pg_trigger_depth() > 1 THEN
-    RETURN OLD;
-  END IF;
-  RAISE EXCEPTION 'Financial review case comments are append-only; UPDATE and direct DELETE are prohibited'
+  RAISE EXCEPTION 'Financial review case comments are append-only; UPDATE and DELETE are prohibited'
     USING ERRCODE = '55000';
 END;
 $$;

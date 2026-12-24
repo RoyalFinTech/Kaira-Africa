@@ -37,7 +37,6 @@
     {"idx":32,"version":"7","when":1798119600000,"tag":"0032_temporary_otp_free_signup","breakpoints":true},
     {"idx":33,"version":"7","when":1798123200000,"tag":"0033_financial_reconciliation_audit","breakpoints":true},
     {"idx":34,"version":"7","when":1798126800000,"tag":"0034_financial_duplicate_reviews","breakpoints":true},
-    {"idx":35,"version":"7","when":1798135200000,"tag":"0035_financial_exception_review_cases","breakpoints":true},
-    {"idx":36,"version":"7","when":1798138800000,"tag":"0036_financial_review_case_workflow","breakpoints":true}
+    {"idx":35,"version":"7","when":1798135200000,"tag":"0035_financial_exception_review_cases","breakpoints":true}
   ]
 }
