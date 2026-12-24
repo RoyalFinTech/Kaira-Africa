@@ -8,6 +8,7 @@ type Run = {
   statusSnapshot: { byCurrency: Array<{ source: string; currency: string; status: string; record_count: string; total_minor: string; allocated_minor: string }> };
   integritySnapshot: { riskFlags: Flag[] };
 };
+type SourceOption = { id: string; label: string };
 type ReviewCase = {
   id: string; caseType: string; severity: string; status: string; title: string;
   description: string; sourceRefs: Array<{ id: string; sourceType: string }>;
@@ -24,6 +25,11 @@ const severityStyle: Record<string, string> = {
 export function FinancialPhaseFourControls() {
   const cache = useQueryClient();
   const [note, setNote] = useState("");
+  const [caseTitle, setCaseTitle] = useState("");
+  const [caseDescription, setCaseDescription] = useState("");
+  const [caseType, setCaseType] = useState("transaction_integrity");
+  const [caseSeverity, setCaseSeverity] = useState("medium");
+  const [caseSourceIds, setCaseSourceIds] = useState<string[]>([]);
   const refresh = async () => {
     await Promise.all([
       cache.invalidateQueries({ queryKey: ["financial-reconciliation-risk-flags"] }),
@@ -42,6 +48,17 @@ export function FinancialPhaseFourControls() {
     queryFn: () => apiRequestJson<{ runs: Run[] }>("/audit-reconciliation/runs"),
     staleTime: 30_000,
   });
+  const sources = useQuery({
+    queryKey: ["financial-review-case-sources"],
+    queryFn: async () => {
+      const data = await apiRequestJson<{ transactions: Array<{ id: string; reference: string; amountMinor: string; currency: string }>; ledgerEntries: Array<{ id: string; description: string; amountMinor: string; currency: string }> }>("/audit-reconciliation/available-sources");
+      return [
+        ...data.transactions.map(row => ({ id: row.id, label: `Transaction · ${row.reference} · ${row.currency} ${row.amountMinor} minor` })),
+        ...data.ledgerEntries.map(row => ({ id: row.id, label: `Ledger · ${row.description} · ${row.currency} ${row.amountMinor} minor` })),
+      ] as SourceOption[];
+    },
+    staleTime: 30_000,
+  });
   const cases = useQuery({
     queryKey: ["financial-review-cases"],
     queryFn: () => apiRequestJson<{ cases: ReviewCase[] }>("/audit-reconciliation/cases"),
@@ -50,6 +67,10 @@ export function FinancialPhaseFourControls() {
   const saveRun = useMutation({
     mutationFn: () => apiRequestJson("/audit-reconciliation/runs", { method: "POST", body: "{}" }),
     onSuccess: refresh,
+  });
+  const createCase = useMutation({
+    mutationFn: () => apiRequestJson("/audit-reconciliation/cases", { method: "POST", body: JSON.stringify({ caseType, severity: caseSeverity, title: caseTitle.trim(), description: caseDescription.trim(), sourceIds: caseSourceIds }) }),
+    onSuccess: async () => { setCaseTitle(""); setCaseDescription(""); setCaseSourceIds([]); await refresh(); },
   });
   const changeStatus = useMutation({
     mutationFn: (v: { id: string; status: "in_review" | "pending_approval" }) =>
@@ -66,7 +87,7 @@ export function FinancialPhaseFourControls() {
       apiRequestJson(`/audit-reconciliation/cases/${v.id}/comments`, { method: "POST", body: JSON.stringify({ comment: v.comment, evidence: [] }) }),
     onSuccess: async () => { setNote(""); await refresh(); },
   });
-  const busy = saveRun.isPending || changeStatus.isPending || resolve.isPending || addNote.isPending;
+  const busy = saveRun.isPending || createCase.isPending || changeStatus.isPending || resolve.isPending || addNote.isPending;
 
   return <section className="space-y-4" aria-labelledby="phase-four-controls-heading">
     <div className="rounded-2xl border bg-card p-5 sm:p-6">
@@ -103,6 +124,19 @@ export function FinancialPhaseFourControls() {
 
     <div className="rounded-2xl border bg-card p-5 sm:p-6">
       <h3 className="font-semibold">Financial exception cases</h3><p className="text-sm text-muted-foreground">Track evidence, review progress and approval. Resolving a case never changes transaction or ledger records.</p>
+      <div className="mt-4 rounded-xl border bg-muted/20 p-4">
+        <h4 className="text-sm font-semibold">Open a financial exception case</h4>
+        <p className="mt-1 text-xs text-muted-foreground">Select source records from this business. The API revalidates source type and duplicate rules before saving.</p>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <label className="space-y-1 text-xs font-medium">Case type<select value={caseType} onChange={event => setCaseType(event.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm"><option value="transaction_integrity">Transaction integrity</option><option value="ledger_integrity">Ledger integrity</option><option value="duplicate_candidate">Duplicate payment candidate</option><option value="reconciliation_difference">Reconciliation difference</option><option value="risk_flag">Risk flag</option></select></label>
+          <label className="space-y-1 text-xs font-medium">Severity<select value={caseSeverity} onChange={event => setCaseSeverity(event.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
+          <label className="space-y-1 text-xs font-medium md:col-span-2">Source records<select multiple size={5} value={caseSourceIds} onChange={event => setCaseSourceIds(Array.from(event.target.selectedOptions).map(option => option.value).slice(0, 10))} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">{(sources.data ?? []).map(source => <option key={source.id} value={source.id}>{source.label}</option>)}</select><span className="block font-normal text-muted-foreground">Select 1–10 records. Hold Ctrl (desktop) or use your device selection controls for multiple records. {caseSourceIds.length}/10 selected.</span></label>
+          <label className="space-y-1 text-xs font-medium md:col-span-2">Case title<input value={caseTitle} onChange={event => setCaseTitle(event.target.value)} maxLength={200} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" placeholder="Describe the exception briefly" /></label>
+          <label className="space-y-1 text-xs font-medium md:col-span-2">Description<textarea value={caseDescription} onChange={event => setCaseDescription(event.target.value)} maxLength={4000} rows={3} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" placeholder="Explain what needs investigation and why" /></label>
+        </div>
+        <button type="button" disabled={busy || caseTitle.trim().length < 3 || caseDescription.trim().length < 3 || caseSourceIds.length === 0} onClick={() => createCase.mutate()} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{createCase.isPending ? "Opening case…" : "Open exception case"}</button>
+        {createCase.error && <p role="alert" className="mt-2 text-sm text-destructive">{(createCase.error as Error).message}</p>}
+      </div>
       {cases.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading cases…</p> : cases.isError ? <p role="alert" className="mt-3 text-sm text-destructive">{(cases.error as Error).message}</p> : !cases.data?.cases.length ? <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">No exception cases have been opened for this business.</p> : <div className="mt-3 space-y-3">
         {cases.data.cases.map(item => <article key={item.id} className="rounded-xl border p-4">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs capitalize text-muted-foreground">{item.caseType.replaceAll("_", " ")} · {new Date(item.createdAt).toLocaleString()}</p></div><div className="flex gap-2"><span className={`rounded-full border px-2 py-1 text-[10px] font-semibold uppercase ${severityStyle[item.severity] ?? ""}`}>{item.severity}</span><span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold uppercase">{item.status.replaceAll("_", " ")}</span></div></div>
