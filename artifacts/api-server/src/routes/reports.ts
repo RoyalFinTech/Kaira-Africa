@@ -1,27 +1,20 @@
 import { Router, type IRouter } from "express";
-import {
-  ListReportsResponse,
-  GenerateReportBody,
-  GenerateReportResponse,
-} from "@workspace/api-zod";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db, reportSnapshots, type Report } from "@workspace/db";
+import { ListReportsResponse, GenerateReportBody, GenerateReportResponse } from "@workspace/api-zod";
 import { requireUser, requireBusiness } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { listReports, generateReport } from "../repositories/reports";
-import type { Report } from "@workspace/db";
 
 const router: IRouter = Router();
 
 function serialize(report: Report) {
   return {
-    id: report.id,
-    name: report.name,
-    description: report.description,
-    type: report.type,
-    status: report.status,
-    period: report.period,
+    id: report.id, name: report.name, description: report.description,
+    type: report.type, status: report.status, period: report.period,
     generatedAt: report.generatedAt?.toISOString() ?? null,
-    downloadUrl: report.downloadUrl,
-    createdAt: report.createdAt.toISOString(),
+    downloadUrl: report.downloadUrl, createdAt: report.createdAt.toISOString(),
   };
 }
 
@@ -31,15 +24,38 @@ router.get("/reports", requireUser, async (req, res) => {
   res.json(ListReportsResponse.parse(rows.map(serialize)));
 });
 
-router.post(
-  "/reports/generate",
-  requireUser,
-  validate({ body: GenerateReportBody }),
-  async (req, res) => {
-    const businessId = requireBusiness(req);
-    const report = await generateReport(businessId, { ...req.body, actorUserId: req.user?.id });
-    res.status(201).json(GenerateReportResponse.parse(serialize(report)));
-  },
-);
+router.get("/reports/:id/snapshot", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) { res.status(400).json({ error: "Invalid report ID." }); return; }
+  const [snapshot] = await db.select().from(reportSnapshots).where(and(
+    eq(reportSnapshots.businessId, businessId),
+    eq(reportSnapshots.reportId, id.data),
+  )).limit(1);
+  if (!snapshot) { res.status(404).json({ error: "Report snapshot not found." }); return; }
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json(snapshot);
+});
+
+router.post("/reports/generate", requireUser, validate({ body: GenerateReportBody }), async (req, res) => {
+  const businessId = requireBusiness(req);
+  if (req.body.type === "team") {
+    res.status(422).json({ error: "Team reports are not yet backed by an approved source dataset." });
+    return;
+  }
+  const hasStart = Boolean(req.body.startDate);
+  const hasEnd = Boolean(req.body.endDate);
+  if (hasStart !== hasEnd) { res.status(400).json({ error: "Provide both startDate and endDate, or neither." }); return; }
+  if (hasStart) {
+    const start = new Date(req.body.startDate);
+    const end = new Date(req.body.endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || req.body.startDate > req.body.endDate) {
+      res.status(400).json({ error: "The report date range is invalid." });
+      return;
+    }
+  }
+  const report = await generateReport(businessId, { ...req.body, actorUserId: req.user?.id });
+  res.status(201).json(GenerateReportResponse.parse(serialize(report)));
+});
 
 export default router;

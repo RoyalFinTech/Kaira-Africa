@@ -1,89 +1,185 @@
-import { desc, eq } from "drizzle-orm";
-import { db, reports, type Report } from "@workspace/db";
+import { createHash } from "node:crypto";
+import { and, count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
 import {
-  getRevenueAnalytics,
-  getCustomerAnalytics,
-  getTransactionAnalytics,
-  type Period,
-} from "./analytics";
-import { listActivity } from "./activity-logs";
-
-export async function listReports(businessId: string): Promise<Report[]> {
-  return db
-    .select()
-    .from(reports)
-    .where(eq(reports.businessId, businessId))
-    .orderBy(desc(reports.createdAt));
-}
+  db, reports, reportSnapshots, transactions, customers, activityLogs, type Report,
+} from "@workspace/db";
 
 const REPORT_LABELS: Record<string, string> = {
-  revenue: "Revenue Report",
-  transaction: "Transaction Report",
-  customer: "Customer Report",
-  activity: "Activity Report",
-  team: "Team Report",
+  revenue: "Revenue Report", transaction: "Transaction Report",
+  customer: "Customer Report", activity: "Activity Report",
 };
+const METHOD_VERSION = "reports.aggregate.v1";
+const MINIMUM_PRIVACY_CELL = 5;
 
-/**
- * Generates a report synchronously by running the real aggregation
- * query for the requested type/period and persisting a summary. There
- * is no file-export pipeline yet (downloadUrl stays null) — that's a
- * genuinely separate piece of infrastructure (PDF/CSV rendering +
- * storage) not built in this phase, so it's left null rather than
- * faked with a placeholder link.
- */
+function resolveRange(input: { period: string; startDate?: string; endDate?: string }, capturedAt: Date) {
+  if (input.startDate && input.endDate) {
+    const start = new Date(input.startDate);
+    const rawEnd = new Date(input.endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(rawEnd.getTime())) throw new Error("Report date range contains an invalid date.");
+    // Existing date-only end dates are inclusive; persist/query the normalized half-open interval.
+    const end = /^\d{4}-\d{2}-\d{2}$/.test(input.endDate)
+      ? new Date(Date.UTC(rawEnd.getUTCFullYear(), rawEnd.getUTCMonth(), rawEnd.getUTCDate() + 1))
+      : rawEnd;
+    if (start >= end) throw new Error("Report end date must be after its start date.");
+    return { start, end };
+  }
+  if (input.startDate || input.endDate) throw new Error("Provide both startDate and endDate, or neither.");
+  const end = new Date(capturedAt);
+  const start = new Date(end);
+  switch (input.period) {
+    case "week": start.setUTCDate(start.getUTCDate() - 7); break;
+    case "month": start.setUTCDate(start.getUTCDate() - 30); break;
+    case "quarter": start.setUTCDate(start.getUTCDate() - 90); break;
+    case "year": start.setUTCFullYear(start.getUTCFullYear() - 1); break;
+    default: throw new Error("Unsupported report period.");
+  }
+  return { start, end };
+}
+
+export async function listReports(businessId: string): Promise<Report[]> {
+  return db.select().from(reports).where(eq(reports.businessId, businessId)).orderBy(desc(reports.createdAt));
+}
+
+/** Aggregate-only report evidence captured with one consistent PostgreSQL view. */
 export async function generateReport(
   businessId: string,
   input: { type: Report["type"]; period: string; startDate?: string; endDate?: string; actorUserId?: string },
 ): Promise<Report> {
-  let description: string;
+  if (input.type === "team") throw new Error("Team reports are not yet backed by an approved source dataset.");
 
-  switch (input.type) {
-    case "revenue": {
-      const data = await getRevenueAnalytics(businessId, input.period as Period);
-      description = `Total revenue of ${data.total} GMD over the selected ${input.period}, a ${data.changePercent}% change from the prior period.`;
-      break;
-    }
-    case "transaction": {
-      const data = await getTransactionAnalytics(
-        businessId,
-        input.period as Period,
-      );
-      description = `${data.total} transactions totalling ${data.volume} GMD over the selected ${input.period}.`;
-      break;
-    }
-    case "customer": {
-      const data = await getCustomerAnalytics(businessId, input.period as Period);
-      description = `${data.total} new customers over the selected ${input.period}, a ${data.changePercent}% change from the prior period.`;
-      break;
-    }
-    case "activity": {
-      const { total } = await listActivity(businessId, { page: 1, limit: 1 });
-      description = `${total} activity log entries recorded for this business.`;
-      break;
-    }
-    case "team":
-    default: {
-      description = `Team report for the selected period.`;
-      break;
-    }
-  }
+  return db.transaction(async (tx) => {
+    await tx.execute(sql.raw("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"));
+    const capturedAt = new Date();
+    const range = resolveRange(input, capturedAt);
+    const timezone = "UTC";
+    const filters: Record<string, string> = {
+      period: input.period, timezone,
+      startInclusive: range.start.toISOString(),
+      endExclusive: range.end.toISOString(),
+      rangeSemantics: "[start,end)",
+    };
+    const sourceTables: string[] = [];
+    let description = "";
+    let payload: Record<string, unknown>;
+    let suppressedSmallCells = 0;
 
-  const [row] = await db
-    .insert(reports)
-    .values({
-      businessId,
-      createdBy: input.actorUserId ?? null,
-      filters: { period: input.period, ...(input.startDate ? { startDate: input.startDate } : {}), ...(input.endDate ? { endDate: input.endDate } : {}) },
-      name: REPORT_LABELS[input.type] ?? "Report",
-      description,
-      type: input.type,
-      status: "available",
-      period: input.period,
-      generatedAt: new Date(),
-      downloadUrl: null,
-    })
-    .returning();
+    if (input.type === "revenue") {
+      sourceTables.push("transactions");
+      const rows = await tx.select({
+        currency: transactions.currency,
+        amountMinor: sql<string>`coalesce(sum(${transactions.amountMinor}), 0)::text`,
+        paymentCount: count(),
+      }).from(transactions).where(and(
+        eq(transactions.businessId, businessId), eq(transactions.status, "completed"),
+        eq(transactions.type, "payment"), gte(transactions.createdAt, range.start),
+        lt(transactions.createdAt, range.end),
+      )).groupBy(transactions.currency).orderBy(transactions.currency);
+      const paymentCount = rows.reduce((total, row) => total + row.paymentCount, 0);
+      payload = {
+        schemaVersion: 1, metrics: { paymentCount, currencyCount: rows.length },
+        tables: [{
+          name: "Completed payment totals by currency",
+          columns: ["Currency", "Amount (minor units)", "Payments"],
+          rows: rows.map(row => [row.currency, row.amountMinor, row.paymentCount]),
+        }],
+      };
+      description = rows.length
+        ? `Completed payments: ${rows.map(row => `${row.currency} ${row.amountMinor} minor units (${row.paymentCount} payments)`).join("; ")}.`
+        : "No completed payments were recorded in the selected period.";
+    } else if (input.type === "transaction") {
+      sourceTables.push("transactions");
+      const rows = await tx.select({
+        currency: transactions.currency, type: transactions.type, status: transactions.status,
+        amountMinor: sql<string>`coalesce(sum(${transactions.amountMinor}), 0)::text`,
+        recordCount: count(),
+      }).from(transactions).where(and(
+        eq(transactions.businessId, businessId), gte(transactions.createdAt, range.start),
+        lt(transactions.createdAt, range.end),
+      )).groupBy(transactions.currency, transactions.type, transactions.status)
+        .orderBy(transactions.currency, transactions.type, transactions.status);
+      const recordCount = rows.reduce((total, row) => total + row.recordCount, 0);
+      payload = {
+        schemaVersion: 1, metrics: { recordCount, groupCount: rows.length },
+        tables: [{
+          name: "Transactions by currency, type and status",
+          columns: ["Currency", "Type", "Status", "Amount (minor units)", "Records"],
+          rows: rows.map(row => [row.currency, row.type, row.status, row.amountMinor, row.recordCount]),
+        }],
+      };
+      description = `${recordCount} transactions across ${rows.length} currency/type/status groups in the selected period.`;
+    } else if (input.type === "customer") {
+      sourceTables.push("customers");
+      const [totals] = await tx.select({ customerCount: count() }).from(customers).where(and(
+        eq(customers.businessId, businessId), gte(customers.createdAt, range.start), lt(customers.createdAt, range.end),
+      ));
+      const countryRows = await tx.select({ country: customers.country, customerCount: count() })
+        .from(customers).where(and(
+          eq(customers.businessId, businessId), gte(customers.createdAt, range.start), lt(customers.createdAt, range.end),
+        )).groupBy(customers.country).orderBy(customers.country);
+      const visibleRows = countryRows.filter(row => row.customerCount >= MINIMUM_PRIVACY_CELL);
+      suppressedSmallCells = countryRows.filter(row => row.customerCount < MINIMUM_PRIVACY_CELL)
+        .reduce((total, row) => total + row.customerCount, 0);
+      const privacyRows: Array<Array<string | number>> = visibleRows.map(row => [row.country ?? "Unknown", row.customerCount]);
+      if (suppressedSmallCells > 0) privacyRows.push(["Suppressed", suppressedSmallCells]);
+      payload = {
+        schemaVersion: 1, metrics: { customerCount: totals.customerCount, countryGroups: privacyRows.length },
+        tables: [{
+          name: "New customers by country (small cells suppressed)",
+          columns: ["Country", "Customers"], rows: privacyRows,
+        }],
+        privacy: { minimumCellSize: MINIMUM_PRIVACY_CELL, suppressedCustomerCount: suppressedSmallCells },
+      };
+      description = `${totals.customerCount} new customers in the selected period; small country groups are suppressed.`;
+    } else {
+      sourceTables.push("activity_logs");
+      const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
+        eq(activityLogs.businessId, businessId), gte(activityLogs.createdAt, range.start), lt(activityLogs.createdAt, range.end),
+      ));
+      payload = {
+        schemaVersion: 1, metrics: { activityCount: totals.activityCount },
+        tables: [{ name: "Business activity summary", columns: ["Metric", "Count"], rows: [["Activity log entries", totals.activityCount]] }],
+      };
+      description = `${totals.activityCount} activity log entries in the selected period.`;
+    }
 
-  return row;
+    const sourceWatermarks: Record<string, string | null> = {
+      captureTime: capturedAt.toISOString(), isolation: "REPEATABLE READ",
+    };
+    if (sourceTables.includes("transactions")) {
+      const [watermark] = await tx.select({ value: max(transactions.createdAt) }).from(transactions).where(eq(transactions.businessId, businessId));
+      sourceWatermarks.transactions = watermark.value?.toISOString() ?? null;
+    }
+    if (sourceTables.includes("customers")) {
+      const [watermark] = await tx.select({ value: max(customers.createdAt) }).from(customers).where(eq(customers.businessId, businessId));
+      sourceWatermarks.customers = watermark.value?.toISOString() ?? null;
+    }
+    if (sourceTables.includes("activity_logs")) {
+      const [watermark] = await tx.select({ value: max(activityLogs.createdAt) }).from(activityLogs).where(eq(activityLogs.businessId, businessId));
+      sourceWatermarks.activity_logs = watermark.value?.toISOString() ?? null;
+    }
+
+    const [report] = await tx.insert(reports).values({
+      businessId, createdBy: input.actorUserId ?? null, filters,
+      name: REPORT_LABELS[input.type] ?? "Report", description,
+      type: input.type, status: "available", period: input.period,
+      generatedAt: capturedAt, downloadUrl: null,
+    }).returning();
+
+    const sourceCoverage = {
+      status: "complete", sourceTables, aggregateOnly: true,
+      personalDataIncluded: false, suppressedSmallCells,
+    };
+    const hashInput = JSON.stringify({
+      businessId, reportId: report.id, reportType: input.type, filters, timezone,
+      methodVersion: METHOD_VERSION, sourceCoverage, sourceWatermarks, payload,
+      generatedAt: capturedAt.toISOString(),
+    });
+    const contentHash = createHash("sha256").update(hashInput).digest("hex");
+    await tx.insert(reportSnapshots).values({
+      businessId, reportId: report.id, createdBy: input.actorUserId ?? null,
+      reportType: input.type, filters, timezone, methodVersion: METHOD_VERSION,
+      sourceCoverage, sourceWatermarks, payload, contentHash, createdAt: capturedAt,
+    });
+    return report;
+  });
 }

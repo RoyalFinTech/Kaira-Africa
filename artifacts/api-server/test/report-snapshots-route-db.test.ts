@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
+import type { Server } from "node:http";
+import { after, test } from "node:test";
+import express from "express";
+import { eq } from "drizzle-orm";
+import { businesses, db, pool, reportSnapshots, transactions, users } from "@workspace/db";
+import reportsRouter from "../src/routes/reports";
+import { errorHandler } from "../src/middlewares/error-handler";
+import { generateSessionToken, hashToken } from "../src/lib/tokens";
+import { createUserSession } from "../src/repositories/sessions";
+import { createBusinessForUser } from "../src/repositories/businesses";
+
+const enabled = process.env.KAIRA_DB_INTEGRATION_TESTS === "true";
+const userIds: string[] = [];
+let server: Server | null = null;
+let baseUrl = "";
+
+function phoneNumber() { return `87${randomInt(1_000_000, 9_999_999)}`; }
+async function createOwner() {
+  const [user] = await db.insert(users).values({
+    phoneCountryCode: "+220", phoneNumber: phoneNumber(), role: "owner",
+  }).returning({ id: users.id });
+  userIds.push(user.id);
+  const business = await createBusinessForUser(user.id, {
+    name: `CI report snapshots ${randomInt(100_000, 999_999)}`,
+    type: "small_business", industry: "retail", country: "The Gambia", city: "Banjul",
+  });
+  const token = generateSessionToken("usr");
+  await createUserSession({
+    userId: user.id, tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    userAgent: "kaira-report-snapshot-ci", ipAddress: "127.0.0.1",
+  });
+  return { user, business, token };
+}
+async function startServer() {
+  const app = express();
+  app.use(express.json());
+  app.use("/api", reportsRouter);
+  app.use(errorHandler);
+  server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((resolve, reject) => {
+    server!.once("listening", resolve);
+    server!.once("error", reject);
+  });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  baseUrl = `http://127.0.0.1:${address.port}`;
+}
+async function request(path: string, token: string, method: "GET" | "POST" = "GET", body?: unknown) {
+  return fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      Accept: "application/json", Authorization: `Bearer ${token}`,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+after(async () => {
+  try {
+    if (server) await new Promise<void>((resolve, reject) =>
+      server!.close(error => error ? reject(error) : resolve()));
+    for (const id of userIds) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
+    for (const id of userIds) await db.delete(businesses).where(eq(businesses.ownerId, id));
+    for (const id of userIds) await db.delete(users).where(eq(users.id, id));
+  } finally { await pool.end(); }
+});
+
+test("report snapshots are repeatable-read, immutable and business-scoped", {
+  skip: !enabled,
+}, async () => {
+  const owner = await createOwner();
+  const outsider = await createOwner();
+  const createdAt = new Date();
+  await db.insert(transactions).values([
+    {
+      businessId: owner.business.id, reference: `CI-REPORT-GMD-${owner.business.id}`,
+      amountMinor: 12500, currency: "GMD", type: "payment", status: "completed",
+      paymentMethod: "cash", createdAt,
+    },
+    {
+      businessId: owner.business.id, reference: `CI-REPORT-NGN-${owner.business.id}`,
+      amountMinor: 25000, currency: "NGN", type: "payment", status: "completed",
+      paymentMethod: "cash", createdAt,
+    },
+    {
+      businessId: outsider.business.id, reference: `CI-REPORT-OUT-${outsider.business.id}`,
+      amountMinor: 999999, currency: "USD", type: "payment", status: "completed",
+      paymentMethod: "cash", createdAt,
+    },
+  ]);
+  await startServer();
+  const generatedResponse = await request("/api/reports/generate", owner.token, "POST", { type: "revenue", period: "month" });
+  assert.equal(generatedResponse.status, 201);
+  const report = await generatedResponse.json() as { id: string };
+  const snapshotResponse = await request(`/api/reports/${report.id}/snapshot`, owner.token);
+  assert.equal(snapshotResponse.status, 200);
+  const snapshot = await snapshotResponse.json() as {
+    reportId: string; contentHash: string;
+    payload: { tables: Array<{ rows: unknown[][] }> };
+    sourceWatermarks: Record<string, unknown>;
+  };
+  assert.equal(snapshot.reportId, report.id);
+  assert.match(snapshot.contentHash, /^[a-f0-9]{64}$/);
+  const currencyRows = snapshot.payload.tables[0].rows;
+  assert.deepEqual(currencyRows, [["GMD", "12500", 1], ["NGN", "25000", 1]]);
+  assert.ok(snapshot.sourceWatermarks.transactions);
+  assert.doesNotMatch(JSON.stringify(snapshot.payload), /email|phone|firstName|lastName/i);
+
+  const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
+  assert.equal(outsiderResponse.status, 404);
+  await outsiderResponse.body?.cancel();
+
+  await assert.rejects(
+    db.update(reportSnapshots).set({ payload: { tampered: true } }).where(eq(reportSnapshots.reportId, report.id)),
+  );
+  await assert.rejects(
+    db.delete(reportSnapshots).where(eq(reportSnapshots.reportId, report.id)),
+  );
+
+  await db.insert(transactions).values({
+    businessId: owner.business.id, reference: `CI-REPORT-LATE-${owner.business.id}`,
+    amountMinor: 50000, currency: "GMD", type: "payment", status: "completed",
+    paymentMethod: "cash", createdAt: new Date(Date.now() + 1000),
+  });
+  const reread = await request(`/api/reports/${report.id}/snapshot`, owner.token);
+  assert.equal(reread.status, 200);
+  const unchanged = await reread.json() as { contentHash: string; payload: { tables: Array<{ rows: unknown[][] }> } };
+  assert.equal(unchanged.contentHash, snapshot.contentHash);
+  assert.deepEqual(unchanged.payload.tables[0].rows, currencyRows);
+
+  const unsupportedTeam = await request("/api/reports/generate", owner.token, "POST", { type: "team", period: "month" });
+  assert.equal(unsupportedTeam.status, 422);
+});
