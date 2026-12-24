@@ -934,3 +934,11 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - Temporary trade-off: a new account's phone ownership is not proven until SMS verification is restored. Do not describe the phone as verified. Review exact-head CI and migration tests before merge/deploy. Do not proceed to Phase 4 until PR #289 is validated and deployed.
 
 - PR #289 now also includes international phone support: Gambia is preselected, other countries are alphabetical, country selection controls calling code and national digit validation, and PIN login shares the same country picker. The list aligns with countries represented in the currency registry, including Sierra Leone, Nigeria, US and Canada. API normalization supports international E.164 identities while retaining the existing phone-country-code and phone-number unique index.
+
+
+## 2026-12-24 — Landscape WhatsApp social preview
+
+- User uploaded the generated 1200×630 landscape banner to the repository root as `kaira-africa-social-preview-1200x630-1.png` (main upload commit `8068f866af8a94658285b8af70c80eda06025cb8`).
+- The image is being promoted into the frontend public assets as `artifacts/kaira-africa/public/kaira-social-preview.png`; app logo/PWA assets remain unchanged.
+- Social metadata will point og:image, og:image:secure_url and twitter:image to `https://kaira-africa-frontend.onrender.com/kaira-social-preview.png`, with explicit 1200×630 dimensions and descriptive alt text.
+- Local PWA verifier and live branding smoke test now validate the exact landscape URL, PNG signature, and 1200×630 dimensions. Await exact-head CI and Render frontend deployment verification before declaring complete.
