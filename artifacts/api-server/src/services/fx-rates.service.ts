@@ -30,14 +30,14 @@ function parseRates(data:ProviderData,requiredCodes:string[],expectedDate?:strin
  if(data.base!=="USD"||!data.as_of||!data.rates)throw new HttpError(503,"fx_provider_invalid_response","The exchange-rate provider returned an invalid USD-base response.");
  if(expectedDate&&data.requested_date!==expectedDate)throw new HttpError(503,"fx_provider_invalid_dates","The exchange-rate provider returned a different historical date than requested.");
  const providerUpdatedAt=new Date(data.as_of),rateDate=expectedDate??data.as_of.slice(0,10);
- if(!Number.isFinite(providerUpdatedAt.getTime())||!/^\\d{4}-\\d{2}-\\d{2}$/.test(rateDate))throw new HttpError(503,"fx_provider_invalid_dates","The exchange-rate provider returned an invalid rate date.");
+ if(!Number.isFinite(providerUpdatedAt.getTime())||!/^\d{4}-\d{2}-\d{2}$/.test(rateDate))throw new HttpError(503,"fx_provider_invalid_dates","The exchange-rate provider returned an invalid rate date.");
  const rates:Record<string,number>={USD:1};
  for(const [code,value] of Object.entries(data.rates))if(/^[A-Z]{3}$/.test(code)&&Number.isFinite(value)&&value>0)rates[code]=value;
  const missing=requiredCodes.filter(code=>code!=="USD"&&(!Number.isFinite(rates[code])||rates[code]<=0));
  if(missing.length)throw new HttpError(404,"fx_rate_unavailable","The provider has no rate for: "+missing.join(", ")+". No partial conversion was applied.");
  const fallbackDates:Record<string,string>={};
  for(const [code,date] of Object.entries(data.fallback_dates??{})){
-  if(!/^[A-Z]{3}$/.test(code)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date>rateDate)throw new HttpError(503,"fx_provider_invalid_fallback","The exchange-rate provider returned invalid fallback-date metadata.");
+  if(!/^[A-Z]{3}$/.test(code)||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>rateDate)throw new HttpError(503,"fx_provider_invalid_fallback","The exchange-rate provider returned invalid fallback-date metadata.");
   fallbackDates[code]=date;
  }
  return{rateDate,rates,fallbackDates,providerUpdatedAt};

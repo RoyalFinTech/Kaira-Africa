@@ -47,7 +47,7 @@ export function FxConverterCard(){
     <p className="text-xs leading-5 text-muted-foreground">{quote.note}</p>
     {quote.attribution&&<a href={quote.attribution.url} target="_blank" rel="noreferrer" className="inline-block text-xs font-medium text-primary underline underline-offset-2">{quote.attribution.label}</a>}
    </div>}
-   <p className="text-xs leading-5 text-muted-foreground">Rates update daily. Historical snapshots begin when this service is deployed; Kaira will not invent earlier rates or silently replace a missing historical rate with today’s rate.</p>
+   <p className="text-xs leading-5 text-muted-foreground">Rates update daily. Historical rates are requested for the selected date. If a currency uses an earlier weekend or holiday rate, Kaira shows that currency’s actual source date. Some currencies have shorter history than others.</p>
   </CardContent>
  </Card>;
 }
