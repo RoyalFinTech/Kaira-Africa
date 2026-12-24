@@ -8,7 +8,8 @@ function exponentFor(currency:string):number {
 }
 export function toMinorUnits(amount:number,currency:string):number {
  if(!Number.isFinite(amount)) throw new Error("Amount must be finite.");
- const result=Math.round(amount*10**exponentFor(currency));
+ const scaled=amount*10**exponentFor(currency),result=Math.round(scaled);
+ if(Math.abs(scaled-result)>1e-7) throw new Error("Amount exceeds the supported minor-unit precision for "+currency.toUpperCase()+".");
  if(!Number.isSafeInteger(result)) throw new Error("Amount exceeds safe minor-unit precision.");
  return result;
 }
