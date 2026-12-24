@@ -203,10 +203,10 @@ export default function DataIntelligencePage() {
             <CardContent className="space-y-3 text-sm">
               <div className="rounded-lg bg-emerald-500/10 p-3">
                 <p className="font-medium text-foreground">Available now</p>
-                <p className="mt-1 text-muted-foreground">Phases 1–3: business intelligence, safe staged imports and advanced statistical analysis. Phase 4: read-only integrity checks, duplicate-candidate review, explicit transaction-to-ledger links, reconciliation status and immutable audit events.</p>
+                <p className="mt-1 text-muted-foreground">Business intelligence, safe staged imports and Advanced Statistical Analysis. Phase 4: read-only integrity checks, duplicate-candidate review, explicit transaction-to-ledger links, reconciliation status and immutable audit events.</p>
               </div>
               <div className="rounded-lg bg-muted p-3">
-                <p className="font-medium text-foreground">Next phase · Phase 5</p>
+                <p className="font-medium text-foreground">Current phase · Phase 5</p>
                 <p className="mt-1 text-muted-foreground">Reporting and intelligence: polished PDF/Excel reporting, interactive management charts and carefully qualified AI-assisted explanations and business recommendations.</p>
               </div>
               <p className="text-xs leading-5 text-muted-foreground">This dashboard is analytical and read-only. It does not edit transactions, certify accounts, or replace an independent audit.</p>
