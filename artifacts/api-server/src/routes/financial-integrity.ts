@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { db, transactions, dailyLedgerEntries } from "@workspace/db";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { buildFinancialIntegrityReport } from "../repositories/financial-integrity";
@@ -18,7 +18,7 @@ router.get(
       db.select({
         id: transactions.id,
         reference: transactions.reference,
-        amountMinor: transactions.amountMinor,
+        amountMinor: sql<string>`${transactions.amountMinor}::text`,
         currency: transactions.currency,
         type: transactions.type,
         status: transactions.status,
@@ -32,7 +32,7 @@ router.get(
         .limit(SCAN_LIMIT + 1),
       db.select({
         id: dailyLedgerEntries.id,
-        amountMinor: dailyLedgerEntries.amountMinor,
+        amountMinor: sql<string>`${dailyLedgerEntries.amountMinor}::text`,
         currency: dailyLedgerEntries.currency,
         description: dailyLedgerEntries.description,
         entryType: dailyLedgerEntries.entryType,
