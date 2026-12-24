@@ -438,7 +438,7 @@ router.post(
   async (req, res) => {
     const parsed = PinLoginBody.safeParse(req.body);
     if (!parsed.success) {
-      throw new BadRequestError("Enter a valid Gambian phone number and six-digit PIN.");
+      throw new BadRequestError("Enter a valid international phone number and six-digit PIN.");
     }
     const { phoneNumber, pin } = parsed.data;
     const { countryCode, number } = normalizeGambianPhone(phoneNumber);
@@ -500,7 +500,7 @@ router.post(
   rateLimit({ scope: "signup_no_otp_phone", windowMs: 60 * 60 * 1000, max: 3, keyFn: requestBodyKey("phoneNumber"), message: "Too many signup attempts for this number." }),
   async (req, res) => {
     const parsed = z.object({ phoneNumber: z.string().min(1).max(32) }).safeParse(req.body);
-    if (!parsed.success) throw new BadRequestError("Enter a valid Gambian phone number.");
+    if (!parsed.success) throw new BadRequestError("Enter a valid international phone number.");
     const { countryCode, number } = normalizeGambianPhone(parsed.data.phoneNumber);
     const existing = await getUserByPhone(countryCode, number);
     if (existing?.pinHash) throw new HttpError(409, "pin_login_required", "This number already has an account. Sign in with your six-digit PIN.");
