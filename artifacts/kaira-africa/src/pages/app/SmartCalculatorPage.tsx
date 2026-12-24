@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { Link } from 'wouter';
 
 type HistoryItem = { expression: string; result: number };
 
@@ -177,7 +178,14 @@ export default function SmartCalculatorPage() {
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Smart Calculator</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">Quick everyday maths and practical business calculations in one place.</p>
         </div>
-        <div className="flex rounded-xl border bg-card p-1">
+        <Link href="/currency-exchange" className="group flex flex-col gap-3 rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-card to-emerald-500/10 p-4 shadow-sm transition-colors hover:border-primary/50 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <span className="flex min-w-0 items-start gap-3">
+          <span className="rounded-xl bg-primary/10 p-3 text-primary"><ArrowLeftRight className="h-6 w-6" /></span>
+          <span className="min-w-0"><span className="block font-semibold text-foreground">Currency Exchange</span><span className="mt-1 block text-sm leading-5 text-muted-foreground">Convert GMD, SLE, NGN, CFA francs and global currencies with dated reference rates.</span></span>
+        </span>
+        <Button type="button" className="shrink-0">Open exchange calculator <ArrowLeftRight className="ml-2 h-4 w-4" /></Button>
+      </Link>
+      <div className="flex rounded-xl border bg-card p-1">
           <Button variant={mode === 'standard' ? 'default' : 'ghost'} onClick={() => setMode('standard')} className="flex-1 sm:flex-none"><Calculator className="mr-2 h-4 w-4" /> Standard</Button>
           <Button variant={mode === 'business' ? 'default' : 'ghost'} onClick={() => setMode('business')} className="flex-1 sm:flex-none"><ArrowLeftRight className="mr-2 h-4 w-4" /> Business</Button>
         </div>
