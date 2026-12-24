@@ -7,7 +7,7 @@ import { BadRequestError, NotFoundError } from "../lib/http-errors";
 import { fromMinorUnits, toMinorUnits } from "../lib/money";
 import { calculateSavingsBalanceMinor, canWithdrawFromSavingsPool } from "../lib/savings-ledger";
 import { dateInBusinessTimeZone } from "../lib/business-date";
-import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
+import { SUPPORTED_CURRENCY_CODES, CURRENCY_MINOR_UNIT_EXPONENTS } from "../lib/currencies";
 
 const router: IRouter = Router();
 const currencies = SUPPORTED_CURRENCY_CODES;
@@ -68,7 +68,7 @@ router.get("/savings/overview", requireUser, async (req,res) => {
   const totals = currencyRows.map(row => {
     const deposits=fromMinorUnits(Number(row.depositsMinor),row.currency);
     const withdrawals=fromMinorUnits(Number(row.withdrawalsMinor),row.currency);
-    return {currency:row.currency,deposits,withdrawals,balance:Number((deposits-withdrawals).toFixed(2))};
+    return {currency:row.currency,deposits,withdrawals,balance:Number((deposits-withdrawals).toFixed(CURRENCY_MINOR_UNIT_EXPONENTS[row.currency] ?? 2))};
   });
   res.json({goals:goals.map(g=>{
     const savedAmount=fromMinorUnits(goalTotals.get(g.id)??0,g.currency);
@@ -102,7 +102,7 @@ router.post("/savings/entries", requireUser, async(req,res)=>{
     if(goal.currency!==input.currency) throw new BadRequestError("The entry currency must match the selected goal. Use a separate goal for another currency.");
   }
   const amountMinor = toMinorUnits(input.amount,input.currency);
-  if (amountMinor <= 0) throw new BadRequestError("Amount must be at least 0.01 in the selected currency.");
+  if (amountMinor <= 0) throw new BadRequestError("Amount must be at least one minor unit in the selected currency.");
   let e: typeof savingsEntries.$inferSelect | undefined;
   if(input.entryType==="withdrawal"){
     // Unassigned entries form their own per-currency pool. They do not borrow
