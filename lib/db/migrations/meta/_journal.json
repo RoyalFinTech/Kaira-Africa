@@ -225,6 +225,13 @@
       "when": 1798119000000,
       "tag": "0031_fx_rate_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798119600000,
+      "tag": "0032_temporary_otp_free_signup",
+      "breakpoints": true
     }
   ]
 }
