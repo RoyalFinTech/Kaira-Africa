@@ -93,19 +93,34 @@ router.get("/admin/platform/overview", requireAdmin, async (_req, res) => {
     db.select({ value: count() }).from(businesses),
     db.select({ value: count() }).from(customers),
     db.select({ value: count() }).from(transactions),
-    db.select({ value: sql.raw("coalesce(sum(transactions.amount_minor), 0)") }).from(transactions).where(and(eq(transactions.type, "payment"), eq(transactions.status, "completed"))),
+    db.select({
+      currency: transactions.currency,
+      amountMinor: sql<string>`coalesce(sum(transactions.amount_minor), 0)`,
+    }).from(transactions).where(and(eq(transactions.type, "payment"), eq(transactions.status, "completed"))).groupBy(transactions.currency),
     db.select({ label: transactions.status, value: count() }).from(transactions).groupBy(transactions.status),
     db.select({ label: businesses.country, value: count() }).from(businesses).groupBy(businesses.country).orderBy(desc(count())),
-    db.select({ label: sql.raw("to_char(date_trunc('day', transactions.created_at), 'YYYY-MM-DD')"), value: sql.raw("coalesce(sum(case when transactions.type = 'payment' and transactions.status = 'completed' then transactions.amount_minor else 0 end), 0)") })
-      .from(transactions).where(gte(transactions.createdAt, since)).groupBy(sql.raw("date_trunc('day', transactions.created_at)")).orderBy(sql.raw("date_trunc('day', transactions.created_at)")),
+    db.select({
+      currency: transactions.currency,
+      label: sql<string>`to_char(date_trunc('day', transactions.created_at), 'YYYY-MM-DD')`,
+      value: sql<string>`coalesce(sum(case when transactions.type = 'payment' and transactions.status = 'completed' then transactions.amount_minor else 0 end), 0)`,
+    }).from(transactions).where(gte(transactions.createdAt, since))
+      .groupBy(transactions.currency, sql.raw("date_trunc('day', transactions.created_at)"))
+      .orderBy(sql.raw("date_trunc('day', transactions.created_at)")),
   ]);
   const userCount = results[0][0]?.value ?? 0, businessCount = results[1][0]?.value ?? 0, customerCount = results[2][0]?.value ?? 0;
-  const transactionCount = results[3][0]?.value ?? 0, revenue = results[4][0]?.value ?? 0;
+  const transactionCount = results[3][0]?.value ?? 0;
+  const trendGroups = new Map<string, Array<{label:string;value:number}>>();
+  for (const row of results[7]) {
+    const points = trendGroups.get(row.currency) ?? [];
+    points.push({label:String(row.label),value:fromMinorUnits(Number(row.value),row.currency)});
+    trendGroups.set(row.currency,points);
+  }
   res.json({
-    metrics: { users: Number(userCount), businesses: Number(businessCount), customers: Number(customerCount), transactions: Number(transactionCount), revenue: Number(revenue) / 100 },
+    metrics: { users: Number(userCount), businesses: Number(businessCount), customers: Number(customerCount), transactions: Number(transactionCount) },
+    revenueByCurrency: results[4].map((row) => ({currency:row.currency,amountMinor:String(row.amountMinor)})),
     transactionsByStatus: results[5].map((r) => ({ label: r.label, value: Number(r.value) })),
     businessesByCountry: results[6].map((r) => ({ label: r.label || "Unknown", value: Number(r.value) })),
-    revenueTrend: results[7].map((r) => ({ label: String(r.label), value: Number(r.value) / 100 })),
+    revenueTrendByCurrency: [...trendGroups.entries()].map(([currency,points])=>({currency,points})),
   });
 });
 
