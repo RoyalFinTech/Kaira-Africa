@@ -48,7 +48,6 @@ export default function PhoneAuthPage() {
 
   const onSubmit = async (data: PhoneForm) => {
     setFormError(null);
-    setIsSubmitting(true);
     const nationalNumber = selectedCountry.iso === 'GM' ? `${networkPrefix}${data.phone}` : data.phone;
     const lengthToValidate = selectedCountry.iso === 'GM' ? data.phone.length : nationalNumber.length;
     if (lengthToValidate < selectedCountry.min || lengthToValidate > selectedCountry.max) {
@@ -56,6 +55,7 @@ export default function PhoneAuthPage() {
       return;
     }
     const phoneNumber = `${selectedCountry.dial}${nationalNumber}`;
+    setIsSubmitting(true);
     try {
       const result = await apiRequestJson<{ token: string; isNewUser: boolean; phoneVerified: boolean }>('/auth/register-without-otp', {
         method: 'POST', body: JSON.stringify({ phoneNumber }),
@@ -64,6 +64,7 @@ export default function PhoneAuthPage() {
       sessionStorage.setItem('kaira_pending_phone', phoneNumber);
       sessionStorage.removeItem('kaira_dev_otp');
       localStorage.setItem('kaira_last_phone', phoneNumber);
+      localStorage.setItem('kaira_last_country_iso', selectedCountry.iso);
       setLocation(sessionStorage.getItem("kaira_pending_invitation_token") ? "/invite/accept" : "/login/name");
     } catch (error) {
       const candidate = error as { status?: number; message?: string; data?: { error?: { code?: string } } };
