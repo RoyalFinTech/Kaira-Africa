@@ -176,7 +176,7 @@ export const getAdminCrm = (page = 1, pageSize = 50) =>
   request<AdminCrmResponse>("/api/admin/platform/crm?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());
 export interface AdminInventoryRow {
   id: string; name: string; sku: string; businessName: string;
-  quantity: number; reorderLevel: number; inventoryValue: number;
+  quantity: number; reorderLevel: number; currency: string; inventoryValueMinor: string;
 }
 export interface AdminInventoryResponse {
   data: AdminInventoryRow[];
