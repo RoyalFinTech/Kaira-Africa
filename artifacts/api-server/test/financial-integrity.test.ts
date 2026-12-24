@@ -9,3 +9,35 @@ test("different customer, currency, amount, type, payment method or distant time
 test("currency totals remain separate and exact in integer minor units",()=>{const r=buildFinancialIntegrityReport([tx("a"),tx("b",{currency:"NGN",amountMinor:250})]as never,[{id:"l1",amountMinor:300,currency:"GMD",description:"sale",entryType:"sale",status:"recorded",createdAt:at(1)}]as never);assert.deepEqual(r.transactionTotalsByCurrency,[{currency:"GMD",amountMinor:"12500"},{currency:"NGN",amountMinor:"250"}]);assert.deepEqual(r.ledgerTotalsByCurrency,[{currency:"GMD",amountMinor:"300"}]);assert.equal(r.reconciliationStatus,"not_linked");assert.equal(r.safeguards.financialRecordsModified,false);});
 test("invalid amount and missing descriptions/references are surfaced as exceptions",()=>{const r=buildFinancialIntegrityReport([tx("a",{amountMinor:0}),tx("b",{reference:" "})]as never,[{id:"l1",amountMinor:-1,currency:"GMD",description:" ",entryType:"sale",status:"recorded",createdAt:at(1)}]as never);assert.equal(r.transactionExceptionCount,2);assert.equal(r.ledgerExceptionCount,1);});
 test("bounded scans explicitly disclose incomplete totals and cap candidate payloads",()=>{const rows=Array.from({length:40},(_,i)=>tx(String(i),{createdAt:at(i/2)}));const r=buildFinancialIntegrityReport(rows as never,[]as never,{transactionTruncated:true,ledgerTruncated:false,scanLimit:40});assert.equal(r.scanCoverage.totalsAreComplete,false);assert.equal(r.scanCoverage.transactionScanTruncated,true);assert.equal(r.duplicatePaymentCandidates.length,500);assert.equal(r.scanCoverage.duplicateCandidatesTruncated,true);});
+
+test("risk flags identify extreme amounts only with a sufficient same-currency/type baseline", () => {
+  const rows = Array.from({ length: 7 }, (_, i) =>
+    tx(`base-${i}`, { amountMinor: "100", customerId: `customer-${i}`, createdAt: at(i * 3) }),
+  );
+  rows.push(tx("outlier", { amountMinor: "10000", customerId: "customer-outlier", createdAt: at(30) }));
+  const r = buildFinancialIntegrityReport(rows as never, [] as never, undefined, at(0));
+  const flag = r.riskFlags.find(x => x.flagType === "extreme_amount_outlier");
+  assert.ok(flag);
+  assert.deepEqual(flag.sourceIds, ["outlier"]);
+  assert.equal(flag.amountMinor, "10000");
+  assert.equal(flag.reviewOnly, true);
+});
+
+test("high-frequency and future-dated transaction signals are review-only", () => {
+  const rows = Array.from({ length: 5 }, (_, i) =>
+    tx(`rapid-${i}`, { amountMinor: String(100 + i), createdAt: at(i / 12) }),
+  );
+  rows.push(tx("future", { amountMinor: "300", customerId: "future-customer", createdAt: at(2) }));
+  const r = buildFinancialIntegrityReport(rows as never, [] as never, undefined, at(0));
+  assert.ok(r.riskFlags.some(x => x.flagType === "high_frequency_customer"));
+  assert.ok(r.riskFlags.some(x => x.flagType === "future_dated_transaction" && x.sourceIds[0] === "future"));
+  assert.ok(r.riskFlags.every(x => x.reviewOnly));
+});
+
+test("risk flags avoid unstable small-sample amount conclusions", () => {
+  const rows = Array.from({ length: 7 }, (_, i) =>
+    tx(`small-${i}`, { amountMinor: i === 6 ? "100000" : "100", customerId: `customer-${i}` }),
+  );
+  const r = buildFinancialIntegrityReport(rows as never, [] as never, undefined, at(0));
+  assert.equal(r.riskFlags.some(x => x.flagType === "extreme_amount_outlier"), false);
+});
