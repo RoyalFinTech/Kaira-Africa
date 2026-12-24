@@ -8,7 +8,7 @@ import { motion } from 'framer-motion';
 import { Phone, ChevronRight, Users, Package, ChartNoAxesCombined, Sparkles, Headset, MapPin, MessageCircle } from 'lucide-react';
 import { KairaLogo } from '@/components/common/KairaLogo';
 import { RoyalFinTechCredit } from '@/components/common/RoyalFinTechCredit';
-import { GambiaFlag } from '@/components/common/GambiaFlag';
+import { PHONE_COUNTRIES, DEFAULT_PHONE_COUNTRY, type PhoneCountry } from '@/lib/phone-countries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -23,19 +23,16 @@ import { BRAND } from '@/lib/brand';
 import { apiRequestJson, setToken } from '@/lib/api-client';
 
 // Gambian mobile validation: selected operator prefix + 7 subscriber digits
-const phoneSchema = z.object({
-  phone: z
-    .string()
-    .min(1, 'Phone number is required')
-    .regex(/^\d{7}$/, 'Enter the 7 digits after the selected operator prefix'),
-});
+const phoneSchema = z.object({ phone: z.string().regex(/^\d{4,14}$/, 'Enter the digits of your national phone number') });
 
 type PhoneForm = z.infer<typeof phoneSchema>;
 
 export default function PhoneAuthPage() {
   const [, setLocation] = useLocation();
-  const [formError, setFormError] = useState<string | null>(null);\n  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const isInvitationSignIn = Boolean(sessionStorage.getItem("kaira_pending_invitation_token"));
+  const [selectedCountry, setSelectedCountry] = useState<PhoneCountry>(DEFAULT_PHONE_COUNTRY);
   const [networkPrefix, setNetworkPrefix] = useState('87');
   const networks = [
     { prefix: '87', name: 'Africell' },
@@ -51,7 +48,12 @@ export default function PhoneAuthPage() {
 
   const onSubmit = async (data: PhoneForm) => {
     setFormError(null);
-    const phoneNumber = `+220${networkPrefix}${data.phone}`;
+    const nationalNumber = selectedCountry.iso === 'GM' ? `${networkPrefix}${data.phone}` : data.phone;
+    if (nationalNumber.length < selectedCountry.min || nationalNumber.length > selectedCountry.max) {
+      setFormError(`Enter a ${selectedCountry.min === selectedCountry.max ? selectedCountry.min : `${selectedCountry.min}–${selectedCountry.max}`} digit ${selectedCountry.name} phone number.`);
+      return;
+    }
+    const phoneNumber = `${selectedCountry.dial}${nationalNumber}`;
     try {
       const result = await apiRequestJson<{ token: string; isNewUser: boolean; phoneVerified: boolean }>('/auth/register-without-otp', {
         method: 'POST', body: JSON.stringify({ phoneNumber }),
@@ -158,7 +160,7 @@ export default function PhoneAuthPage() {
 
           <div>
             <h2 className="font-display text-3xl font-bold text-white leading-tight mb-3">
-              <GambiaFlag width={30} height={20} className="mr-2 align-middle" /> Built for<br />The Gambia
+              <GambiaFlag width={30} height={20} className="mr-2 align-middle" /> Built for<br />Africa and the world
             </h2>
             <p className="text-sidebar-foreground/70 text-base leading-relaxed">
               {BRAND.tagline}
@@ -222,7 +224,7 @@ export default function PhoneAuthPage() {
               </p>
               {isInvitationSignIn && (
                 <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-primary" role="status">
-                  You are signing in to accept a team invitation. Use the Gambian phone number the invitation was sent to.
+                  You are signing in to accept a team invitation. Choose the country and enter the phone number the invitation was sent to.
                 </p>
               )}
             </div>
@@ -234,34 +236,37 @@ export default function PhoneAuthPage() {
                   name="phone"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Gambian Phone Number</FormLabel>
+                      <FormLabel>Phone Number</FormLabel>
                       <FormControl>
-                        <div className="flex">
-                          <div className="flex items-center gap-2 px-2 border border-r-0 border-input rounded-l-md bg-muted text-sm font-medium whitespace-nowrap">
-                            <GambiaFlag width={28} height={20} />
-                            <span className="text-muted-foreground">+220</span>
-                            <Select value={networkPrefix || 'none'} onValueChange={(value) => setNetworkPrefix(value === 'none' ? '' : value)}>
-                              <SelectTrigger className="h-9 w-[116px] border-0 bg-transparent px-1 font-bold focus:ring-0">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {networks.map((network) => (
-                                  <SelectItem key={network.prefix || 'none'} value={network.prefix || 'none'}>
-                                    {network.name} {network.prefix ? `(${network.prefix})` : '(7 digits)'}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <Input type="tel" inputMode="numeric" placeholder="*******" maxLength={7}
-                            className="rounded-l-none flex-1 tracking-[0.3em] font-semibold"
+                        <div className="flex min-w-0 gap-2">
+                          <Select value={selectedCountry.iso} onValueChange={(iso) => {
+                            const next = PHONE_COUNTRIES.find((country) => country.iso === iso);
+                            if (next) { setSelectedCountry(next); field.onChange(''); setFormError(null); }
+                          }}>
+                            <SelectTrigger aria-label="Country and calling code" className="h-11 w-[48%] min-w-0 shrink-0 px-2">
+                              <SelectValue>
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <span>{selectedCountry.flag}</span><span className="truncate">{selectedCountry.name}</span>
+                                  <span className="shrink-0 text-muted-foreground">{selectedCountry.dial}</span>
+                                </span>
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent className="max-h-72">
+                              {PHONE_COUNTRIES.map((country) => <SelectItem key={country.iso} value={country.iso}>
+                                <span className="inline-flex items-center gap-2"><span>{country.flag}</span><span>{country.name}</span><span className="text-muted-foreground">{country.dial}</span></span>
+                              </SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <Input type="tel" inputMode="numeric" placeholder={selectedCountry.iso === 'GM' ? '*******' : 'Phone digits'}
+                            maxLength={selectedCountry.iso === 'GM' ? 7 : selectedCountry.max}
+                            className="min-w-0 flex-1 tracking-wider font-semibold"
                             autoComplete="tel-national" autoFocus {...field}
-                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, 7))} />
+                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, selectedCountry.iso === 'GM' ? 7 : selectedCountry.max))} />
                         </div>
                       </FormControl>
                       <FormMessage />
                       <p className="text-xs text-muted-foreground mt-1">
-                        Select your network, then enter your 7-digit number. Gamtel uses its seven-digit number format.
+                        Gambia is preselected. Choose another country to automatically apply its calling code, then enter the national digits without the leading zero. For Gambia, include the mobile network prefix.
                       </p>
                     </FormItem>
                   )}
