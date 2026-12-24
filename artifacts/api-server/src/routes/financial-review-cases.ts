@@ -61,7 +61,7 @@ router.get(
         LIMIT 500`,
       [businessId, status ?? null],
     );
-    res.json({ cases: result.rows, limit: 500 });
+    return res.json({ cases: result.rows, limit: 500 });
   },
 );
 
@@ -252,7 +252,7 @@ router.get(
         LIMIT 500`,
       [businessId, req.params.caseId],
     );
-    res.json({ comments: result.rows, limit: 500 });
+    return res.json({ comments: result.rows, limit: 500 });
   },
 );
 
