@@ -211,6 +211,13 @@
       "when": 1796176000000,
       "tag": "0029_work_time_online_seconds",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798118400000,
+      "tag": "0030_safe_staged_data_imports",
+      "breakpoints": true
     }
   ]
 }

@@ -21,9 +21,9 @@ import workManagementRouter from "./work-management";
 import workNotesRouter from "./work-notes";
 import teamChatRouter from "./team-chat";
 import workTimeRouter from "./work-time";
+import dataImportsRouter from "./data-imports";
 
 const router: IRouter = Router();
-
 router.use(healthRouter);
 router.use(authRouter);
 router.use(businessesRouter);
@@ -46,5 +46,5 @@ router.use(workManagementRouter);
 router.use(workNotesRouter);
 router.use(teamChatRouter);
 router.use(workTimeRouter);
-
+router.use(dataImportsRouter);
 export default router;
