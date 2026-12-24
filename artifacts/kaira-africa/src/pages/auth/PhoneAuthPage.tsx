@@ -20,7 +20,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { BRAND } from '@/lib/brand';
-import { useRequestOtp } from '@workspace/api-client-react';
+import { apiRequestJson, setToken } from '@/lib/api-client';
 
 // Gambian mobile validation: selected operator prefix + 7 subscriber digits
 const phoneSchema = z.object({
@@ -64,40 +64,33 @@ export default function PhoneAuthPage() {
     defaultValues: { phone: '' },
   });
 
-  const requestOtp = useRequestOtp({
-    mutation: {
-      onSuccess: (data, variables) => {
-        sessionStorage.setItem('kaira_pending_phone', variables.data.phoneNumber);
-        // devOtp is only ever populated outside production (see the
-        // backend's RequestOtpResponse) — OTPPage reads this same key
-        // for its dev-mode banner.
-        if (data.devOtp) {
-          sessionStorage.setItem('kaira_dev_otp', data.devOtp);
-        } else {
-          sessionStorage.removeItem('kaira_dev_otp');
-        }
-        setLocation('/login/otp');
-      },
-      onError: (error) => {
-        if (isPinLoginRequired(error)) {
-          // This is a known returning-user path, not an OTP failure. Remember only
-          // the phone number and take the user directly to PIN entry—never store a PIN.
-          const phoneNumber = `+220${networkPrefix}${form.getValues("phone")}`;
-          sessionStorage.setItem("kaira_pending_phone", phoneNumber);
-          localStorage.setItem("kaira_last_phone", phoneNumber);
-          sessionStorage.removeItem("kaira_dev_otp");
-          setFormError(null);
-          setLocation("/login/pin");
-          return;
-        }
-        setFormError(error.message || "Kaira Africa could not start sign-in. Please check your connection and try again.");
-      },
-    },
-  });
-
-  const onSubmit = (data: PhoneForm) => {
+  const onSubmit = async (data: PhoneForm) => {
     setFormError(null);
-    requestOtp.mutate({ data: { phoneNumber: `+220${networkPrefix}${data.phone}` } });
+    const phoneNumber = `+220${networkPrefix}${data.phone}`;
+    try {
+      const result = await apiRequestJson<{ token: string; isNewUser: boolean; phoneVerified: boolean }>('/auth/register-without-otp', {
+        method: 'POST', body: JSON.stringify({ phoneNumber }),
+      });
+      setToken(result.token);
+      sessionStorage.setItem('kaira_pending_phone', phoneNumber);
+      sessionStorage.removeItem('kaira_dev_otp');
+      localStorage.setItem('kaira_last_phone', phoneNumber);
+      setLocation(sessionStorage.getItem("kaira_pending_invitation_token") ? "/invite/accept" : "/login/name");
+    } catch (error) {
+      const candidate = error as { status?: number; message?: string; data?: { error?: { code?: string } } };
+      const code = candidate.data?.error?.code;
+      if (candidate.status === 409 && code === 'pin_login_required') {
+        sessionStorage.setItem('kaira_pending_phone', phoneNumber);
+        localStorage.setItem('kaira_last_phone', phoneNumber);
+        setLocation('/login/pin');
+        return;
+      }
+      if (candidate.status === 409 && code === 'otp_recovery_required') {
+        setFormError('This number already has an account but no PIN is configured. Use existing account recovery or contact Kaira support. A new account cannot be created with an existing number.');
+        return;
+      }
+      setFormError(candidate.message || 'Kaira Africa could not complete registration. Please check your connection and try again.');
+    }
   };
 
   return (
@@ -216,7 +209,7 @@ export default function PhoneAuthPage() {
                 <div className="h-1.5 w-8 rounded-full bg-muted" />
                 <div className="h-1.5 w-8 rounded-full bg-muted" />
               </div>
-              <span className="text-xs text-muted-foreground ml-1">Step 1 of 3</span>
+              <span className="text-xs text-muted-foreground ml-1">Step 1 of 2</span>
             </div>
 
             <div className="mb-6 sm:mb-8">
@@ -227,7 +220,7 @@ export default function PhoneAuthPage() {
                 Enter your phone number
               </h1>
               <p className="text-muted-foreground text-sm">
-                We'll send a verification code to confirm your identity.
+                Create a new account with your number, then set a secure PIN. Phone ownership remains unverified until SMS verification is restored.
               </p>
               {isInvitationSignIn && (
                 <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-primary" role="status">
