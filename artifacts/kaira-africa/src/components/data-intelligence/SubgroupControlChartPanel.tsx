@@ -1,0 +1,39 @@
+import { useMemo, useState } from "react";
+import { Activity, Calculator } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { calculateSubgroupChart, parseSubgroups } from "./subgroup-control-chart";
+import type { SubgroupChartResult } from "./subgroup-control-chart";
+
+const initial="S1: 12, 14, 13, 15; S2: 13, 15, 14, 16; S3: 12, 13, 14, 15; S4: 14, 15, 16, 15; S5: 13, 14, 15, 14; S6: 14, 16, 15, 17; S7: 13, 14, 13, 15; S8: 12, 14, 13, 14";
+const fmt=(value:number)=>value.toLocaleString(undefined,{maximumFractionDigits:4});
+function Chart({title,data,center,warning,control,seriesKey}:{title:string;data:Array<Record<string,string|number>>;center:number;warning:{lower:number;upper:number};control:{lower:number;upper:number};seriesKey:string}){
+ return <div className="space-y-2"><h4 className="text-sm font-semibold">{title}</h4><div className="h-[280px] w-full rounded-lg border p-2" role="img" aria-label={title+" subgroup control chart"}><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{top:16,right:24,left:8,bottom:8}}><CartesianGrid strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" tick={{fontSize:11}}/><YAxis tick={{fontSize:11}}/><Tooltip/><ReferenceLine y={control.upper} stroke="#dc2626" strokeDasharray="5 3" label="UCL"/><ReferenceLine y={warning.upper} stroke="#d97706" strokeDasharray="3 3" label="UWL"/><ReferenceLine y={center} stroke="#2563eb" label="CL"/><ReferenceLine y={warning.lower} stroke="#d97706" strokeDasharray="3 3" label="LWL"/><ReferenceLine y={control.lower} stroke="#dc2626" strokeDasharray="5 3" label="LCL"/><Line type="linear" dataKey={seriesKey} name={title} stroke="hsl(var(--primary))" strokeWidth={2} dot={{r:4}}/></LineChart></ResponsiveContainer></div><div className="grid gap-2 sm:grid-cols-5 text-xs"><p>CL: <strong>{fmt(center)}</strong></p><p>UWL: <strong>{fmt(warning.upper)}</strong></p><p>LWL: <strong>{fmt(warning.lower)}</strong></p><p>UCL: <strong>{fmt(control.upper)}</strong></p><p>LCL: <strong>{fmt(control.lower)}</strong></p></div></div>;
+}
+export function SubgroupControlChartPanel(){
+ const [kind,setKind]=useState<"xbar-r"|"xbar-s">("xbar-r");
+ const [raw,setRaw]=useState(initial);
+ const [result,setResult]=useState<SubgroupChartResult|null>(null);
+ const [error,setError]=useState("");
+ const groups=useMemo(()=>parseSubgroups(raw),[raw]);
+ const calculate=()=>{setError("");try{setResult(calculateSubgroupChart(groups,kind));}catch(e){setResult(null);setError(e instanceof Error?e.message:"Unable to calculate subgroup chart.");}};
+ return <Card className="border-primary/20">
+  <CardHeader><CardTitle className="flex items-center gap-2"><Activity className="h-5 w-5 text-primary"/> Subgroup control charts</CardTitle><CardDescription>Use repeated measurements collected under comparable conditions within each subgroup. Enter 8–100 equal-sized subgroups, with 2–10 observations in each.</CardDescription></CardHeader>
+  <CardContent className="space-y-4">
+   <div className="flex flex-wrap gap-2"><Button size="sm" variant={kind==="xbar-r"?"default":"outline"} onClick={()=>{setKind("xbar-r");setResult(null);}}>X-bar/R</Button><Button size="sm" variant={kind==="xbar-s"?"default":"outline"} onClick={()=>{setKind("xbar-s");setResult(null);}}>X-bar/S</Button></div>
+   <label className="grid gap-1 text-sm"><span className="text-muted-foreground">Subgroup data — separate groups with semicolons; use label: value, value, value</span><textarea rows={5} value={raw} onChange={e=>{setRaw(e.target.value);setResult(null);}} className="w-full rounded-md border bg-background p-3 font-mono text-xs" placeholder="Shift 1: 12, 14, 13, 15; Shift 2: 13, 15, 14, 16"/></label>
+   <p className="text-xs text-muted-foreground">Detected {groups.length} subgroups. The subgroup size must be consistent. Keep each subgroup rationally sampled over a short, comparable time window.</p>
+   <Button size="sm" onClick={calculate}><Calculator className="mr-2 h-4 w-4"/>Calculate {kind==="xbar-r"?"X-bar/R":"X-bar/S"} charts</Button>
+   {error&&<p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+   {result&&<div className="space-y-4">
+    <div className="grid gap-2 sm:grid-cols-3"><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Subgroup size</p><p className="font-semibold">{result.subgroupSize}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Subgroups</p><p className="font-semibold">{result.points.length}</p></div><div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Within-subgroup sigma estimate</p><p className="font-semibold tabular-nums">{fmt(result.sigmaEstimate)}</p></div></div>
+    <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[560px] text-sm"><thead className="bg-muted/60"><tr><th className="px-3 py-2 text-left">Subgroup</th><th className="px-3 py-2 text-right">Mean</th><th className="px-3 py-2 text-right">{kind==="xbar-r"?"Range":"Sample SD"}</th></tr></thead><tbody>{result.points.map((point,index)=><tr key={point.label+"-"+index} className="border-t"><td className="px-3 py-2">{point.label}</td><td className="px-3 py-2 text-right tabular-nums">{fmt(point.mean)}</td><td className="px-3 py-2 text-right tabular-nums">{fmt(point.dispersion)}</td></tr>)}</tbody></table></div>
+    <Chart title="X-bar chart" data={result.points.map(p=>({label:p.label,value:p.mean}))} center={result.meanLimits.center} warning={result.meanLimits.warning} control={result.meanLimits.control} seriesKey="value"/>
+    <Chart title={kind==="xbar-r"?"R chart":"S chart"} data={result.points.map(p=>({label:p.label,value:p.dispersion}))} center={result.dispersionLimits.center} warning={result.dispersionLimits.warning} control={result.dispersionLimits.control} seriesKey="value"/>
+    <div className="rounded-lg border p-3"><h4 className="mb-2 text-sm font-semibold">Signal review</h4>{result.signals.length?<ul className="space-y-2 text-sm">{result.signals.map((item,index)=><li key={item.chart+item.signal.rule+index} className="rounded-md bg-amber-500/5 p-2"><strong>{item.chart} · {item.signal.rule}</strong><p className="text-xs text-muted-foreground">Subgroups {item.signal.indices.join(", ")}. {item.signal.message}</p></li>)}</ul>:<p className="text-sm text-muted-foreground">No implemented control-limit or supplementary run-rule signals were detected. Continue monitoring; absence of a signal does not prove process stability.</p>}</div>
+    <p className="text-xs text-muted-foreground">{result.method} Warning limits use an approximate two-sigma calculation. Limits assume independent, representative rational subgroups and an adequately stable process. Signals are prompts for investigation, not proof of assignable causes.</p>
+   </div>}
+  </CardContent>
+ </Card>;
+}

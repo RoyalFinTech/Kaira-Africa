@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StatisticalProcessControlPanel } from "./StatisticalProcessControlPanel";
 import { StatisticalCalculatorToolkit } from "./StatisticalCalculatorToolkit";
 import { AdvancedStatisticalMethods } from "./AdvancedStatisticalMethods";
+import { SubgroupControlChartPanel } from "./SubgroupControlChartPanel";
 
 type Forecast = { periodsAhead:number; value:number; lower95:number|null; upper95:number|null };
 type Analysis = {
@@ -71,6 +72,7 @@ export function StatisticalAnalysisPanel() {
   };
 
   return <section className="space-y-4" aria-labelledby="statistical-analysis-heading">\n    <StatisticalProcessControlPanel />
+    <SubgroupControlChartPanel />
     <StatisticalCalculatorToolkit />
     <AdvancedStatisticalMethods />
     <div className="flex flex-wrap items-end justify-between gap-3">
