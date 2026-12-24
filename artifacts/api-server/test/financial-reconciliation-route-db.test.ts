@@ -133,6 +133,11 @@ test("explicit reconciliation links are exact, tenant-scoped, reversible and aud
   });
   assert.equal(second.status, 201);
 
+  await assert.rejects(
+    pool.query("DELETE FROM businesses WHERE id = $1", [owner.business.id]),
+    /Reverse active reconciliation links before deleting this business/i,
+  );
+
   const crossTenant = await request("links", owner.token, "POST", {
     transactionId: tx.id, ledgerEntryId: foreignLedger.id, amountMinor: "100", reason: "Cross tenant attempt",
   });

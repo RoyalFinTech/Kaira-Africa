@@ -179,3 +179,25 @@ DROP TRIGGER IF EXISTS financial_reconciliation_links_protected ON financial_rec
 CREATE TRIGGER financial_reconciliation_links_protected
   BEFORE UPDATE OR DELETE ON financial_reconciliation_links
   FOR EACH ROW EXECUTE FUNCTION protect_financial_reconciliation_link();
+
+-- A business deletion must not cascade away any still-active allocation.
+CREATE OR REPLACE FUNCTION prevent_business_delete_with_active_reconciliation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM financial_reconciliation_links
+     WHERE business_id = OLD.id AND reversed_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Reverse active reconciliation links before deleting this business'
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN OLD;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS businesses_reconciliation_delete_guard ON businesses;
+CREATE TRIGGER businesses_reconciliation_delete_guard
+  BEFORE DELETE ON businesses
+  FOR EACH ROW EXECUTE FUNCTION prevent_business_delete_with_active_reconciliation();
