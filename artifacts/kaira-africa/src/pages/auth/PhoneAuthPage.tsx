@@ -48,8 +48,10 @@ export default function PhoneAuthPage() {
 
   const onSubmit = async (data: PhoneForm) => {
     setFormError(null);
+    setIsSubmitting(true);
     const nationalNumber = selectedCountry.iso === 'GM' ? `${networkPrefix}${data.phone}` : data.phone;
-    if (nationalNumber.length < selectedCountry.min || nationalNumber.length > selectedCountry.max) {
+    const lengthToValidate = selectedCountry.iso === 'GM' ? data.phone.length : nationalNumber.length;
+    if (lengthToValidate < selectedCountry.min || lengthToValidate > selectedCountry.max) {
       setFormError(`Enter a ${selectedCountry.min === selectedCountry.max ? selectedCountry.min : `${selectedCountry.min}–${selectedCountry.max}`} digit ${selectedCountry.name} phone number.`);
       return;
     }
@@ -257,6 +259,12 @@ export default function PhoneAuthPage() {
                               </SelectItem>)}
                             </SelectContent>
                           </Select>
+                          {selectedCountry.iso === 'GM' && (
+                            <Select value={networkPrefix || 'none'} onValueChange={(value) => setNetworkPrefix(value === 'none' ? '' : value)}>
+                              <SelectTrigger aria-label="Gambian mobile network prefix" className="h-11 w-[112px] shrink-0 px-2"><SelectValue /></SelectTrigger>
+                              <SelectContent>{networks.map((network) => <SelectItem key={network.prefix || 'none'} value={network.prefix || 'none'}>{network.name} {network.prefix ? `(${network.prefix})` : '(7 digits)'}</SelectItem>)}</SelectContent>
+                            </Select>
+                          )}
                           <Input type="tel" inputMode="numeric" placeholder={selectedCountry.iso === 'GM' ? '*******' : 'Phone digits'}
                             maxLength={selectedCountry.iso === 'GM' ? 7 : selectedCountry.max}
                             className="min-w-0 flex-1 tracking-wider font-semibold"
@@ -266,7 +274,7 @@ export default function PhoneAuthPage() {
                       </FormControl>
                       <FormMessage />
                       <p className="text-xs text-muted-foreground mt-1">
-                        Gambia is preselected. Choose another country to automatically apply its calling code, then enter the national digits without the leading zero. For Gambia, include the mobile network prefix.
+                        Gambia is preselected. Choose another country to apply its calling code, then enter the national digits without the leading zero. For Gambia, choose your mobile network and enter the seven subscriber digits.
                       </p>
                     </FormItem>
                   )}
