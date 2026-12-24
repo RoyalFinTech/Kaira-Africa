@@ -1,6 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
 import { db, fxRateSnapshots, type FxRateSnapshot } from "@workspace/db";
-import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
 import { HttpError } from "../lib/http-errors";
 import { logger } from "../lib/logger";
 import { crossRate, convertFxAmount } from "../lib/fx-conversion";
@@ -8,17 +7,10 @@ import { crossRate, convertFxAmount } from "../lib/fx-conversion";
 const PROVIDER = "exchangerates.dev";
 const PROVIDER_BASE_URL = "https://api.exchangerates.dev";
 const MAX_STALE_MS = 36 * 60 * 60 * 1000;
-type ProviderData = {
- base?:string; as_of?:string; requested_date?:string;
- rates?:Record<string,number>; fallback_dates?:Record<string,string>;
-};
+type ProviderData = {base?:string;as_of?:string;requested_date?:string;rates?:Record<string,number>;fallback_dates?:Record<string,string>};
 type ProviderPayload = {success?:boolean;data?:ProviderData;error?:{code?:string;message?:string}};
-export type FxSnapshotData = {
- rateDate:string; rates:Record<string,number>; fallbackDates:Record<string,string>;
- provider:string; providerUpdatedAt:Date; fetchedAt:Date; nextUpdateAt:Date;
-};
+export type FxSnapshotData = {rateDate:string;rates:Record<string,number>;fallbackDates:Record<string,string>;provider:string;providerUpdatedAt:Date;fetchedAt:Date;nextUpdateAt:Date};
 export type FxSnapshotResult = {snapshot:FxSnapshotData;stale:boolean};
-
 function apiKey():string {
  const key=process.env.EXCHANGERATES_API_KEY?.trim();
  if(!key)throw new HttpError(503,"fx_provider_not_configured","Exchange rates are not activated yet. Add EXCHANGERATES_API_KEY to the Kaira Africa API service environment in Render.");
@@ -36,12 +28,13 @@ async function providerGet(path:string):Promise<ProviderPayload> {
 }
 function parseRates(data:ProviderData,requiredCodes:string[],expectedDate?:string) {
  if(data.base!=="USD"||!data.as_of||!data.rates)throw new HttpError(503,"fx_provider_invalid_response","The exchange-rate provider returned an invalid USD-base response.");
+ if(expectedDate&&data.requested_date!==expectedDate)throw new HttpError(503,"fx_provider_invalid_dates","The exchange-rate provider returned a different historical date than requested.");
  const providerUpdatedAt=new Date(data.as_of),rateDate=expectedDate??data.as_of.slice(0,10);
  if(!Number.isFinite(providerUpdatedAt.getTime())||!/^\\d{4}-\\d{2}-\\d{2}$/.test(rateDate))throw new HttpError(503,"fx_provider_invalid_dates","The exchange-rate provider returned an invalid rate date.");
  const rates:Record<string,number>={USD:1};
  for(const [code,value] of Object.entries(data.rates))if(/^[A-Z]{3}$/.test(code)&&Number.isFinite(value)&&value>0)rates[code]=value;
  const missing=requiredCodes.filter(code=>code!=="USD"&&(!Number.isFinite(rates[code])||rates[code]<=0));
- if(missing.length)throw new HttpError(503,"fx_currency_coverage_incomplete","The FX provider has no rate for: "+missing.join(", ")+". No partial conversion was applied.");
+ if(missing.length)throw new HttpError(404,"fx_rate_unavailable","The provider has no rate for: "+missing.join(", ")+". No partial conversion was applied.");
  const fallbackDates:Record<string,string>={};
  for(const [code,date] of Object.entries(data.fallback_dates??{})){
   if(!/^[A-Z]{3}$/.test(code)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||date>rateDate)throw new HttpError(503,"fx_provider_invalid_fallback","The exchange-rate provider returned invalid fallback-date metadata.");
@@ -54,7 +47,7 @@ function fromDb(row:FxRateSnapshot):FxSnapshotData {
 }
 async function fetchLatestSnapshot():Promise<FxRateSnapshot> {
  const payload=await providerGet("/v1/rates/latest/USD");
- const parsed=parseRates(payload.data!,[...SUPPORTED_CURRENCY_CODES]);
+ const parsed=parseRates(payload.data!,["USD"]);
  const nextUpdateAt=new Date(Date.parse(parsed.rateDate+"T00:00:00.000Z")+24*60*60*1000);
  await db.insert(fxRateSnapshots).values({baseCurrency:"USD",rateDate:parsed.rateDate,rates:parsed.rates,fallbackDates:parsed.fallbackDates,provider:PROVIDER,providerUpdatedAt:parsed.providerUpdatedAt,nextUpdateAt})
   .onConflictDoNothing({target:[fxRateSnapshots.baseCurrency,fxRateSnapshots.rateDate]});
@@ -63,17 +56,16 @@ async function fetchLatestSnapshot():Promise<FxRateSnapshot> {
  return saved;
 }
 async function latestStored():Promise<FxRateSnapshot|undefined> {
- const [row]=await db.select().from(fxRateSnapshots).where(eq(fxRateSnapshots.baseCurrency,"USD"))
-  .orderBy(desc(fxRateSnapshots.rateDate),desc(fxRateSnapshots.fetchedAt)).limit(1);
+ const [row]=await db.select().from(fxRateSnapshots).where(eq(fxRateSnapshots.baseCurrency,"USD")).orderBy(desc(fxRateSnapshots.rateDate),desc(fxRateSnapshots.fetchedAt)).limit(1);
  return row;
 }
 export async function getLatestFxSnapshot():Promise<FxSnapshotResult> {
  const existing=await latestStored(),now=Date.now();
- const hasFullCoverage=!!existing&&SUPPORTED_CURRENCY_CODES.every(code=>code==="USD"||(Number.isFinite(existing.rates[code])&&existing.rates[code]>0));
- if(existing&&hasFullCoverage&&existing.nextUpdateAt.getTime()>now)return{snapshot:fromDb(existing),stale:false};
+ const hasUsableRates=!!existing&&existing.rates.USD===1&&Object.keys(existing.rates).length>1;
+ if(existing&&hasUsableRates&&existing.nextUpdateAt.getTime()>now)return{snapshot:fromDb(existing),stale:false};
  try{return{snapshot:fromDb(await fetchLatestSnapshot()),stale:false};}
  catch(error){
-  if(existing&&hasFullCoverage&&now-existing.fetchedAt.getTime()<=MAX_STALE_MS)return{snapshot:fromDb(existing),stale:true};
+  if(existing&&hasUsableRates&&now-existing.fetchedAt.getTime()<=MAX_STALE_MS)return{snapshot:fromDb(existing),stale:true};
   if(error instanceof HttpError)throw error;
   throw new HttpError(503,"fx_rates_unavailable","Current exchange rates are unavailable. No conversion was performed.");
  }

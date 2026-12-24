@@ -12,13 +12,14 @@ export function FxConverterCard(){
  const [amount,setAmount]=useState("100");
  const [from,setFrom]=useState("GMD");
  const [to,setTo]=useState("XOF");
+ const [date,setDate]=useState("");
  const [quote,setQuote]=useState<Quote|null>(null);
  const [loading,setLoading]=useState(false);
  const [error,setError]=useState<string|null>(null);
  const convert=async()=>{
   setLoading(true);setError(null);setQuote(null);
   try{
-   const query=new URLSearchParams({amount,from,to});
+   const query=new URLSearchParams({amount,from,to,...(date?{date}:{})});
    const result=await apiRequestJson<Quote>("/fx/convert?"+query.toString());
    setQuote(result);
   }catch(e){setError(e instanceof Error?e.message:"The conversion could not be completed. No rate was applied.");}
@@ -32,6 +33,7 @@ export function FxConverterCard(){
     <div className="space-y-1.5"><p className="text-sm font-medium">From</p><CurrencyPicker value={from} onValueChange={setFrom} options={TRANSACTION_CURRENCIES} ariaLabel="Convert from currency"/></div>
     <div className="space-y-1.5"><p className="text-sm font-medium">To</p><CurrencyPicker value={to} onValueChange={setTo} options={TRANSACTION_CURRENCIES} ariaLabel="Convert to currency"/></div>
    </div>
+   <label className="block max-w-xs space-y-1.5 text-sm"><span className="font-medium">Historical date (optional)</span><Input type="date" min="1980-01-02" max={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} aria-label="Historical exchange rate date"/></label>
    <Button type="button" onClick={()=>void convert()} disabled={loading||!amount||Number(amount)<=0}><RefreshCw className={"mr-2 h-4 w-4 "+(loading?"animate-spin":"")}/>{loading?"Getting rate…":"Convert amount"}</Button>
    {error&&<div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
    {quote&&<div aria-live="polite" className="rounded-xl border bg-muted/40 p-4 space-y-2">
@@ -40,6 +42,7 @@ export function FxConverterCard(){
     <p className="text-sm text-muted-foreground">{money(quote.amount,quote.currency)} · Rate: 1 {quote.currency} = {quote.rate.toLocaleString(undefined,{maximumSignificantDigits:10})} {quote.currencyTo}</p>
     <p className="text-xs text-muted-foreground">Source rate dates: {quote.currency} {quote.sourceRateDate} · {quote.currencyTo} {quote.targetRateDate}</p>
     <p className="text-xs text-muted-foreground">Rate date: {quote.rateDate}{quote.providerUpdatedAt?" · Provider updated: "+new Date(quote.providerUpdatedAt).toLocaleString():""}</p>
+    <p className="text-xs text-muted-foreground">Source rate dates: {quote.currency} {quote.sourceRateDate} · {quote.currencyTo} {quote.targetRateDate}</p>
     {quote.stale&&<p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-300"><AlertTriangle className="h-4 w-4"/>Cached rate is stale. Treat this estimate with caution.</p>}
     <p className="text-xs leading-5 text-muted-foreground">{quote.note}</p>
     {quote.attribution&&<a href={quote.attribution.url} target="_blank" rel="noreferrer" className="inline-block text-xs font-medium text-primary underline underline-offset-2">{quote.attribution.label}</a>}
