@@ -20,10 +20,10 @@ router.get("/analytics/statistical-analysis",requireUser,async(req,res)=>{
  const requestedStart=String(req.query.startDate??""),requestedEnd=String(req.query.endDate??"");
  if(Boolean(requestedStart)!==Boolean(requestedEnd)){res.status(400).json({error:"Provide both startDate and endDate, or neither."});return;}
  let startDate=requestedStart,endDate=requestedEnd;
- if(!startDate){endDate=today;const d=new Date(today+"T00:00:00.000Z");d.setUTCMonth(d.getUTCMonth()-months+1);startDate=d.toISOString().slice(0,10);}
+ if(!startDate){endDate=today;const d=new Date(today.slice(0,7)+"-01T00:00:00.000Z");d.setUTCMonth(d.getUTCMonth()-months+1);startDate=d.toISOString().slice(0,10);}
  let start:Date,end:Date;
  try{start=localMidnightToUtc(startDate,timezone);end=localMidnightToUtc(addCalendarDays(endDate,1),timezone);}catch(error){res.status(400).json({error:error instanceof Error?error.message:"Invalid date range."});return;}
- if(start>=end){res.status(400).json({error:"endDate must be on or after startDate."});return;}
+ if(start>=end){res.status(400).json({error:"endDate must be on or after startDate."});return;}\n if(end.getTime()-start.getTime()>366*5*24*60*60*1000){res.status(400).json({error:"Statistical analysis date ranges are limited to five years."});return;}
  const endDateInclusive=endDate;
  const monthBucket=sql`date_trunc('month', ${transactions.createdAt} AT TIME ZONE ${timezone})`;
  const duplicateEmailGroups=db.select({groupSize:sql<number>`count(*)`.as("group_size")}).from(customers).where(and(eq(customers.businessId,businessId),sql`nullif(trim(${customers.email}),'') is not null`)).groupBy(sql`lower(trim(${customers.email}))`).having(sql`count(*) > 1`).as("duplicate_email_groups");
