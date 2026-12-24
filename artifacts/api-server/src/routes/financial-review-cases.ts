@@ -6,13 +6,22 @@ import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
 const uuidSchema = z.string().uuid();
+const evidenceReferenceSchema = z.object({
+  kind: z.string().trim().min(1).max(64),
+  reference: z.string().trim().min(1).max(500).refine(value => {
+    const parts = value.split("://");
+    return parts.length === 2 &&
+      ["evidence", "storage", "document"].includes(parts[0]) &&
+      /^[A-Za-z0-9._/-]+$/.test(parts[1]);
+  }),
+});
 const createCaseSchema = z.object({
   caseType: z.enum(["transaction_integrity", "ledger_integrity", "duplicate_candidate", "reconciliation_difference", "risk_flag"]),
   severity: z.enum(["low", "medium", "high", "critical"]),
   title: z.string().trim().min(3).max(200),
   description: z.string().trim().min(3).max(4000),
   sourceIds: z.array(uuidSchema).min(1).max(10),
-  evidence: z.array(z.record(z.string(), z.unknown())).max(50).default([]),
+  evidence: z.array(evidenceReferenceSchema).max(50).default([]),
 });
 const updateCaseSchema = z.object({
   assignedTo: uuidSchema.nullable().optional(),
@@ -20,7 +29,7 @@ const updateCaseSchema = z.object({
 }).refine(value => Object.keys(value).length > 0, "Provide a case assignment or status change.");
 const commentSchema = z.object({
   comment: z.string().trim().min(1).max(4000),
-  evidence: z.array(z.record(z.string(), z.unknown())).max(50).default([]),
+  evidence: z.array(evidenceReferenceSchema).max(50).default([]),
 });
 const resolveSchema = z.object({
   decision: z.enum(["resolved", "dismissed"]),
@@ -69,7 +78,8 @@ router.post(
     const [txRows, ledgerRows] = await Promise.all([
       pool.query(
         `SELECT id, reference, amount_minor::text AS "amountMinor", currency,
-                type, status, created_at AS "createdAt"
+                type, status, customer_id AS "customerId", payment_method AS "paymentMethod",
+                created_at AS "createdAt"
            FROM transactions WHERE business_id = $1 AND id = ANY($2::uuid[])`,
         [businessId, ids],
       ),
@@ -86,6 +96,27 @@ router.post(
     ];
     if (sourceRefs.length !== ids.length || new Set(sourceRefs.map(row => row.id)).size !== ids.length) {
       return res.status(404).json({ error: "One or more source records were not found in this business." });
+    }
+    if (parsed.data.caseType === "transaction_integrity" && txRows.rowCount !== ids.length) {
+      return res.status(409).json({ error: "Transaction-integrity cases must reference transaction records only." });
+    }
+    if (parsed.data.caseType === "ledger_integrity" && ledgerRows.rowCount !== ids.length) {
+      return res.status(409).json({ error: "Ledger-integrity cases must reference ledger records only." });
+    }
+    if (parsed.data.caseType === "reconciliation_difference" && (!txRows.rowCount || !ledgerRows.rowCount)) {
+      return res.status(409).json({ error: "A reconciliation-difference case must reference at least one transaction and one ledger entry." });
+    }
+    if (parsed.data.caseType === "duplicate_candidate") {
+      const pair = txRows.rows as Array<{ status: string; customerId: string | null; paymentMethod: string | null; currency: string; amountMinor: string; type: string; createdAt: Date }>;
+      if (pair.length !== 2 || ids.length !== 2 ||
+          pair[0].status !== "completed" || pair[1].status !== "completed" ||
+          !pair[0].customerId || pair[0].customerId !== pair[1].customerId ||
+          !pair[0].paymentMethod || pair[0].paymentMethod !== pair[1].paymentMethod ||
+          pair[0].currency !== pair[1].currency || pair[0].amountMinor !== pair[1].amountMinor ||
+          BigInt(pair[0].amountMinor) <= 0n || pair[0].type !== pair[1].type ||
+          Math.abs(new Date(pair[0].createdAt).getTime() - new Date(pair[1].createdAt).getTime()) > 24 * 60 * 60 * 1000) {
+        return res.status(409).json({ error: "These transactions do not satisfy the duplicate-candidate rule." });
+      }
     }
     const client = await pool.connect();
     try {

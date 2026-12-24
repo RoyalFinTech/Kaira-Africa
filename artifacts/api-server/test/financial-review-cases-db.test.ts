@@ -103,7 +103,7 @@ test("financial exception cases support tenant-safe assignment, evidence, approv
   await startServer();
 
   const created = await request("cases", owner.token, "POST", {
-    caseType: "transaction_integrity",
+    caseType: "reconciliation_difference",
     severity: "high",
     title: "Review transaction and ledger variance",
     description: "Investigate the source evidence before any correction is considered.",
