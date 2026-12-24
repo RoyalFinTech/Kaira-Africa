@@ -1,15 +1,15 @@
 # Kaira Africa — Phase 5 Reporting and Intelligence Design
 
-**Status:** Design and acceptance criteria; implementation not yet started.  
+**Status:** ACTIVE — implementation delivered in slices 5B–5D; full catalogue coverage, report snapshot drill-downs, permissions/sharing and snapshot-grounded AI explanations remain.  
 **Activated:** 24 December 2026 after Phase 4 technical closeout.  
-**Baseline:** main `552d4e888bcc798132927160596015176af2bace`.  
+**Baseline:** main `0b4920bea77bf4e24ca5e2c9f4aa13bf76384603` (PR #326).  
 **Owner:** Royal FinTech Company.
 
 ## 1. Product outcome
 
 Give an authorized business user a dependable reporting workspace that can generate, inspect, export and revisit reports built from the business's own Kaira Africa records. Reports must be traceable to their source scope and reproducible enough that the displayed figures, exported file and any AI explanation agree.
 
-This phase builds on the existing Reports page and report-summary endpoints. The current implementation stores report descriptions and metadata; it is **not** a PDF/Excel export system. `downloadUrl` remains null and the UI correctly disables export. Do not present a generated summary row as a downloadable report.
+This phase builds on the existing Reports page and report-summary endpoints. Since the initial design, private on-demand PDF/XLSX generation, statistical and subgroup worksheet exports, saved report definitions and append-only export-generation history have been implemented. Important scope distinction: the Reports page's five catalogue cards currently export a summary-metadata document, not full source-domain rows or a stable chart-rich snapshot; richer data exports are available in the statistical/SPC workspaces. Existing AI Reports are live analytics/insights and are not yet explanations bound to immutable report snapshots.
 
 ## 2. Delivery sequence
 
@@ -84,13 +84,29 @@ This phase builds on the existing Reports page and report-summary endpoints. The
 | Responsive/accessibility | Existing desktop-only analysis policy is honored; tables remain usable, charts have textual alternatives and keyboard/accessibility checks pass. |
 | Production release | Exact-head CI, fresh PostgreSQL migrations, integration tests, Docker build, Render exact-SHA deployment and authenticated smoke tests pass. |
 
-## 6. Initial implementation recommendation
+## 6. Implementation status and next work
 
-Begin with Slice 5A as a narrowly scoped API/schema and test PR:
-1. Introduce a versioned report-definition/filter contract with strict Zod validation.
-2. Extend report persistence to retain normalized date range, timezone, currency scope, source coverage and method version (migration required only after schema review).
-3. Add business-scoped report metadata/list/detail endpoints and PostgreSQL tenant/role/date/currency tests.
-4. Keep file export disabled until Slice 5B produces and verifies real artifacts.
-5. Update Reports UI to expose only filters supported by the selected report type and to state clearly when a report is a summary-only record.
+Delivered through PR #326: statistical PDF/XLSX exports; timezone-aware statistical filters; saved report definitions and append-only export-generation history; descriptive/probability/capability/Pareto calculators; expanded inferential methods; X-bar/R and X-bar/S subgroup charts; isolated worksheet printing; subgroup PDF/XLSX exports; five-zone visual classification; stricter subgroup parsing and corrected signal indexes.
 
-Do not start background processing, scheduled delivery or public sharing in the first slice. Do not claim PDF/XLSX or AI explanation features until real implementations pass their acceptance suites and are deployed.
+Remaining work should proceed in this order:
+1. Complete a typed report catalogue and report-specific filter/source contracts for financial summary, transactions, daily ledger/reconciliation, CRM, inventory, savings/investments and authorized activity data. Unsupported domains must be marked unavailable rather than represented by generic summaries.
+2. Persist immutable, reproducible report snapshots with normalized filters, timezone, currency-separated totals, source coverage/watermarks and method version. Ensure UI, exports and drill-downs consume the same snapshot.
+3. Add report detail/regenerate flows and independent owner/admin/member permission tests for view, export, share and download. Sharing stays opt-in and business-scoped.
+4. Add Phase 5E explanations that receive only approved aggregate snapshot fields and provenance; include uncertainty/caveats and prohibit PII, free text, live unbounded queries and source writes.
+5. Complete integrated PostgreSQL, tenant/role/privacy, export integrity, accessibility, responsive and exact-SHA production QA.
+
+Do not claim the Reports page summary export is a complete source-domain report. Do not claim the existing AI Reports dashboard is snapshot-grounded report narration. Do not start public sharing or background generation without explicit authorization, storage/retention and access-control design.
+
+
+## Phase 5 continuation checkpoint — 24 December 2026 (PRs #319–#326)
+
+- Main baseline: `0b4920bea77bf4e24ca5e2c9f4aa13bf76384603` (PR #326, subgroup chart exports and control-zone visualization).
+- PR #319 delivered private on-demand PDF/XLSX exports for statistical analysis and summary reports, timezone/date/currency filters in statistical analysis, demographic/completeness charts, and timezone-aware half-open date filtering. Statistical/SPC exports contain analysis tables and chart series; the Reports page export remains a summary-metadata document, not a complete source-domain report export.
+- PR #320 delivered saved report definitions and append-only export-generation history (migration 0036). Definition creation/archive is owner/admin-only; listing is authenticated and business-scoped. Full report sharing and independent view/export/download permission controls remain to be implemented and tested.
+- PR #321 delivered descriptive, probability, capability and Pareto calculation tools. PR #322 added skewness/kurtosis, grouped frequencies, cumulative normal/binomial probabilities, Welch t-test, chi-square goodness-of-fit, one-way ANOVA, Pp/Ppk and calculation worksheet XLSX export.
+- PR #324 delivered X-bar/R and X-bar/S subgroup control charts with subgroup tables, control/warning limits and investigation signals. PR #325 delivered isolated worksheet print styling. PR #326 delivered subgroup PDF/XLSX exports, symmetric five-zone visual classification, stricter subgroup parsing and corrected one-based signal indexes.
+- Exact-head Work Management Build Checks and Backend CI passed for PR #326, including typechecks, frontend/API builds, fresh PostgreSQL migration validation, PostgreSQL-backed tests, built API health and production Docker image verification.
+- Render frontend deployment `dep-dcmqf75ckfvc73856910` is LIVE on exact SHA `0b4920bea77bf4e24ca5e2c9f4aa13bf76384603`. API deployment `dep-dcmqf75ckfvc738568jg` build succeeded; logs show migrations applied successfully, server listening and Redis connected, but Render still reported `update_in_progress` at this checkpoint. Do not mark the API deployment fully LIVE until Render confirms the exact-SHA deploy has ended successfully and readiness is verified.
+- Current Reports page catalogue contains revenue, transaction, customer, activity and team cards. Generate persists aggregate summary records; its PDF/XLSX buttons export the summary metadata currently available, not complete source rows or chart-rich domain reports. Statistical/SPC workspaces have the richer report exports. Existing AI Reports page shows live analytics and existing AI/rule-based insights; it is not yet the Phase 5E narrative bound to an immutable generated report snapshot and provenance.
+- **Remaining Phase 5 work:** complete report catalogue/filter/source coverage across approved domains; report snapshot consistency and chart/table drill-downs using the same normalized filter contract; explicit report regeneration and role-controlled sharing/download; evidence-grounded explanations from stored aggregate snapshots with provenance and uncertainty; integrated tenant/role/privacy/export/accessibility QA. Do not imply that the current summary export or live AI Insights page completes these items.
+- Phase 5 remains ACTIVE. Phase 6 remains the final integrated QA and deployment-hardening phase. Phase 2/3 user/device acceptance, Phase 4 authenticated owner/admin UI acceptance, and Phase 5 hands-on desktop/mobile acceptance remain pending; no user acceptance is inferred from CI or deployment.
