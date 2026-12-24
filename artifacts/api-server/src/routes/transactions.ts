@@ -29,8 +29,9 @@ import { toMinorUnits, fromMinorUnits } from "../lib/money";
 import { requireSupabaseStorageConfig } from "../lib/supabase-storage";
 import { supabaseStorageHeaders } from "../lib/supabase-storage-headers";
 
-const router: IRouter = Router();
 import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
+
+const router: IRouter = Router();
 const PAYMENT_METHODS = ["manual_entry", "cash", "bank_transfer", "mobile_money", "card", "paypal", "cheque", "other"] as const;
 const transactionInput = CreateTransactionBody.extend({
   currency: z.enum(SUPPORTED_CURRENCY_CODES),
