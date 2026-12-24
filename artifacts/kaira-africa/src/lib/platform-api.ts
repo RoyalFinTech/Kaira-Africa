@@ -180,7 +180,7 @@ export interface AdminInventoryRow {
 export interface AdminInventoryResponse {
   data: AdminInventoryRow[];
   pagination: PaginationMeta;
-  summary: { totalProducts: number; lowStockProducts: number; totalValue: number };
+  summary: { totalProducts: number; lowStockProducts: number; totalValueByCurrency: Array<{ currency: string; totalValueMinor: string }> };
 }
 export const getAdminInventory = (page = 1, pageSize = 50) =>
   request<AdminInventoryResponse>("/api/admin/platform/inventory?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());
