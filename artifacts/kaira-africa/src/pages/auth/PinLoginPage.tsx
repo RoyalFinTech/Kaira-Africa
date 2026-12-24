@@ -139,11 +139,11 @@ export default function PinLoginPage() {
         <div className="relative z-10 flex items-start justify-between gap-3">
           <div className="w-fit rounded-xl bg-white p-2 shadow-lg ring-1 ring-white/40"><KairaLogo width={118} className="sm:w-[150px]" /></div>
           <div className="inline-flex items-center gap-2 rounded-full border border-[#E9CA78]/50 bg-black/25 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#F5D986] sm:text-xs lg:hidden">
-            <GambiaFlag width={23} height={15} /> The Gambia
+            <span aria-hidden="true">🇬🇲</span> The Gambia
           </div>
         </div>
         <div className="relative z-10 mt-5 max-w-lg space-y-3 lg:my-auto lg:py-14 lg:space-y-5">
-          <div className="hidden w-fit items-center gap-2 rounded-full border border-[#E9CA78]/50 bg-black/20 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#F5D986] lg:inline-flex"><GambiaFlag width={24} height={16} /> Built for The Gambia</div>
+          <div className="hidden w-fit items-center gap-2 rounded-full border border-[#E9CA78]/50 bg-black/20 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#F5D986] lg:inline-flex"><span aria-hidden="true">🇬🇲</span> Built for The Gambia</div>
           <h2 className="font-display text-xl font-extrabold leading-tight text-white sm:text-2xl lg:text-3xl xl:text-4xl">Welcome back to your business.</h2>
           <p className="hidden max-w-md text-sm leading-6 text-white/85 sm:block sm:text-base">Your customers, daily ledger and inventory are right where you left them. Sign in securely and get back to work.</p>
           <div className="hidden flex-wrap gap-2 pt-1 sm:flex">{["Sales & expenses", "Inventory", "Customer records"].map((label) => <span key={label} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90">{label}</span>)}</div>
