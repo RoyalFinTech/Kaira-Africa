@@ -117,7 +117,7 @@ export default function PhoneAuthPage() {
             <KairaLogo width={76} height={76} className="rounded-md" />
           </div>
           <span className="rounded-full border border-[#D8B45A]/60 bg-black/20 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F3D681]">
-            Built for The Gambia
+            Across Africa & beyond
           </span>
         </div>
         <div className="mt-4">
@@ -223,6 +223,9 @@ export default function PhoneAuthPage() {
                 Enter your phone number
               </h1>
               <p className="text-muted-foreground text-sm">
+                Kaira Africa supports businesses across Africa and beyond. Select your country to use the correct calling code and phone-number format.
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 New users can register without SMS for now. Returning users can sign in with their PIN; existing accounts without a PIN may still use SMS recovery.
               </p>
               {isInvitationSignIn && (
@@ -238,45 +241,75 @@ export default function PhoneAuthPage() {
                   control={form.control}
                   name="phone"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Phone Number</FormLabel>
-                      <FormControl>
-                        <div className="flex min-w-0 gap-2">
-                          <Select value={selectedCountry.iso} onValueChange={(iso) => {
-                            const next = PHONE_COUNTRIES.find((country) => country.iso === iso);
-                            if (next) { setSelectedCountry(next); field.onChange(''); setFormError(null); }
-                          }}>
-                            <SelectTrigger aria-label="Country and calling code" className="h-11 w-[48%] min-w-0 shrink-0 px-2">
-                              <SelectValue>
-                                <span className="flex min-w-0 items-center gap-1.5">
-                                  <span>{selectedCountry.flag}</span><span className="truncate">{selectedCountry.name}</span>
-                                  <span className="shrink-0 text-muted-foreground">{selectedCountry.dial}</span>
-                                </span>
-                              </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent className="max-h-72">
-                              {PHONE_COUNTRIES.map((country) => <SelectItem key={country.iso} value={country.iso}>
-                                <span className="inline-flex items-center gap-2"><span>{country.flag}</span><span>{country.name}</span><span className="text-muted-foreground">{country.dial}</span></span>
-                              </SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                          {selectedCountry.iso === 'GM' && (
-                            <Select value={networkPrefix || 'none'} onValueChange={(value) => setNetworkPrefix(value === 'none' ? '' : value)}>
-                              <SelectTrigger aria-label="Gambian mobile network prefix" className="h-11 w-[112px] shrink-0 px-2"><SelectValue /></SelectTrigger>
-                              <SelectContent>{networks.map((network) => <SelectItem key={network.prefix || 'none'} value={network.prefix || 'none'}>{network.name} {network.prefix ? `(${network.prefix})` : '(7 digits)'}</SelectItem>)}</SelectContent>
-                            </Select>
+                    <FormItem className="space-y-3">
+                      <div className="space-y-1.5">
+                        <FormLabel htmlFor="phone-country">Select your country</FormLabel>
+                        <Select value={selectedCountry.iso} onValueChange={(iso) => {
+                          const next = PHONE_COUNTRIES.find((country) => country.iso === iso);
+                          if (next) { setSelectedCountry(next); field.onChange(''); setFormError(null); }
+                        }}>
+                          <SelectTrigger id="phone-country" aria-label="Select your country" className="h-12 w-full px-3">
+                            <SelectValue>
+                              <span className="flex min-w-0 items-center gap-2">
+                                <span className="text-lg">{selectedCountry.flag}</span>
+                                <span className="min-w-0 flex-1 truncate text-left">{selectedCountry.name}</span>
+                                <span className="shrink-0 text-muted-foreground">{selectedCountry.dial}</span>
+                              </span>
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent className="max-h-72">
+                            {PHONE_COUNTRIES.map((country) => <SelectItem key={country.iso} value={country.iso}>
+                              <span className="inline-flex items-center gap-2"><span>{country.flag}</span><span>{country.name}</span><span className="text-muted-foreground">{country.dial}</span></span>
+                            </SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          Available across multiple African countries and internationally. Gambia is selected by default; choose your country to apply its calling code.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <FormLabel htmlFor="national-phone">Phone number</FormLabel>
+                        <div className="flex min-w-0 items-stretch gap-2">
+                          {selectedCountry.iso === 'GM' ? (
+                            <div className="w-[44%] min-w-0 shrink-0 space-y-1">
+                              <span className="block text-[11px] font-medium text-muted-foreground">Mobile network</span>
+                              <Select value={networkPrefix || 'none'} onValueChange={(value) => setNetworkPrefix(value === 'none' ? '' : value)}>
+                                <SelectTrigger aria-label="Select Gambian mobile network" className="h-11 w-full min-w-0 px-2">
+                                  <SelectValue placeholder="Network" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {networks.map((network) => <SelectItem key={network.prefix || 'none'} value={network.prefix || 'none'}>
+                                    {network.name}{network.prefix ? ` (${network.prefix})` : ''}
+                                  </SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          ) : (
+                            <div className="flex h-11 shrink-0 items-center rounded-md border border-input bg-muted/50 px-3 text-sm font-semibold text-foreground" aria-label={`Calling code ${selectedCountry.dial}`}>
+                              {selectedCountry.dial}
+                            </div>
                           )}
-                          <Input type="tel" inputMode="numeric" placeholder={selectedCountry.iso === 'GM' ? '*******' : 'Phone digits'}
+                          <Input
+                            id="national-phone"
+                            type="tel"
+                            inputMode="numeric"
+                            placeholder={selectedCountry.iso === 'GM' ? 'Enter 7 digits' : `Enter ${selectedCountry.min === selectedCountry.max ? selectedCountry.min : `${selectedCountry.min}–${selectedCountry.max}`} digits`}
                             maxLength={selectedCountry.iso === 'GM' ? 7 : selectedCountry.max}
-                            className="min-w-0 flex-1 tracking-wider font-semibold"
-                            autoComplete="tel-national" autoFocus {...field}
-                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, selectedCountry.iso === 'GM' ? 7 : selectedCountry.max))} />
+                            className="h-11 min-w-0 flex-1 tracking-wider font-semibold"
+                            autoComplete="tel-national"
+                            autoFocus
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value.replace(/\D/g, '').slice(0, selectedCountry.iso === 'GM' ? 7 : selectedCountry.max))}
+                          />
                         </div>
-                      </FormControl>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {selectedCountry.iso === 'GM'
+                            ? 'Choose your Gambian mobile network, then enter the seven subscriber digits without the leading zero.'
+                            : `Enter your national phone number without the leading zero. The selected country code ${selectedCountry.dial} will be applied automatically.`}
+                        </p>
+                      </div>
                       <FormMessage />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Gambia is preselected. Choose another country to apply its calling code, then enter the national digits without the leading zero. For Gambia, choose your mobile network and enter the seven subscriber digits.
-                      </p>
                     </FormItem>
                   )}
                 />
