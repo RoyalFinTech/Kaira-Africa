@@ -1,6 +1,57 @@
-export function quantile(values:number[],q:number):number|null{if(!Number.isFinite(q)||q<0||q>1)return null;const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const p=(a.length-1)*q,l=Math.floor(p),u=Math.ceil(p);return Number((a[l]+(a[u]-a[l])*(p-l)).toFixed(4));}
-export function describe(values:number[]){const a=values.filter(Number.isFinite);if(!a.length)return{count:0,mean:null,median:null,mode:null,min:null,max:null,q1:null,q3:null,varianceSample:null,standardDeviationSample:null};const mean=a.reduce((s,v)=>s+v,0)/a.length;const freq=new Map<number,number>();a.forEach(v=>freq.set(v,(freq.get(v)||0)+1));const top=Math.max(...freq.values()),modes=[...freq].filter(([,n])=>n===top);const variance=a.length>1?a.reduce((s,v)=>s+(v-mean)**2,0)/(a.length-1):null;return{count:a.length,mean:Number(mean.toFixed(4)),median:quantile(a,.5),mode:top>1&&modes.length===1?modes[0][0]:null,min:Math.min(...a),max:Math.max(...a),q1:quantile(a,.25),q3:quantile(a,.75),varianceSample:variance===null?null:Number(variance.toFixed(4)),standardDeviationSample:variance===null?null:Number(Math.sqrt(variance).toFixed(4))};}
-export function correlation(x:number[],y:number[]){if(x.length!==y.length||x.length<3||x.some(v=>!Number.isFinite(v))||y.some(v=>!Number.isFinite(v)))return null;const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;const n=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0),dx=Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)),dy=Math.sqrt(y.reduce((s,v)=>s+(v-my)**2,0));return dx&&dy?Number((n/(dx*dy)).toFixed(4)):null;}
-export function completeMonthlySeries(rows:Array<{month:string;amount:number;count:number}>,start:Date,end:Date){const map=new Map(rows.map(r=>[r.month,r]));const out:Array<{month:string;amount:number;count:number}>=[];const d=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),1)),last=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),1));while(d<=last){const month=d.toISOString().slice(0,7),r=map.get(month);out.push({month,amount:r?.amount??0,count:r?.count??0});d.setUTCMonth(d.getUTCMonth()+1);}return out;}
-export function linearRegression(values:number[]){const a=values.filter(Number.isFinite),n=a.length;if(n<3)return{available:false,reason:"At least three monthly observations are required.",slope:null,intercept:null,rSquared:null,residualStandardError:null,forecast:[] as Array<{periodsAhead:number;value:number;lower95:number|null;upper95:number|null}>};const xm=(n-1)/2,ym=a.reduce((s,v)=>s+v,0)/n,sxx=a.reduce((s,_,i)=>s+(i-xm)**2,0),slope=a.reduce((s,v,i)=>s+(i-xm)*(v-ym),0)/sxx,intercept=ym-slope*xm,res=a.map((v,i)=>v-(intercept+slope*i)),ssr=res.reduce((s,v)=>s+v*v,0),sst=a.reduce((s,v)=>s+(v-ym)**2,0),se=n>2?Math.sqrt(ssr/(n-2)):null,r2=sst>0?Math.max(0,Math.min(1,1-ssr/sst)):null,t=n<=5?3.182:n<=10?2.306:1.96;const forecast=[1,2,3].map(step=>{const x=n-1+step,value=Math.max(0,intercept+slope*x),margin=se===null?null:t*se*Math.sqrt(1+1/n+(x-xm)**2/sxx);return{periodsAhead:step,value:Number(value.toFixed(4)),lower95:margin===null?null:Number(Math.max(0,value-margin).toFixed(4)),upper95:margin===null?null:Number((value+margin).toFixed(4))};});return{available:true,reason:null,slope:Number(slope.toFixed(4)),intercept:Number(intercept.toFixed(4)),rSquared:r2===null?null:Number(r2.toFixed(4)),residualStandardError:se===null?null:Number(se.toFixed(4)),forecast};}
-export function outlierBounds(values:number[]){const q1=quantile(values,.25),q3=quantile(values,.75);if(q1===null||q3===null)return null;const iqr=q3-q1;return{lower:Number((q1-1.5*iqr).toFixed(4)),upper:Number((q3+1.5*iqr).toFixed(4)),method:"1.5×IQR review rule"};}
+export function quantile(values:number[],q:number):number|null{
+ if(!Number.isFinite(q)||q<0||q>1)return null;
+ const a=values.filter(Number.isFinite).sort((x,y)=>x-y);
+ if(!a.length)return null;
+ const p=(a.length-1)*q,l=Math.floor(p),u=Math.ceil(p);
+ return Number((a[l]+(a[u]-a[l])*(p-l)).toFixed(4));
+}
+export function describe(values:number[]){
+ const a=values.filter(Number.isFinite);
+ if(!a.length)return{count:0,mean:null,median:null,mode:null,min:null,max:null,q1:null,q3:null,varianceSample:null,standardDeviationSample:null};
+ const mean=a.reduce((s,v)=>s+v,0)/a.length,freq=new Map<number,number>();
+ a.forEach(v=>freq.set(v,(freq.get(v)||0)+1));
+ const top=Math.max(...freq.values()),modes=[...freq].filter(([,n])=>n===top);
+ const variance=a.length>1?a.reduce((s,v)=>s+(v-mean)**2,0)/(a.length-1):null;
+ return{count:a.length,mean:Number(mean.toFixed(4)),median:quantile(a,.5),mode:top>1&&modes.length===1?modes[0][0]:null,min:Math.min(...a),max:Math.max(...a),q1:quantile(a,.25),q3:quantile(a,.75),varianceSample:variance===null?null:Number(variance.toFixed(4)),standardDeviationSample:variance===null?null:Number(Math.sqrt(variance).toFixed(4))};
+}
+export function correlation(x:number[],y:number[]){
+ if(x.length!==y.length||x.length<3||x.some(v=>!Number.isFinite(v))||y.some(v=>!Number.isFinite(v)))return null;
+ const mx=x.reduce((s,v)=>s+v,0)/x.length,my=y.reduce((s,v)=>s+v,0)/y.length;
+ const n=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0),dx=Math.sqrt(x.reduce((s,v)=>s+(v-mx)**2,0)),dy=Math.sqrt(y.reduce((s,v)=>s+(v-my)**2,0));
+ return dx&&dy?Number((n/(dx*dy)).toFixed(4)):null;
+}
+export function completeMonthlySeries(rows:Array<{month:string;amount:number;count:number}>,start:Date,end:Date){
+ const map=new Map(rows.map(r=>[r.month,r])),out:Array<{month:string;amount:number;count:number}>=[];
+ const d=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),1)),last=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),1));
+ while(d<=last){const month=d.toISOString().slice(0,7),r=map.get(month);out.push({month,amount:r?.amount??0,count:r?.count??0});d.setUTCMonth(d.getUTCMonth()+1);}
+ return out;
+}
+type Fit={slope:number;intercept:number;rSquared:number|null;residuals:number[];residualStandardError:number|null;durbinWatson:number|null};
+function fitLine(values:number[]):Fit|null{
+ const n=values.length;if(n<3||values.some(v=>!Number.isFinite(v)))return null;
+ const xm=(n-1)/2,ym=values.reduce((s,v)=>s+v,0)/n,sxx=values.reduce((s,_,i)=>s+(i-xm)**2,0);
+ if(!sxx)return null;
+ const slope=values.reduce((s,v,i)=>s+(i-xm)*(v-ym),0)/sxx,intercept=ym-slope*xm;
+ const residuals=values.map((v,i)=>v-(intercept+slope*i)),sse=residuals.reduce((s,v)=>s+v*v,0),sst=values.reduce((s,v)=>s+(v-ym)**2,0);
+ const dwDen=sse,dwNum=residuals.slice(1).reduce((s,v,i)=>s+(v-residuals[i])**2,0);
+ return{slope,intercept,rSquared:sst>0?Math.max(0,Math.min(1,1-sse/sst)):null,residuals,residualStandardError:Math.sqrt(sse/(n-2)),durbinWatson:dwDen>0?dwNum/dwDen:null};
+}
+const T95=[12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.160,2.145,2.131,2.120,2.110,2.101,2.093,2.086,2.080,2.074,2.069,2.064,2.060,2.056,2.052,2.048,2.045,2.042];
+export function studentTCritical95(degreesOfFreedom:number):number{
+ if(!Number.isInteger(degreesOfFreedom)||degreesOfFreedom<1)throw new Error("Degrees of freedom must be a positive integer.");
+ return T95[degreesOfFreedom-1]??1.96;
+}
+export function linearRegression(values:number[]){
+ const a=values.filter(Number.isFinite),n=a.length,fit=fitLine(a);
+ if(!fit)return{available:false,reason:"At least three finite monthly observations with variation are required.",slope:null,intercept:null,rSquared:null,residualStandardError:null,durbinWatson:null,forecast:[] as Array<{periodsAhead:number;value:number;lower95:number|null;upper95:number|null}>,backtest:{available:false,observations:0,mae:null,mapePercent:null,mapeObservations:0,method:"Expanding-window one-step-ahead validation; at least six observations are required."}};
+ const t=studentTCritical95(n-2),xm=(n-1)/2,sxx=a.reduce((s,_,i)=>s+(i-xm)**2,0);
+ const forecast=[1,2,3].map(step=>{const x=n-1+step,raw=fit.intercept+fit.slope*x,value=Math.max(0,raw),margin=t*fit.residualStandardError!*Math.sqrt(1+1/n+(x-xm)**2/sxx);return{periodsAhead:step,value:Number(value.toFixed(4)),lower95:Number(Math.max(0,raw-margin).toFixed(4)),upper95:Number(Math.max(0,raw+margin).toFixed(4))};});
+ const errors:number[]=[],percentageErrors:number[]=[];
+ if(n>=6)for(let end=3;end<n;end++){const training=fitLine(a.slice(0,end));if(!training)continue;const predicted=training.intercept+training.slope*end,actual=a[end];errors.push(Math.abs(actual-predicted));if(actual!==0)percentageErrors.push(Math.abs((actual-predicted)/actual)*100);}
+ const backtest={available:errors.length>=3,observations:errors.length,mae:errors.length>=3?Number((errors.reduce((s,v)=>s+v,0)/errors.length).toFixed(4)):null,mapePercent:percentageErrors.length>=3?Number((percentageErrors.reduce((s,v)=>s+v,0)/percentageErrors.length).toFixed(2)):null,mapeObservations:percentageErrors.length,method:"Expanding-window one-step-ahead validation; the forecasted month is excluded from each training fit."};
+ return{available:true,reason:null,slope:Number(fit.slope.toFixed(4)),intercept:Number(fit.intercept.toFixed(4)),rSquared:fit.rSquared===null?null:Number(fit.rSquared.toFixed(4)),residualStandardError:Number(fit.residualStandardError!.toFixed(4)),durbinWatson:fit.durbinWatson===null?null:Number(fit.durbinWatson.toFixed(4)),forecast,backtest};
+}
+export function outlierBounds(values:number[]){
+ const q1=quantile(values,.25),q3=quantile(values,.75);if(q1===null||q3===null)return null;
+ const iqr=q3-q1;return{lower:Number((q1-1.5*iqr).toFixed(4)),upper:Number((q3+1.5*iqr).toFixed(4)),method:"1.5×IQR review rule"};
+}
