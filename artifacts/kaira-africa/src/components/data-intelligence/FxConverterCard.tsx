@@ -7,7 +7,7 @@ import { CurrencyPicker,TRANSACTION_CURRENCIES } from "@/components/common/Curre
 import { apiRequestJson } from "@/lib/api-client";
 
 type Quote={amount:number;currency:string;convertedAmount:number;currencyTo:string;rate:number;rateDate:string;sourceRateDate:string;targetRateDate:string;provider:string;providerUpdatedAt:string|null;fetchedAt:string|null;nextUpdateAt:string|null;stale:boolean;historical:boolean;attribution:{label:string;url:string}|null;note:string};
-function money(value:number,currency:string){try{return new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:currency==="XOF"||currency==="XAF"||currency==="BIF"||currency==="DJF"||currency==="GNF"||currency==="KMF"||currency==="RWF"||currency==="UGX"||currency==="JPY"?0:2}).format(value);}catch{return value.toLocaleString()+" "+currency;}}
+function money(value:number,currency:string){try{return new Intl.NumberFormat(undefined,{style:"currency",currency}).format(value);}catch{return value.toLocaleString()+" "+currency;}}
 export function FxConverterCard(){
  const [amount,setAmount]=useState("100");
  const [from,setFrom]=useState("GMD");
@@ -29,7 +29,7 @@ export function FxConverterCard(){
   <CardHeader><CardTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5 text-primary"/>Currency converter</CardTitle><CardDescription>Indicative daily reference conversion. Your original transactions and bookkeeping balances are never changed.</CardDescription></CardHeader>
   <CardContent className="space-y-4">
    <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr]">
-    <label className="space-y-1.5 text-sm"><span className="font-medium">Amount</span><Input inputMode="decimal" type="number" min={["XAF","XOF","BIF","DJF","GNF","KMF","RWF","UGX","JPY"].includes(from)?"1":"0.01"} step={["XAF","XOF","BIF","DJF","GNF","KMF","RWF","UGX","JPY"].includes(from)?"1":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Amount to convert"/></label>
+    <label className="space-y-1.5 text-sm"><span className="font-medium">Amount</span><Input inputMode="decimal" type="number" min={["XAF","XOF","BIF","DJF","GNF","KMF","RWF","UGX","JPY"].includes(from)?"1":["LYD","TND"].includes(from)?"0.001":"0.01"} step={["XAF","XOF","BIF","DJF","GNF","KMF","RWF","UGX","JPY"].includes(from)?"1":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Amount to convert"/></label>
     <div className="space-y-1.5"><p className="text-sm font-medium">From</p><CurrencyPicker value={from} onValueChange={setFrom} options={TRANSACTION_CURRENCIES} ariaLabel="Convert from currency"/></div>
     <div className="space-y-1.5"><p className="text-sm font-medium">To</p><CurrencyPicker value={to} onValueChange={setTo} options={TRANSACTION_CURRENCIES} ariaLabel="Convert to currency"/></div>
    </div>

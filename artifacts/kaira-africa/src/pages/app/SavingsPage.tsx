@@ -12,7 +12,7 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 import { createSavingsEntry, createSavingsGoal, getSavingsOverview, updateSavingsGoalStatus, type SavingsCurrency } from "@/lib/platform-api";
-const money=(n:number,c:string)=>new Intl.NumberFormat("en",{style:"currency",currency:c,maximumFractionDigits:2}).format(n);
+const money=(n:number,c:string)=>new Intl.NumberFormat("en",{style:"currency",currency:c}).format(n);
 
 const destinations: [string,string][]=[["mobile_money","Mobile money"],["bank","Bank account"],["microfinance","Microfinance"],["cash","Cash kept personally"],["savings_box","Savings box / piggy bank at home"],["savings_group","Savings group / susu"],["other","Other"]];
 export default function SavingsPage(){
