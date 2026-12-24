@@ -845,3 +845,29 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 - Phase 2 discovery: no existing generic data-import module or CSV/XLSX parser dependency was found in the inspected frontend/API packages. Existing CRM CSV functionality is export-only. Existing import scope should therefore be designed as a separate, business-scoped, staged workflow rather than writing uploaded rows directly into production finance/CRM tables.
 - Current source models inspected: transactions store currency and integer minor units with a business-scoped unique reference; customers are business-scoped with optional profile JSON; ledger rows store minor units/currency/date; inventory products have business-scoped unique SKU and minor-unit cost/prices. API auth resolves server-side session and business membership; routes call `requireBusiness` and filter by `businessId`. Preserve these boundaries.
 - No new import schema, storage bucket, parser dependency, or production data was added during this discovery. Before adding a staging table/storage path, inspect exact migration/RLS and API service-role patterns and use isolated tests; never expose or accept client-supplied business IDs.
+
+
+## 2026-12-24 user clarification — correct mobile desktop-workspace notice target
+
+- The user clarified that the requested branding change belongs inside the mobile-only desktop-workspace notice rendered by `DesktopOnlyNotice` in `artifacts/kaira-africa/src/App.tsx`, not in the real desktop analytics dashboard (`DataIntelligencePage.tsx`) or the main business dashboard.
+- The intended improvement is a larger branded Kaira Africa computer/monitor illustration within the existing notice panel, with the official Kaira logo/brand visible on the monitor and small illustrative chart previews. Preserve the existing desktop-only gate and courteous explanation; do not change the main desktop dashboard, business records or analytics data.
+- Branch `fix/branded-mobile-desktop-workspace-notice` adds this targeted UI revision. It uses the shared `KairaLogo` component and CSS-rendered illustrative chart panels; the mock screen is decorative and must not imply that sample figures are live business data.
+- Required before release: exact-head frontend typecheck/build, full backend/workspace validation and Docker build; then merge only if required checks pass and verify Render frontend deployment on the exact merge SHA. User must confirm the updated mobile notice on their Android device. Do not claim physical-device verification before that.
+- The screenshot confirms that the user is seeing the mobile notice at the expected narrow viewport. The previous revision only showed a small upload icon; the new change targets that exact card.
+
+## Statistical collection, demographics and quality-control roadmap request — 2026-12-24
+
+The user also requested a comprehensive statistical data collection and analysis system with demographic data, sample design, data-quality control, analytics and quality predictions. The existing documentation identifies Data Intelligence Phase 1 and Phase 2 discovery but does not clearly establish a numbered Phase 3. Record the request as a proposed statistical-analysis workstream after the safe staged-import foundation; confirm exact phase numbering against the roadmap before implementation.
+
+Planned capabilities: configurable demographic variables with privacy/minimization safeguards; target population and sampling-frame design; sample-size/method/strata/weight/non-response metadata; collection instruments and source metadata; rule-based validation for missing, invalid, duplicate, inconsistent, outlier and coverage issues; quality scoring across completeness, validity, uniqueness, consistency, timeliness, accuracy/verification and representativeness; exception assignment/resolution and immutable audit history; descriptive/cross-tab analysis, appropriate confidence intervals, trend/control charts, anomaly detection and validated forecasts with uncertainty/assumptions. Workflow should preserve raw source data and require review/approval before analysis publication. Keep the system tenant-scoped and role-protected; avoid unnecessary sensitive demographic collection and guard against re-identification. This is a roadmap requirement only; no statistical collection or predictive feature is implemented yet.
+
+
+## Sequential Data Intelligence phase tracker — 2026-12-24
+
+The authoritative phase order is now documented in `docs/engineering/DATA-INTELLIGENCE-PHASE-ROADMAP.md` and linked from FEATURE_AUDIT.md:
+- Phase 1 — read-only Data Intelligence foundation and desktop-only access policy: implemented/deployed. The mobile notice visual correction is pending PR #282 release and user device acceptance.
+- Phase 2 — safe staged data import foundation: next active phase after PR #282 is complete. Discovery is complete; implementation is not started.
+- Phase 3 — statistical data collection, privacy-conscious demographics, sampling design, quality scoring/control workflow, statistical analysis and qualified predictive quality-control: user-requested and recorded, not implemented. Start only after Phase 2 exit gate.
+- Phase 4 — reconciliation, audit exceptions and approved reporting/publication: planned; start only after Phase 3 exit gate.
+
+Continue one phase at a time. A phase exits only after implementation, tests, exact-head CI, security/tenant checks, docs and applicable Render exact-SHA verification. Never claim physical device acceptance without the user confirming it. Do not mix statistical Phase 3 implementation into Phase 2 import work.

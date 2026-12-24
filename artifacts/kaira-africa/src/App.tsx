@@ -12,7 +12,8 @@ import { KairaFeedbackCard } from '@/components/common/KairaFeedbackCard';
 import { ApiError } from '@workspace/api-client-react';
 import { initApiClient, getToken, clearToken, isUserToken, isAdminToken, isPinUnlocked, hasRememberedUser } from '@/lib/api-client';
 import { initializeKairaTheme } from '@/lib/theme';
-import { MonitorUp } from 'lucide-react';
+import { BarChart3, Monitor } from 'lucide-react';
+import { KairaLogo } from '@/components/common/KairaLogo';
 
 function captureIncomingBusinessReferralCode() {
   if (typeof window === "undefined") return;
@@ -213,26 +214,57 @@ function ProtectedRoute({ component: Component, redirectTo = '/login' }: {
  */
 function DesktopOnlyNotice() {
   return (
-    <main className="mx-auto flex min-h-[65vh] w-full max-w-2xl items-center justify-center px-4 py-10">
-      <section className="w-full rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8" aria-labelledby="desktop-only-heading">
-        <span className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-          <MonitorUp className="h-8 w-8" aria-hidden="true" />
-        </span>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">Desktop workspace</p>
-        <h1 id="desktop-only-heading" className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-          Please open this page on a desktop
-        </h1>
-        <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-          Thank you for using Kaira Africa. This data analysis workspace is designed for a larger screen so that charts, reports and business records are easier to review accurately. Please sign in to Kaira Africa from a desktop or laptop computer to continue.
-        </p>
-        <p className="mt-5 text-xs leading-5 text-muted-foreground">
-          Your business information remains safe. You can continue using the other available Kaira Africa features on this device.
-        </p>
+    <main className="mx-auto flex min-h-[65vh] w-full items-center justify-center px-3 py-7 sm:px-5 sm:py-10">
+      <section className="w-full max-w-3xl overflow-hidden rounded-3xl border border-emerald-500/20 bg-card shadow-xl" aria-labelledby="desktop-only-heading">
+        <div className="border-b border-border bg-gradient-to-br from-emerald-950 via-slate-950 to-emerald-900 px-4 py-6 text-center sm:px-8 sm:py-8">
+          <div className="mx-auto mb-4 flex max-w-full items-center justify-center rounded-xl border border-white/15 bg-white px-4 py-2 shadow-lg">
+            <KairaLogo width={190} className="h-auto max-h-12 w-auto" />
+          </div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Kaira Africa · Desktop workspace</p>
+          <div className="mx-auto mt-5 w-full max-w-2xl rounded-2xl border border-white/15 bg-slate-900 p-2 shadow-2xl sm:p-3">
+            <div className="flex items-center justify-between rounded-t-lg bg-slate-800 px-3 py-2">
+              <div className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-400" /><span className="h-2 w-2 rounded-full bg-amber-300" /><span className="h-2 w-2 rounded-full bg-emerald-400" /></div>
+              <span className="text-[10px] font-medium tracking-wide text-slate-300 sm:text-xs">KAIRA AFRICA · BUSINESS INTELLIGENCE</span>
+              <Monitor className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+            </div>
+            <div className="grid grid-cols-[1fr_1.2fr] gap-2 rounded-b-lg bg-slate-100 p-2 sm:gap-3 sm:p-4">
+              <div className="space-y-2">
+                <div className="rounded-lg bg-white p-2 text-left shadow-sm">
+                  <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-500 sm:text-[10px]">Business overview</p>
+                  <div className="mt-2 grid grid-cols-2 gap-1.5">
+                    <div className="rounded bg-emerald-50 p-2"><div className="h-1 w-8 rounded bg-emerald-300" /><div className="mt-2 h-2 w-10 rounded bg-emerald-700/70" /></div>
+                    <div className="rounded bg-sky-50 p-2"><div className="h-1 w-8 rounded bg-sky-300" /><div className="mt-2 h-2 w-10 rounded bg-sky-700/70" /></div>
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white p-2 text-left shadow-sm"><p className="text-[9px] font-semibold text-slate-500 sm:text-[10px]">Data quality</p><div className="mt-2 h-2 rounded-full bg-slate-100"><div className="h-2 w-4/5 rounded-full bg-emerald-500" /></div><div className="mt-2 h-1.5 w-3/5 rounded bg-slate-200" /></div>
+              </div>
+              <div className="rounded-lg bg-white p-2 text-left shadow-sm">
+                <div className="flex items-center justify-between"><p className="text-[9px] font-semibold text-slate-600 sm:text-[10px]">Performance trends</p><BarChart3 className="h-3.5 w-3.5 text-emerald-600" /></div>
+                <div className="mt-3 flex h-16 items-end justify-around gap-1 border-b border-l border-slate-200 px-2 sm:h-24">
+                  {[32, 52, 40, 72, 58, 88, 68, 96].map((height, index) => <span key={index} className="w-full rounded-t-sm bg-gradient-to-t from-emerald-700 to-emerald-400" style={{ height: height + '%' }} />)}
+                </div>
+                <div className="mt-2 flex justify-between"><span className="h-1 w-7 rounded bg-slate-200" /><span className="h-1 w-7 rounded bg-slate-200" /><span className="h-1 w-7 rounded bg-slate-200" /></div>
+              </div>
+            </div>
+          </div>
+          <div className="mx-auto mt-2 h-2 w-20 rounded-b-lg bg-slate-400/80" />
+          <div className="mx-auto h-1.5 w-32 rounded-b-full bg-slate-500/70" />
+        </div>
+        <div className="px-5 py-7 text-center sm:px-10 sm:py-9">
+          <h1 id="desktop-only-heading" className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Please open this workspace on a desktop
+          </h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
+            Thank you for using Kaira Africa. This data analysis workspace is designed for a larger screen so that charts, reports and business records are easier to review accurately. Please sign in to Kaira Africa from a desktop or laptop computer to continue.
+          </p>
+          <p className="mt-5 text-xs leading-5 text-muted-foreground sm:text-sm">
+            Your business information remains safe. You can continue using the other available Kaira Africa features on this device.
+          </p>
+        </div>
       </section>
     </main>
   );
 }
-
 function DesktopOnlyProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window === 'undefined' || typeof window.matchMedia !== 'function'

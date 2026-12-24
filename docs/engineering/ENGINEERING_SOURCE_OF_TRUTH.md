@@ -726,3 +726,10 @@ The protected routes `/data-intelligence`, `/analytics`, `/reports`, and `/ai-re
 ## 2026-12-22 — Desktop-only data analysis release verified
 
 PR #278 merged as `062606106dfb30b7b8db27f753dcebc3e1ccd8b2`. Exact-head frontend typecheck/build, full workspace typecheck/build/API/PostgreSQL acceptance/health checks, and Docker image build passed. Render frontend deploy `dep-dclfev0u01pc73drqclg` is live on the exact merge SHA. The protected routes `/data-intelligence`, `/analytics`, `/reports`, and `/ai-reports` show a polite desktop/laptop instruction below 1024 CSS px and do not mount their analysis components at those widths. The breakpoint is viewport-based; sufficiently wide tablets can qualify. Signed-in browser and physical-device verification are not claimed. No API source, database schema, or production records were changed by PR #278.
+
+
+## 2026-12-24 — Correct mobile desktop-workspace notice target and statistical roadmap
+
+The user clarified that the Kaira Africa branding/desktop-computer visual belongs inside the mobile desktop-only instruction card in `artifacts/kaira-africa/src/App.tsx`, not the actual Data Intelligence desktop dashboard or main business dashboard. The focused feature branch `fix/branded-mobile-desktop-workspace-notice` updates that notice with the shared official KairaLogo and a decorative monitor mockup/chart preview. Existing route gating and message remain. No production records, analytics values, API behavior or database schema are changed.
+
+The user also requested a comprehensive statistical data collection and quality-control workstream covering demographics, sampling, validation, quality scoring, exception review, statistical analysis and appropriately qualified quality predictions. The existing roadmap does not explicitly number this as Phase 3; record it as a proposed workstream after the safe staged import foundation and confirm phase numbering before implementation. See FEATURE_AUDIT.md and the dated continuation handover for the detailed scope. This is planning only; no data collection, predictive model or new schema has been implemented.
