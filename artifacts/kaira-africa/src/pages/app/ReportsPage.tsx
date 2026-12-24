@@ -20,42 +20,34 @@ const reportDefs = [
   {
     type: 'revenue' as const,
     name: 'Revenue Report',
-    description: 'Comprehensive revenue analysis including sources, trends and period comparisons.',
+    description: 'GMD revenue total and period-over-period change for the selected period.',
     icon: TrendingUp,
     color: 'text-green-600',
     bg: 'bg-green-50 dark:bg-green-950/20',
   },
   {
     type: 'transaction' as const,
-    name: 'Transaction Report',
-    description: 'Full transaction log with status breakdown, reconciliation and reference data.',
+    name: 'Transaction Summary',
+    description: 'Transaction count and total volume for the selected period. This summary does not include transaction-level rows or reconciliation results.',
     icon: BarChart3,
     color: 'text-blue-600',
     bg: 'bg-blue-50 dark:bg-blue-950/20',
   },
   {
     type: 'customer' as const,
-    name: 'Customer Report',
-    description: 'Customer acquisition, retention, lifetime value and behavioural analytics.',
+    name: 'Customer Acquisition Summary',
+    description: 'New customer count and period-over-period acquisition change. Lifetime value and retention metrics are not included.',
     icon: Users,
     color: 'text-purple-600',
     bg: 'bg-purple-50 dark:bg-purple-950/20',
   },
   {
     type: 'activity' as const,
-    name: 'Activity Report',
-    description: 'Complete audit trail of all user actions, system events and access logs.',
+    name: 'Activity Summary',
+    description: 'Count of activity log entries recorded for this business. This is not a complete immutable audit export.',
     icon: Activity,
     color: 'text-amber-600',
     bg: 'bg-amber-50 dark:bg-amber-950/20',
-  },
-  {
-    type: 'team' as const,
-    name: 'Team Performance Report',
-    description: 'Team activity, productivity metrics, login history and permission usage.',
-    icon: FileText,
-    color: 'text-slate-600 dark:text-slate-300',
-    bg: 'bg-slate-50 dark:bg-slate-950/20',
   },
 ];
 
@@ -113,7 +105,7 @@ export default function ReportsPage() {
         {/* Header */}
         <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-r from-primary/10 via-background to-sky-500/10 p-5 sm:p-6">
           <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-sky-500/10 blur-2xl" aria-hidden="true" />
-          <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate and download business reports for any period.</p></div></div>
+          <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate period-based business summaries. Downloads from this page contain summary metadata, not full source-record exports.</p></div></div>
         </div>
 
         {/* Report cards */}
@@ -203,7 +195,7 @@ export default function ReportsPage() {
         <div className="p-4 rounded-xl border border-muted bg-muted/30 flex items-start gap-3">
           <AlertCircle className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
           <p className="text-xs text-muted-foreground">
-            PDF and Excel downloads are available for generated report summaries. For full statistical, demographic and chart-rich exports, use the Phase 3 Data Intelligence workspace.
+            PDF and Excel downloads from this catalogue contain the saved summary details. Full chart-rich statistical and subgroup exports are available in the Data Intelligence workspace. Transaction-level, CRM-detail and team-performance exports are not offered here yet.
           </p>
         </div>
       </div>
