@@ -38,7 +38,7 @@ assert(maskableSvg.includes('<svg') && maskableSvg.includes('viewBox="0 0 180 18
   'maskable SVG must be a valid scalable Kaira mark');
 
 const indexHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const officialLogoUrl = 'https://kaira-africa-frontend.onrender.com/kaira-logo.png?rev=20261224-official-logo';
+const officialLogoUrl = 'https://kaira-africa-frontend.onrender.com/kaira-logo.png';
 for (const tag of [
   '<meta property="og:image" content="',
   '<meta property="og:image:secure_url" content="',
