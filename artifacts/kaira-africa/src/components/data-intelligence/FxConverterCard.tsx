@@ -28,7 +28,7 @@ export function FxConverterCard(){
   <CardHeader><CardTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5 text-primary"/>Currency converter</CardTitle><CardDescription>Indicative daily reference conversion. Your original transactions and bookkeeping balances are never changed.</CardDescription></CardHeader>
   <CardContent className="space-y-4">
    <div className="grid gap-3 md:grid-cols-[1fr_1fr_1fr]">
-    <label className="space-y-1.5 text-sm"><span className="font-medium">Amount</span><Input inputMode="decimal" type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Amount to convert"/></label>
+    <label className="space-y-1.5 text-sm"><span className="font-medium">Amount</span><Input inputMode="decimal" type="number" min={["XAF","XOF","BIF","DJF","GNF","KMF","RWF","UGX","JPY"].includes(from)?"1":"0.01"} step={["XAF","XOF","BIF","DJF","GNF","KMF","RWF","UGX","JPY"].includes(from)?"1":"0.01"} value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Amount to convert"/></label>
     <div className="space-y-1.5"><p className="text-sm font-medium">From</p><CurrencyPicker value={from} onValueChange={setFrom} options={TRANSACTION_CURRENCIES} ariaLabel="Convert from currency"/></div>
     <div className="space-y-1.5"><p className="text-sm font-medium">To</p><CurrencyPicker value={to} onValueChange={setTo} options={TRANSACTION_CURRENCIES} ariaLabel="Convert to currency"/></div>
    </div>

@@ -179,7 +179,7 @@ export default function BusinessOnboardingFlow() {
             <img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=85" alt="Business team collaborating around a laptop in a meeting" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#082b20]/35 via-[#082b20]/55 to-[#06251a]/95" />
             <div className="relative z-10 space-y-6 text-white">
-              <div className="inline-flex rounded-full border border-[#D8B45A]/50 bg-black/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#F3D681]">Built for The Gambia</div>
+              <div className="inline-flex rounded-full border border-[#D8B45A]/50 bg-black/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#F3D681]">Built for Africa</div>
               <div>
                 <h2 className="font-display text-3xl font-extrabold leading-tight">Your daily work.<br />One clear picture.</h2>
                 <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/80">Set up your business once, then keep customers, stock, sales and expenses organised in one workspace.</p>
@@ -203,7 +203,7 @@ export default function BusinessOnboardingFlow() {
             <div className="relative isolate mb-5 overflow-hidden rounded-xl bg-[#0D2818] p-4 text-white lg:hidden">
               <img src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=900&q=80" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" loading="lazy" />
               <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#06251a]/95 via-[#06251a]/80 to-[#06251a]/55" />
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F3D681]">Built for The Gambia</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F3D681]">Built for Africa</p>
               <p className="mt-1 font-display text-lg font-bold">Set up your business workspace</p>
               <p className="mt-1 text-xs text-white/80">Customers · Inventory · Daily sales · Reports</p>
             </div>
@@ -298,7 +298,7 @@ export default function BusinessOnboardingFlow() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {['The Gambia', 'Senegal', 'Sierra Leone', 'Ghana', 'Nigeria', 'Kenya', 'South Africa', 'Egypt'].map((country) => (
+                            {['The Gambia', 'Senegal', 'Sierra Leone', 'Ghana', 'Nigeria', 'Kenya', 'South Africa', 'Egypt', 'Algeria', 'Angola', 'Benin', 'Botswana', 'Burkina Faso', 'Burundi', 'Cabo Verde', 'Cameroon', 'Central African Republic', 'Chad', 'Comoros', 'Republic of the Congo', 'Côte d’Ivoire', 'Democratic Republic of the Congo', 'Djibouti', 'Equatorial Guinea', 'Eritrea', 'Eswatini', 'Ethiopia', 'Gabon', 'Guinea', 'Guinea-Bissau', 'Lesotho', 'Liberia', 'Libya', 'Madagascar', 'Malawi', 'Mali', 'Mauritania', 'Mauritius', 'Morocco', 'Mozambique', 'Namibia', 'Niger', 'Rwanda', 'São Tomé and Príncipe', 'Seychelles', 'Somalia', 'South Sudan', 'Sudan', 'Tanzania', 'Togo', 'Tunisia', 'Uganda', 'Zambia', 'Zimbabwe'].map((country) => (
                               <SelectItem key={country} value={country}>
                                 <span className="flex items-center gap-2">
                                   <CountryFlag country={country} width={24} height={16} />
