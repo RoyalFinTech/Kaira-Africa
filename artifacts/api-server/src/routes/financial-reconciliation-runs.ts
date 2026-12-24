@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { pool } from "@workspace/db";
+import type { PoolClient } from "pg";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -9,7 +10,7 @@ const METHOD_VERSION = "kaira-reconciliation-1.0";
  * Explainable rule-based indicators. These are review prompts, not fraud
  * findings. Every query is bounded by the authenticated business.
  */
-async function buildSnapshot(client: Awaited<ReturnType<typeof pool.connect>>, businessId: string) {
+async function buildSnapshot(client: PoolClient, businessId: string) {
   const status = await client.query(
     `WITH ta AS (
        SELECT transaction_id, SUM(amount_minor)::numeric allocated
