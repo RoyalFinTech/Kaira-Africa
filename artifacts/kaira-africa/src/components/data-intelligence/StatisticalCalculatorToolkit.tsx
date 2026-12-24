@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 
 type ToolTab = "descriptive" | "probability" | "inferential" | "quality";
-const parseValues = (raw: string) => raw.split(/[\\s,;]+/).map(v => v.trim()).filter(Boolean).map(Number);
+const parseValues = (raw: string) => raw.split(/[\s,;]+/).map(v => v.trim()).filter(Boolean).map(Number);
 const validValues = (values: number[]) => values.length > 0 && values.every(Number.isFinite);
 const meanOf = (v: number[]) => v.reduce((a,b)=>a+b,0)/v.length;
 const medianOf = (v: number[]) => { const s=[...v].sort((a,b)=>a-b), m=Math.floor(s.length/2); return s.length%2?s[m]:(s[m-1]+s[m])/2; };
@@ -35,7 +35,7 @@ export function StatisticalCalculatorToolkit(){
  const combinatorics=useMemo(()=>{const nn=Number(n),rr=Number(r);if(!Number.isInteger(nn)||!Number.isInteger(rr)||nn<0||nn>500||rr<0||rr>nn)return null;return {factorial:factorial(nn).toString(),permutation:(factorial(nn)/factorial(nn-rr)).toString(),combination:choose(nn,rr).toString()};},[n,r]);
  const binomial=useMemo(()=>{const nn=Number(trials),xx=Number(x),pp=Number(p);if(!Number.isInteger(nn)||!Number.isInteger(xx)||nn<0||nn>500||xx<0||xx>nn||!Number.isFinite(pp)||pp<0||pp>1)return null;const c=choose(nn,xx);const prob=Number(c)*Math.pow(pp,xx)*Math.pow(1-pp,nn-xx);return Number.isFinite(prob)?prob:null;},[trials,x,p]);
  const inferential=useMemo(()=>{if(!validValues(values))return null;const mu=Number(target),sigma=Number(knownSigma),level=Number(confidence);if(!Number.isFinite(mu)||!Number.isFinite(sigma)||sigma<=0||![90,95,99].includes(level))return null;const z=level===90?1.644854:level===99?2.575829:1.959964;const m=meanOf(values),se=sigma/Math.sqrt(values.length),zScore=(m-mu)/se;return {mean:m,se,zScore,lower:m-z*se,upper:m+z*se,z,level};},[values,target,knownSigma,confidence]);
- const quality=useMemo(()=>{if(!validValues(values)||values.length<2)return null;const lo=Number(lsl),hi=Number(usl);if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo>=hi)return null;const m=meanOf(values),sd=Math.sqrt(varianceOf(values,true)!);if(sd===0)return {mean:m,sd,cp:null,cpk:null,zero:true};return {mean:m,sd,cp:(hi-lo)/(6*sd),cpk:Math.min((hi-m)/(3*sd),(m-lo)/(3*sd)),zero:false};},[values,lsl,usl]);
+ const quality=useMemo(()=>{if(!validValues(values)||values.length<2)return null;const lo=Number(lsl),hi=Number(usl);if(!Number.isFinite(lo)||!Number.isFinite(hi)||lo>=hi)return null;const m=meanOf(values),sampleVariance=varianceOf(values,true);if(sampleVariance===null)return null;const sd=Math.sqrt(sampleVariance);if(sd===0)return {mean:m,sd,cp:null,cpk:null,zero:true};return {mean:m,sd,cp:(hi-lo)/(6*sd),cpk:Math.min((hi-m)/(3*sd),(m-lo)/(3*sd)),zero:false};},[values,lsl,usl]);
  const pareto=useMemo(()=>paretoRaw.split(",").map(part=>{const ix=part.lastIndexOf(":");return ix<1?null:{name:part.slice(0,ix).trim(),count:Number(part.slice(ix+1).trim())};}).filter((v):v is {name:string;count:number}=>!!v&&!!v.name&&Number.isFinite(v.count)&&v.count>=0).sort((a,b)=>b.count-a.count),[paretoRaw]);
  const tabs:[ToolTab,string,string][]=[["descriptive","Descriptive","Mean, median, variance and spread"],["probability","Probability & Combinatorics","Factorials, nPr, nCr and binomial probability"],["inferential","Inferential","Z-score and confidence interval"],["quality","Quality Control","Capability and Pareto review"]];
  return <Card className="border-primary/20">
