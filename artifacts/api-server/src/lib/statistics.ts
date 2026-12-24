@@ -23,6 +23,18 @@ export function correlation(x:number[],y:number[]){
  const n=pairs.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0),dx=Math.sqrt(pairs.reduce((s,p)=>s+(p[0]-mx)**2,0)),dy=Math.sqrt(pairs.reduce((s,p)=>s+(p[1]-my)**2,0));
  return dx&&dy?Number((n/(dx*dy)).toFixed(4)):null;
 }
+const MONTH_NAMES=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] as const;
+/** Descriptive annual-cycle diagnostics; not a seasonal significance test. */
+export function seasonalityDiagnostics(series:Array<{month:string;amount:number}>){
+ const clean=series.filter(row=>{const parts=row.month.split("-");const year=Number(parts[0]),month=Number(parts[1]);return parts.length===2&&parts[0]?.length===4&&parts[1]?.length===2&&Number.isInteger(year)&&month>=1&&month<=12&&Number.isFinite(row.amount);});
+ if(clean.length<24)return{available:false,reason:"At least 24 consecutive monthly observations are required to compare two annual cycles.",observations:clean.length,lag12Correlation:null,seasonalAmplitude:null,seasonalAmplitudePercentOfMean:null,monthlyAverages:[] as Array<{month:string;monthNumber:number;average:number;observations:number}>,note:"Descriptive screening only; no seasonal effect is inferred from fewer than two full years."};
+ const buckets=Array.from({length:12},()=>[] as number[]);
+ for(const row of clean){const month=Number(row.month.slice(5,7));buckets[month-1].push(row.amount);}
+ const monthlyAverages=buckets.map((values,index)=>({month:MONTH_NAMES[index],monthNumber:index+1,average:Number((values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(4)),observations:values.length}));
+ const averages=monthlyAverages.map(row=>row.average),overallMean=clean.reduce((sum,row)=>sum+row.amount,0)/clean.length;
+ const seasonalAmplitude=Math.max(...averages)-Math.min(...averages);
+ return{available:true,reason:null,observations:clean.length,lag12Correlation:correlation(clean.slice(12).map(row=>row.amount),clean.slice(0,-12).map(row=>row.amount)),seasonalAmplitude:Number(seasonalAmplitude.toFixed(4)),seasonalAmplitudePercentOfMean:overallMean>0?Number((seasonalAmplitude/overallMean*100).toFixed(2)):null,monthlyAverages,note:"Month-of-year averages and lag-12 correlation are descriptive screening diagnostics, not a hypothesis test or proof of seasonality."};
+}
 export function completeMonthlySeries(rows:Array<{month:string;amount:number;count:number}>,start:Date,end:Date){
  const map=new Map(rows.map(r=>[r.month,r])),out:Array<{month:string;amount:number;count:number}>=[];
  const d=new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),1)),last=new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),1));
