@@ -1,6 +1,6 @@
 # Kaira Africa — Feature Audit Register
 
-**Data Intelligence phase tracker:** See [DATA-INTELLIGENCE-PHASE-ROADMAP.md](./DATA-INTELLIGENCE-PHASE-ROADMAP.md). Phase 1 is deployed; Phase 2 safe staged import is next; Phase 3 statistical collection/demographics/sampling/quality control is planned after Phase 2; Phase 4 reconciliation/audit exceptions/approved reporting follows Phase 3. Advance one phase only after its exit gate is met.
+**Data Intelligence phase tracker:** See [DATA-INTELLIGENCE-PHASE-ROADMAP.md](./DATA-INTELLIGENCE-PHASE-ROADMAP.md). Phases 1 and 2 are implemented/deployed (Phase 2 user acceptance pending); Phase 3 statistical analysis is implemented/deployed with its technical exit gate passed (user acceptance pending); Phase 4 Audit and Reconciliation is ACTIVE. Phases 5 and 6 remain planned.
 
 **Data Intelligence Phase 1 (2026-12-22):** Protected `/data-intelligence` workspace merged in PR #277 (`97fa8af1b94a46398c917f3dfdcd4dde928161e1`) and deployed to the frontend. It reuses the existing business-scoped revenue/customer/transaction analytics endpoints and completed-payment-by-currency endpoint; currency totals remain separate and the dashboard is read-only. Sidebar and generated SPA route registration are live. Import, cleansing, reconciliation, audit exception workflows and advanced statistical processing remain NOT IMPLEMENTED.
 
@@ -727,3 +727,12 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 - Forecast interpretation remains limited: three-step linear extrapolation, approximate finite-df Student-t prediction intervals, and diagnostic—not certification—of residual assumptions. Backtest comparison is one-step-ahead expanding-window, not evidence of future performance. Negative change versus naïve means the trend model performed worse; zero baseline MAE makes percentage comparison unavailable.
 - Phase 3 remains IN PROGRESS. Remaining exit work includes diagnostics and forecast backtesting review, reproducibility/sampling methodology, synthetic/reference and edge-case coverage, tenant/privacy verification, UI/documentation and final exact-head CI/deployment. Phase 4 Audit and Reconciliation remains PLANNED and must not start until Phase 3 exit criteria are satisfied.
 - Phase 2 Safe Data Imports remains deployed and technically validated, but the user's authenticated desktop acceptance is explicitly deferred until laptop internet is available; it is not marked user-accepted.
+
+
+## Data Intelligence Phase 3 technical closeout and Phase 4 start — 2026-12-24
+
+- Phase 3 technical gate passed on main commit 41fb31484c9a67c354386b21660ad1ba12171c2b. PR #306 benchmarked expanding-window trend forecasts against a naïve last-observation baseline. Exact-head workspace/backend CI, PostgreSQL migrations/acceptance tests, built API health and Docker passed. Render frontend and API are both LIVE on the exact SHA.
+- Coverage includes descriptive/sample statistics, pairwise correlation, linear regression and Durbin–Watson residual screening, approximate linear forecasts/intervals, expanding-window benchmark backtesting, descriptive annual seasonality, CRM quality flags, privacy suppression, currency separation, tenant tests, source watermarks and aggregate signature metadata.
+- Sampling scope is a descriptive extract of currently stored CRM customer records, not a probability sample. Target population is not independently defined; coverage and non-response bias remain limitations. Forecast/seasonality assumptions are not certified.
+- User/device acceptance for Phase 3 and Phase 2 remains pending by user choice; do not describe either as user-accepted.
+- Phase 4 Audit and Reconciliation is ACTIVE. Begin with read-only transaction/ledger integrity inventory, reconciliation key design, duplicate false-positive controls, exact minor-unit/currency matching, tenant/role boundaries and immutable audit-event requirements. Do not mutate source transactions or ledger rows; corrections require explicit approval and traceability.
