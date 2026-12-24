@@ -18,3 +18,9 @@ test("invalid or unsafe conversions fail closed",()=>{
  assert.throws(()=>convertFxAmount(-1,2,"GMD"));
  assert.throws(()=>convertFxAmount(Number.MAX_SAFE_INTEGER,100,"GMD"));
 });
+
+
+test("cross rates fail closed when source currencies have different dates",()=>{
+ assert.throws(()=>assertMatchingFxRateDates("2026-12-24","2026-12-23"),/different source dates/);
+ assert.doesNotThrow(()=>assertMatchingFxRateDates("2026-12-24","2026-12-24"));
+});
