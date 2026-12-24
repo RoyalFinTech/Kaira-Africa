@@ -12,11 +12,11 @@ CREATE TABLE IF NOT EXISTS financial_reconciliation_links (
   ledger_entry_id uuid NOT NULL,
   amount_minor bigint NOT NULL CHECK (amount_minor > 0),
   currency char(3) NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
-  created_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_by uuid NOT NULL,
   reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 3 AND 1000),
   created_at timestamptz NOT NULL DEFAULT now(),
   reversed_at timestamptz,
-  reversed_by uuid REFERENCES users(id) ON DELETE SET NULL,
+  reversed_by uuid,
   reversal_reason text,
   CONSTRAINT financial_reconciliation_links_transaction_business_fk
     FOREIGN KEY (business_id, transaction_id)
@@ -47,7 +47,7 @@ CREATE INDEX IF NOT EXISTS financial_reconciliation_links_ledger_active_idx
 CREATE TABLE IF NOT EXISTS financial_audit_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id uuid NOT NULL,
-  actor_user_id uuid REFERENCES users(id) ON DELETE SET NULL,
+  actor_user_id uuid NOT NULL,
   event_type text NOT NULL CHECK (event_type IN (
     'reconciliation_link_created',
     'reconciliation_link_reversed'
