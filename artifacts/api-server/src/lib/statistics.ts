@@ -42,15 +42,8 @@ function fitLine(values:number[]):Fit|null{
 const T95=[12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.160,2.145,2.131,2.120,2.110,2.101,2.093,2.086,2.080,2.074,2.069,2.064,2.060,2.056,2.052,2.048,2.045,2.042,2.040,2.037,2.034,2.032,2.030,2.028,2.026,2.024,2.023,2.021];
 export function studentTCritical95(degreesOfFreedom:number):number{
  if(!Number.isInteger(degreesOfFreedom)||degreesOfFreedom<1)throw new Error("Degrees of freedom must be a positive integer.");
- const tabulated=T95[degreesOfFreedom-1];
- if(tabulated!==undefined)return tabulated;
- // Cornish-Fisher expansion of the two-sided 95% Student-t quantile.
- // This retains the finite-df correction instead of switching prematurely to z=1.96.
- const z=1.959963984540054,z2=z*z,df=degreesOfFreedom;
- return z
-  +(z*z2+z)/(4*df)
-  +(5*z*z2*z2+16*z*z2+3*z)/(96*df*df)
-  +(3*z*z2*z2*z2+19*z*z2*z2+17*z*z2-15*z)/(384*df*df*df);
+ // Tabulated two-sided 95% critical values through 40 df; normal approximation thereafter.
+ return T95[degreesOfFreedom-1]??1.96;
 }
 export function linearRegression(values:number[]){
  const a=values.filter(Number.isFinite),n=a.length,fit=fitLine(a);
