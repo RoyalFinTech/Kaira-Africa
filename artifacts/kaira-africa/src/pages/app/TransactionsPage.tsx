@@ -74,9 +74,9 @@ const ALLOWED_RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "applica
 
 function money(amount: number, currency: string) {
   try {
-    return new Intl.NumberFormat("en", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+    return new Intl.NumberFormat("en", { style: "currency", currency }).format(amount);
   } catch {
-    return currency + " " + Number(amount || 0).toFixed(2);
+    return currency + " " + Number(amount || 0).toLocaleString("en-US");
   }
 }
 function readFileDataUrl(file: File): Promise<string> {
@@ -178,11 +178,11 @@ function NewTransactionDialog({
           <form onSubmit={submit} className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-sm font-medium">Amount
-                <Input aria-label="Transaction amount" type="text" inputMode="decimal" autoComplete="off" required value={amount} onChange={(e) => setAmount(formatMoneyInput(e.target.value))} placeholder="e.g. 100,000" />
+                <Input aria-label="Transaction amount" type="text" inputMode="decimal" autoComplete="off" required value={amount} onChange={(e) => setAmount(formatMoneyInput(e.target.value,currency))} placeholder="e.g. 100,000" />
                 <span className="block text-xs font-normal text-muted-foreground">Enter the amount in the selected currency only.</span>
               </label>
               <label className="space-y-1.5 text-sm font-medium">Currency
-                <CurrencyPicker value={currency} onValueChange={(value) => setCurrency(value as TransactionCurrency)} options={TRANSACTION_CURRENCIES} ariaLabel="Transaction currency" className="w-full" />
+                <CurrencyPicker value={currency} onValueChange={(value) => { setCurrency(value as TransactionCurrency); setAmount(formatMoneyInput(amount,value)); }} options={TRANSACTION_CURRENCIES} ariaLabel="Transaction currency" className="w-full" />
                 <span className="block text-xs font-normal text-muted-foreground">Different currencies are kept separate; the app does not add unlike currencies together.</span>
               </label>
               <label className="space-y-1.5 text-sm font-medium">Transaction type
@@ -441,7 +441,7 @@ export default function TransactionsPage() {
     const rows: unknown[][] = [
       ["Reference", "Type", "Status", "Customer", "Amount", "Currency", "Payment method", "Description", "Notes", "Receipt attached", "Created at", "Updated at"],
       ...transactions.map((tx) => [
-        tx.reference, tx.type, tx.status, tx.customerName || "", Number(tx.amount).toFixed(2),
+        tx.reference, tx.type, tx.status, tx.customerName || "", String(Number(tx.amount)),
         tx.currency, METHOD_LABELS[(tx.paymentMethod as TransactionPaymentMethod) || "manual_entry"],
         tx.description || "", tx.notes || "", tx.attachmentUrl ? "yes" : "no",
         new Date(tx.createdAt).toISOString(), tx.updatedAt ? new Date(tx.updatedAt).toISOString() : "",

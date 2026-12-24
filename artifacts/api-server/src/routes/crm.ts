@@ -7,6 +7,7 @@ import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { displayName } from "../lib/display-name";
 import { recordActivitySafely } from "../repositories/activity-logs";
 import { BadRequestError, HttpError, NotFoundError } from "../lib/http-errors";
+import { fromMinorUnits } from "../lib/money";
 import { requireSupabaseStorageConfig } from "../lib/supabase-storage";
 import { supabaseStorageHeaders } from "../lib/supabase-storage-headers";
 import { extractSignedCustomerPhotoUrl, isCustomerPhotoPathForCustomer, parseCustomerPhotoDataUrl } from "../lib/crm-photo";
@@ -262,7 +263,7 @@ router.get("/crm/overview", requireUser, async (req, res) => {
   for (const row of spendRows) {
     if (!row.customerId) continue;
     const currencies = spendByCustomer.get(row.customerId) ?? {};
-    currencies[row.currency] = Number(row.amountMinor) / 100;
+    currencies[row.currency] = fromMinorUnits(Number(row.amountMinor), row.currency);
     spendByCustomer.set(row.customerId, currencies);
   }
   res.json({

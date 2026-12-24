@@ -53,6 +53,13 @@ const navigation: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
+    section: 'DATA & FINANCE',
+    items: [
+      { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
+      { label: 'Currency Exchange', href: '/currency-exchange', icon: ArrowLeftRight },
+    ],
+  },
+  {
     section: 'BUSINESS',
     items: [
       { label: 'Team', href: '/team', icon: Users },
@@ -102,7 +109,6 @@ const navigation: { section: string; items: NavItem[] }[] = [
   {
     section: 'INSIGHTS & INTELLIGENCE',
     items: [
-      { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
       { label: 'Safe Data Imports', href: '/data-imports', icon: FileSpreadsheet },
       { label: 'Analytics', href: '/analytics', icon: TrendingUp },
       { label: 'Reports', href: '/reports', icon: FileText },

@@ -10,13 +10,13 @@ import { PageTransition } from "@/components/common/PageTransition";
 import { getInventoryProducts, createInventoryProduct, updateInventoryProduct, adjustInventory, uploadInventoryProductImage } from "@/lib/platform-api";
 import type { InventoryProduct } from "@/lib/platform-api";
 import { INVENTORY_CATEGORIES, INVENTORY_UNITS } from "@/lib/inventory-categories";
-import { formatMoneyInput, parseMoneyInput } from "@/lib/utils";
+import { formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 
 const MAX_IMAGE_BYTES = 200 * 1024;
-type Currency = "GMD" | "NGN" | "USD";
+type Currency = string;
 const money = (amount: number, currency: Currency) => new Intl.NumberFormat("en", {
-  style: "currency", currency, maximumFractionDigits: 2,
+  style: "currency", currency,
 }).format(amount);
 
 async function compressProductPhoto(file: File): Promise<string> {
@@ -160,9 +160,9 @@ export default function InventoryPage() {
     const unitCost = parseMoneyInput(form.unitCost);
     const salePrice = parseMoneyInput(form.salePrice);
     const validPrice = (value: number) => Number.isFinite(value) && value >= 0 &&
-      Number.isSafeInteger(Math.round(value * 100)) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-7;
+      Number.isSafeInteger(Math.round(value * 10 ** getCurrencyMinorUnitExponent(form.currency))) && Math.abs(value * 10 ** getCurrencyMinorUnitExponent(form.currency) - Math.round(value * 10 ** getCurrencyMinorUnitExponent(form.currency))) < 1e-7;
     if (![unitCost, salePrice].every(validPrice)) {
-      setFormError("Buying cost and selling price must be valid non-negative amounts with no more than two decimal places.");
+      setFormError("Buying cost and selling price must be valid non-negative amounts within the supported decimal precision for the selected currency.");
       return;
     }
     if (categoryToSave.length > 80) { setFormError("Category must be 80 characters or fewer."); return; }
@@ -251,9 +251,9 @@ export default function InventoryPage() {
         <label className="space-y-1.5 text-sm font-medium">Unit name<select className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={INVENTORY_UNITS.includes(form.unit) ? form.unit : "Other"} onChange={(e) => setForm({ ...form, unit: e.target.value === "Other" ? "" : e.target.value })} required><option value="" disabled>Choose a unit</option>{INVENTORY_UNITS.map((unit) => <option key={unit} value={unit}>{unit === "Other" ? "Other (type your own)" : unit}</option>)}</select>{(!form.unit || !INVENTORY_UNITS.includes(form.unit)) && <Input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="Enter unit name" maxLength={30} required aria-label="Custom unit name" />}<span className="block text-xs font-normal text-muted-foreground">Choose a common unit or enter a custom one.</span></label>
         <label className="space-y-1.5 text-sm font-medium">{editingProductId ? "Current quantity (read-only)" : "Opening quantity"}<Input type="number" min={0} step={1} value={form.quantity} disabled={Boolean(editingProductId)} onChange={(e) => setForm({ ...form, quantity: Math.max(0, Number(e.target.value)) })} required /><span className="block text-xs font-normal text-muted-foreground">{editingProductId ? "Use the stock movement controls below to change quantity and preserve the stock ledger." : "How many you have right now."}</span></label>
         <label className="space-y-1.5 text-sm font-medium">Alert me when stock reaches<Input type="number" min={0} step={1} value={form.reorderLevel} onChange={(e) => setForm({ ...form, reorderLevel: Math.max(0, Number(e.target.value)) })} required /><span className="block text-xs font-normal text-muted-foreground">We flag the item when stock is at or below this number.</span></label>
-        <label className="space-y-1.5 text-sm font-medium">Currency for this item<CurrencyPicker value={form.currency} onValueChange={(value) => setForm({ ...form, currency: value as Currency })} options={COMMON_CURRENCIES} ariaLabel="Currency for this item" className="w-full" disabled={Boolean(editingProductId)} /><span className="block text-xs font-normal text-muted-foreground">{editingProductId ? "Currency is fixed after product creation to protect historical stock valuation." : "Prices and stock value use this currency; totals are kept separate."}</span></label>
-        <label className="space-y-1.5 text-sm font-medium">Buying cost per unit<Input type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 100,000.00" value={form.unitCost} onChange={(e) => setForm({ ...form, unitCost: formatMoneyInput(e.target.value) })} required /><span className="block text-xs font-normal text-muted-foreground">What one unit costs your business.</span></label>
-        <label className="space-y-1.5 text-sm font-medium">Selling price per unit<Input type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 150,000.00" value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: formatMoneyInput(e.target.value) })} required /><span className="block text-xs font-normal text-muted-foreground">The normal price you charge a customer.</span></label>
+        <label className="space-y-1.5 text-sm font-medium">Currency for this item<CurrencyPicker value={form.currency} onValueChange={(value) => setForm({ ...form, currency: value as Currency, unitCost: formatMoneyInput(form.unitCost, value), salePrice: formatMoneyInput(form.salePrice, value) })} options={COMMON_CURRENCIES} ariaLabel="Currency for this item" className="w-full" disabled={Boolean(editingProductId)} /><span className="block text-xs font-normal text-muted-foreground">{editingProductId ? "Currency is fixed after product creation to protect historical stock valuation." : "Prices and stock value use this currency; totals are kept separate."}</span></label>
+        <label className="space-y-1.5 text-sm font-medium">Buying cost per unit<Input type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 100,000.00" value={form.unitCost} onChange={(e) => setForm({ ...form, unitCost: formatMoneyInput(e.target.value,form.currency) })} required /><span className="block text-xs font-normal text-muted-foreground">What one unit costs your business.</span></label>
+        <label className="space-y-1.5 text-sm font-medium">Selling price per unit<Input type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 150,000.00" value={form.salePrice} onChange={(e) => setForm({ ...form, salePrice: formatMoneyInput(e.target.value,form.currency) })} required /><span className="block text-xs font-normal text-muted-foreground">The normal price you charge a customer.</span></label>
       </div>
       <div className="rounded-xl border border-dashed p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

@@ -6,6 +6,7 @@ import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { BadRequestError, NotFoundError, ConflictError } from "../lib/http-errors";
 import { parseCsvDocument } from "../lib/csv-import";
 import { toMinorUnits } from "../lib/money";
+import { SUPPORTED_CURRENCY_CODES, CURRENCY_MINOR_UNIT_EXPONENTS } from "../lib/currencies";
 import { recordActivitySafely } from "../repositories/activity-logs";
 import { displayName } from "../lib/display-name";
 
@@ -176,11 +177,20 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       if (!Number.isSafeInteger(quantity) || quantity < 0) errors.push("quantity must be a whole number of 0 or more.");
       if (!Number.isSafeInteger(reorder) || reorder < 0) errors.push("reorderLevel must be a whole number of 0 or more.");
       const currency = String(mapped.currency ?? "GMD").toUpperCase();
-      if (!["GMD", "NGN", "USD", "EUR", "GBP"].includes(currency)) errors.push("currency must be GMD, NGN, USD, EUR or GBP.");
+      const supportedCurrency = SUPPORTED_CURRENCY_CODES.includes(currency as typeof SUPPORTED_CURRENCY_CODES[number]);
+      if (!supportedCurrency) errors.push("currency must be a supported ISO 4217 currency code.");
+      const exponent = supportedCurrency ? CURRENCY_MINOR_UNIT_EXPONENTS[currency as keyof typeof CURRENCY_MINOR_UNIT_EXPONENTS] : 2;
+      const amountPattern = exponent === 0 ? /^\d+$/ : new RegExp("^\\d+(?:\\.\\d{1," + exponent + "})?$");
       for (const field of ["unitCost", "salePrice"]) {
         const value = mapped[field] === undefined || mapped[field] === "" ? 0 : Number(mapped[field]);
         const raw = String(mapped[field] ?? "");
-        if (!Number.isFinite(value) || value < 0 || (raw && !/^\d+(?:\.\d{1,2})?$/.test(raw)) || !Number.isSafeInteger(toMinorUnits(value, currency))) errors.push(`${field} must be a non-negative amount with no more than 2 decimal places.`);
+        let safeMinor = false;
+        if (supportedCurrency && Number.isFinite(value) && value >= 0) {
+          try { safeMinor = Number.isSafeInteger(toMinorUnits(value, currency)); } catch { safeMinor = false; }
+        }
+        if (!Number.isFinite(value) || value < 0 || (raw && !amountPattern.test(raw)) || !safeMinor) {
+          errors.push(`${field} must be a non-negative amount with no more than ${exponent} decimal places for ${currency}.`);
+        }
       }
     }
 

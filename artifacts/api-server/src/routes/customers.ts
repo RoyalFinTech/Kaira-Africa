@@ -14,6 +14,7 @@ import {
   UpdateCustomerResponse,
 } from "@workspace/api-zod";
 import { requireUser, requireBusiness } from "../middlewares/auth";
+import { fromMinorUnits } from "../lib/money";
 import { validate } from "../middlewares/validate";
 import {
   listCustomers,
@@ -93,7 +94,7 @@ router.get("/customers/summary", requireUser, async (req, res) => {
   res.json({
     totalCustomers: Number(counts?.totalCustomers ?? 0),
     activeCustomers: Number(counts?.activeCustomers ?? 0),
-    revenueByCurrency: Object.fromEntries(revenueRows.map((row) => [row.currency, Number(row.totalMinor) / 100])),
+    revenueByCurrency: Object.fromEntries(revenueRows.map((row) => [row.currency, fromMinorUnits(Number(row.totalMinor), row.currency)])),
   });
 });
 

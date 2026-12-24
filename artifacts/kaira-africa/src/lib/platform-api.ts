@@ -131,12 +131,12 @@ export const completeCrmInteraction = (id: string) =>
 
 export interface InventoryProduct {
   id: string; name: string; sku: string; category: string | null; unit: string; quantity: number;
-  reorderLevel: number; unitCost: number; salePrice: number; active: boolean; imageUrl?: string | null; currency: "GMD" | "NGN" | "USD";
+  reorderLevel: number; unitCost: number; salePrice: number; active: boolean; imageUrl?: string | null; currency: string;
 }
 export const getInventoryProducts = () => request<InventoryProduct[]>("/api/inventory/products");
 export const createInventoryProduct = (input: {
   name: string; sku: string; category?: string; unit?: string; quantity?: number;
-  reorderLevel?: number; unitCost?: number; salePrice?: number; currency?: "GMD" | "NGN" | "USD";
+  reorderLevel?: number; unitCost?: number; salePrice?: number; currency?: string;
 }) => request<InventoryProduct>("/api/inventory/products", { method: "POST", body: JSON.stringify(input) });
 export const updateInventoryProduct = (id: string, input: {
   name?: string; sku?: string; category?: string | null; unit?: string; reorderLevel?: number; unitCost?: number; salePrice?: number;
@@ -154,10 +154,11 @@ export const getAiInsights = () => request<AiInsight[]>("/api/ai/insights");
 export const generateAiInsights = () => request<AiInsight[]>("/api/ai/insights/generate", { method: "POST", body: "{}" });
 
 export interface AdminOverview {
-  metrics: { users: number; businesses: number; customers: number; transactions: number; revenue: number };
+  metrics: { users: number; businesses: number; customers: number; transactions: number };
   transactionsByStatus: { label: string; value: number }[];
   businessesByCountry: { label: string; value: number }[];
-  revenueTrend: { label: string; value: number }[];
+  revenueByCurrency: Array<{ currency: string; amountMinor: string }>;
+  revenueTrendByCurrency: Array<{ currency: string; points: { label: string; value: number }[] }>;
 }
 export const getAdminOverview = () => request<AdminOverview>("/api/admin/platform/overview");
 export interface PaginationMeta {
@@ -175,18 +176,18 @@ export const getAdminCrm = (page = 1, pageSize = 50) =>
   request<AdminCrmResponse>("/api/admin/platform/crm?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());
 export interface AdminInventoryRow {
   id: string; name: string; sku: string; businessName: string;
-  quantity: number; reorderLevel: number; inventoryValue: number;
+  quantity: number; reorderLevel: number; currency: string; inventoryValueMinor: string;
 }
 export interface AdminInventoryResponse {
   data: AdminInventoryRow[];
   pagination: PaginationMeta;
-  summary: { totalProducts: number; lowStockProducts: number; totalValue: number };
+  summary: { totalProducts: number; lowStockProducts: number; totalValueByCurrency: Array<{ currency: string; totalValueMinor: string }> };
 }
 export const getAdminInventory = (page = 1, pageSize = 50) =>
   request<AdminInventoryResponse>("/api/admin/platform/inventory?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());
 
 
-export type DailyLedgerCurrency = "GMD" | "NGN" | "USD";
+export type DailyLedgerCurrency = string;
 export type DailyLedgerType = "sale" | "expense" | "debt" | "debt_payment" | "other_income";
 export interface DailyLedgerEntry {
   id: string;
@@ -254,7 +255,7 @@ export interface AdminDailyLedgerRow extends DailyLedgerEntry {
 export interface AdminDailyLedgerResponse {
   data: AdminDailyLedgerRow[];
   pagination: PaginationMeta;
-  summary: { sales: number; expenses: number; unpaidDebt: number };
+  summaryByCurrency: Array<{ currency: string; salesMinor: string; expenseMinor: string; unpaidDebtMinor: string }>;
 }
 export const getAdminDailyLedger = (page = 1, pageSize = 50) =>
   request<AdminDailyLedgerResponse>("/api/admin/platform/daily-ledger?" + new URLSearchParams({ page: String(page), pageSize: String(pageSize) }).toString());
@@ -333,7 +334,7 @@ export const uploadProfileAvatar = async (dataUrl: string) => {
 };
 export const removeProfileAvatar = () =>
   request<{ avatarUrl: string | null }>("/api/auth/profile/avatar", { method: "DELETE" });
-export type TransactionCurrency = "GMD" | "NGN" | "USD" | "EUR" | "GBP";
+export type TransactionCurrency = string;
 export type TransactionPaymentMethod = "manual_entry" | "cash" | "bank_transfer" | "mobile_money" | "card" | "paypal" | "cheque" | "other";
 export type ManagedTransactionStatus = "completed" | "pending" | "failed" | "cancelled";
 export interface ManagedTransaction {
@@ -394,7 +395,7 @@ export const removeReceiptLogo = () =>
   request<ReceiptBrandingSettings>("/api/businesses/me/receipt-logo", { method: "DELETE" });
 
 
-export type InvestmentCurrency = "GMD" | "NGN" | "USD";
+export type InvestmentCurrency = string;
 export interface InvestmentPlan {
   id: string; name: string; businessCategory: string; customCategory: string | null;
   businessModel: "offline" | "online" | "hybrid"; description: string | null;
@@ -420,7 +421,7 @@ export const getInvestmentDailyRecords = (id: string) =>
 export const createInvestmentDailyRecord = (id: string, input: { recordDate?: string; sales: number; expenses: number; notes?: string }) =>
   request<InvestmentDailyRecord>("/api/investment-plans/" + encodeURIComponent(id) + "/daily", { method: "POST", body: JSON.stringify(input) });
 
-export type SavingsCurrency = "GMD" | "NGN" | "USD";
+export type SavingsCurrency = string;
 export interface SavingsGoal {
   id:string; name:string; purpose:string|null; currency:SavingsCurrency; targetAmount:number;
   targetDate:string|null; savingFrequency:"daily"|"weekly"|"monthly"|"flexible"; status:string;

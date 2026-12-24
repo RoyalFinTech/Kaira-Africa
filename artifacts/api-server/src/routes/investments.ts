@@ -7,6 +7,7 @@ import { BadRequestError, NotFoundError } from "../lib/http-errors";
 import { fromMinorUnits, toMinorUnits } from "../lib/money";
 import { validateInvestmentPlanAmounts } from "../lib/investment-plan-validation";
 import { dateInBusinessTimeZone } from "../lib/business-date";
+import { SUPPORTED_CURRENCY_CODES } from "../lib/currencies";
 
 const router: IRouter = Router();
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,7 +18,7 @@ function isValidCalendarDate(value: string) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 const calendarDate = z.string().refine(isValidCalendarDate, "Enter a valid calendar date in YYYY-MM-DD format.");
-const currencies = ["GMD", "NGN", "USD"] as const;
+const currencies = SUPPORTED_CURRENCY_CODES;
 const categories = [
   "Retail shop / mini-market", "Wholesale / distribution", "Foodstuff / grocery",
   "Restaurant / fast food", "Catering / event food", "Bakery / confectionery",

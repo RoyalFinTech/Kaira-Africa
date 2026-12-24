@@ -11,7 +11,7 @@ import { PaginationControls } from "@/components/common/PaginationControls";
 import { PageTransition } from "@/components/common/PageTransition";
 import { PrintableBusinessDocument, printKairaDocument } from "@/components/common/PrintableBusinessDocument";
 import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, updateDailyLedgerStatus, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
-import { formatCurrency, formatMoneyInput, parseMoneyInput } from "@/lib/utils";
+import { formatCurrency, formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 import { INVENTORY_CATEGORIES } from "@/lib/inventory-categories";
 
@@ -278,7 +278,7 @@ export default function DailyLedgerPage() {
                   </select>
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">Amount ({currency})
-                  <Input value={stockLinkedSale ? formatMoneyInput(productSaleTotal.toFixed(2)) : amount} onChange={(e) => setAmount(formatMoneyInput(e.target.value))} type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 100,000" aria-label={`Amount in ${currency}`} disabled={stockLinkedSale} required />
+                  <Input value={stockLinkedSale ? formatMoneyInput(productSaleTotal.toFixed(getCurrencyMinorUnitExponent(currency)),currency) : amount} onChange={(e) => setAmount(formatMoneyInput(e.target.value,currency))} type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 100,000" aria-label={`Amount in ${currency}`} disabled={stockLinkedSale} required />
                   {stockLinkedSale && <span className="block text-xs font-normal text-muted-foreground">Calculated from the product price and quantity.</span>}
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">Record date
@@ -307,7 +307,7 @@ export default function DailyLedgerPage() {
                         setProductId(id);
                         const product = inventoryProducts.find((p) => p.id === id);
                         if (product) {
-                          setAmount(formatMoneyInput((product.salePrice * Number(quantity || 0)).toFixed(2)));
+                          setAmount(formatMoneyInput((product.salePrice * Number(quantity || 0)).toFixed(getCurrencyMinorUnitExponent(currency)),currency));
                           if (product.category) setCategory(product.category);
                         }
                       }} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
@@ -329,7 +329,7 @@ export default function DailyLedgerPage() {
                         <Input type="number" min="1" max={selectedProduct.quantity} step="1" value={quantity} onChange={(e) => {
                           const nextQuantity = e.target.value;
                           setQuantity(nextQuantity);
-                          setAmount(formatMoneyInput((selectedProduct.salePrice * Number(nextQuantity || 0)).toFixed(2)));
+                          setAmount(formatMoneyInput((selectedProduct.salePrice * Number(nextQuantity || 0)).toFixed(getCurrencyMinorUnitExponent(currency)),currency));
                         }} required />
                         <span className="block text-xs font-normal text-muted-foreground">Available: {selectedProduct.quantity} {selectedProduct.unit}. Stock is checked again by the server when you save.</span>
                       </label>

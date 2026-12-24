@@ -133,3 +133,31 @@ test("inventory import preserves currency and exact minor-unit values", { skip: 
   assert.equal(product.unitCostMinor, 1234);
   assert.equal(product.salePriceMinor, 2050);
 });
+
+test("inventory import validates zero- and three-decimal currencies without losing minor units", { skip: !enabled }, async () => {
+  const owner = await makeOwner();
+  await startServer();
+  const previewResponse = await request("POST", "/api/data-imports/preview", owner.token, {
+    fileName: "african-currencies.csv",
+    targetType: "inventory",
+    csvContent: "product_name,sku,quantity,currency,unit_cost,sale_price\nCFA product,SKU-CI-XOF,2,XOF,125,150\nDinar product,SKU-CI-TND,2,TND,125.125,150.375",
+  });
+  assert.equal(previewResponse.status, 201);
+  const preview = await previewResponse.json() as { batch: { id: string } };
+  const validation = await request("POST", `/api/data-imports/${preview.batch.id}/validate`, owner.token, {
+    mapping: { name: "product_name", sku: "sku", quantity: "quantity", currency: "currency", unitCost: "unit_cost", salePrice: "sale_price" },
+  });
+  assert.equal(validation.status, 200);
+  const result = await validation.json() as { validCount: number; invalidCount: number };
+  assert.equal(result.validCount, 2);
+  assert.equal(result.invalidCount, 0);
+  const commit = await request("POST", `/api/data-imports/${preview.batch.id}/commit`, owner.token, { confirm: true });
+  assert.equal(commit.status, 200);
+  const [xof] = await db.select().from(inventoryProducts).where(and(eq(inventoryProducts.businessId, owner.business.id),eq(inventoryProducts.sku,"SKU-CI-XOF")));
+  const [tnd] = await db.select().from(inventoryProducts).where(and(eq(inventoryProducts.businessId, owner.business.id),eq(inventoryProducts.sku,"SKU-CI-TND")));
+  assert.ok(xof && tnd);
+  assert.equal(xof.unitCostMinor,125);
+  assert.equal(xof.salePriceMinor,150);
+  assert.equal(tnd.unitCostMinor,125125);
+  assert.equal(tnd.salePriceMinor,150375);
+});
