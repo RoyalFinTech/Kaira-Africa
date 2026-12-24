@@ -124,7 +124,7 @@ export default function DataImportsPage() {
       const result = await apiRequestJson<DetailResult>(`/data-imports/${id}`);
       setDetail(result); setBatch(result.batch); setTarget(result.batch.targetType);
       setMapping(result.batch.mapping ?? {}); setPreviewRows(result.rows.slice(0, 10).map((row) => row.sourceData));
-      setValidation(null);
+      setValidation(result.batch.status === "validated" || result.batch.status === "committed" ? { batchId: result.batch.id, rowCount: result.batch.rowCount, validCount: result.batch.validCount, invalidCount: result.batch.invalidCount, duplicateCount: result.batch.duplicateCount, rows: [] } : null);
       setNotice(`Opened import history for ${result.batch.fileName}.`);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not open this import."); }
     finally { setBusy(false); }
@@ -188,7 +188,7 @@ export default function DataImportsPage() {
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {currentFields.map((field) => <label key={field.key} className="space-y-1.5 text-sm font-medium">{field.label}{field.required && <span className="text-destructive"> *</span>}
-              <Select value={mapping[field.key] ?? "__skip"} onValueChange={(value) => setMapping((current) => ({ ...current, [field.key]: value === "__skip" ? "" : value }))}>
+              <Select value={mapping[field.key] || "__skip"} onValueChange={(value) => setMapping((current) => ({ ...current, [field.key]: value === "__skip" ? "" : value }))}>
                 <SelectTrigger><SelectValue placeholder="Choose source column" /></SelectTrigger><SelectContent><SelectItem value="__skip">Do not map</SelectItem>{batch.headers.map((header) => <SelectItem key={header} value={header}>{header}</SelectItem>)}</SelectContent>
               </Select>
             </label>)}

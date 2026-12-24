@@ -121,7 +121,7 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
       .from(customers).where(eq(customers.businessId, businessId));
     for (const item of existing) {
       if (item.email) existingKeys.add(`email:${item.email.trim().toLowerCase()}`);
-      if (item.phone) existingKeys.add(`phone:${item.phone.replace(/\s+/g, "")}`);
+      if (item.phone) existingKeys.add(`phone:${item.phone.replace(/[^\d+]/g, "")}`);
     }
   } else {
     const existing = await db.select({ sku: inventoryProducts.sku })
@@ -139,18 +139,20 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
     const requiredFields = required;
     for (const field of requiredFields) if (!String(mapped[field] ?? "").trim()) errors.push(`${field} is required.`);
 
-    let duplicateKey = "";
+    const duplicateKeys: string[] = [];
     if (batch.targetType === "customers") {
       const email = String(mapped.email ?? "").trim().toLowerCase();
-      const phone = String(mapped.phone ?? "").replace(/\s+/g, "");
+      const phone = String(mapped.phone ?? "").replace(/[^\d+]/g, "");
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("email must be a valid email address.");
-      if (email) duplicateKey = `email:${email}`;
-      else if (phone) duplicateKey = `phone:${phone}`;
+      if (email) { duplicateKeys.push(`email:${email}`); mapped.email = email; }
+      if (phone) { duplicateKeys.push(`phone:${phone}`); mapped.phone = phone; }
       if (phone && phone.length < 5) errors.push("phone must contain at least 5 characters.");
       if (mapped.status && !["active", "inactive"].includes(String(mapped.status).toLowerCase())) errors.push("status must be active or inactive.");
+      if (mapped.status) mapped.status = String(mapped.status).toLowerCase();
     } else {
       const sku = String(mapped.sku ?? "").trim().toLowerCase();
-      duplicateKey = `sku:${sku}`;
+      duplicateKeys.push(`sku:${sku}`);
+      mapped.currency = String(mapped.currency || "GMD").toUpperCase();
       const quantity = mapped.quantity === undefined || mapped.quantity === "" ? 0 : Number(mapped.quantity);
       const reorder = mapped.reorderLevel === undefined || mapped.reorderLevel === "" ? 5 : Number(mapped.reorderLevel);
       if (!Number.isSafeInteger(quantity) || quantity < 0) errors.push("quantity must be a whole number of 0 or more.");
@@ -165,11 +167,11 @@ router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "adm
 
     let status: "valid" | "invalid" | "duplicate" = "valid";
     if (errors.length) status = "invalid";
-    else if (duplicateKey && (existingKeys.has(duplicateKey) || seen.has(duplicateKey))) {
+    else if (duplicateKeys.some((key) => existingKeys.has(key) || seen.has(key))) {
       status = "duplicate";
       errors.push("This row duplicates a record already in this business or another row in this file.");
     }
-    if (duplicateKey) seen.add(duplicateKey);
+    for (const key of duplicateKeys) seen.add(key);
     if (status === "valid") validCount += 1;
     else if (status === "duplicate") duplicateCount += 1;
     else invalidCount += 1;
@@ -214,6 +216,17 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
   if (validRows.length !== batch.validCount) throw new ConflictError("The validation results changed. Validate this import again.");
 
   await db.transaction(async (tx) => {
+    // Atomically claim this batch inside the same transaction as the inserts.
+    const [claimed] = await tx.update(dataImportBatches).set({
+      status: "committed",
+      committedAt: new Date(),
+      updatedAt: new Date(),
+    }).where(and(
+      eq(dataImportBatches.id, batch.id),
+      eq(dataImportBatches.businessId, businessId),
+      eq(dataImportBatches.status, "validated"),
+    )).returning({ id: dataImportBatches.id });
+    if (!claimed) throw new ConflictError("This import was already confirmed or changed. Refresh the import history.");
     if (batch.targetType === "customers") {
       for (const row of validRows) {
         const data = row.mappedData ?? {};
@@ -252,11 +265,6 @@ router.post("/data-imports/:id/commit", requireUser, requireRole("owner", "admin
       eq(dataImportRows.businessId, businessId),
       inArray(dataImportRows.id, validRows.map((row) => row.id)),
     ));
-    await tx.update(dataImportBatches).set({
-      status: "committed",
-      committedAt: new Date(),
-      updatedAt: new Date(),
-    }).where(and(eq(dataImportBatches.id, batch.id), eq(dataImportBatches.businessId, businessId)));
   });
 
   await recordActivitySafely({

@@ -441,7 +441,10 @@ function Router() {
         <Route path="/transactions">
           {() => <ProtectedRoute component={TransactionsPage} />}
         </Route>
-        <Route path="/data-imports">\n          {() => <DesktopOnlyProtectedRoute component={DataImportsPage} />}\n        </Route>\n        <Route path="/data-intelligence">
+        <Route path="/data-imports">
+          {() => <DesktopOnlyProtectedRoute component={DataImportsPage} />}
+        </Route>
+        <Route path="/data-intelligence">
           {() => <DesktopOnlyProtectedRoute component={DataIntelligencePage} />}
         </Route>
         <Route path="/analytics">
