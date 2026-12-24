@@ -11,8 +11,8 @@
 |---|---|---|
 | 1 | Data Intelligence foundation | Implemented and deployed; branded mobile notice LIVE and user-confirmed |
 | 2 | Safe staged data import foundation | **DEPLOYED — hands-on user acceptance deferred by user until laptop internet is available; implementation gate passed and work may proceed** |
-| 3 | Advanced statistical analysis | **IN PROGRESS** |
-| 4 | Audit and reconciliation | Planned |
+| 3 | Advanced statistical analysis | **IMPLEMENTATION COMPLETE / DEPLOYED — technical exit gate passed; hands-on user acceptance deferred** |
+| 4 | Audit and reconciliation | **ACTIVE — implementation may begin** |
 | 5 | Reporting and intelligence | Planned |
 | 6 | Quality assurance and deployment | Planned as the final dedicated release-hardening phase; continuous tests still apply in every phase |
 
@@ -49,11 +49,11 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 - Derive business scope server-side; enforce existing membership and database RLS. Never trust a client-supplied business ID.
 - Exit tests: malformed uploads, duplicate/conflict cases, partial failures, retries, safe monetary precision, idempotency, tenant isolation and proof of no production writes before confirmation. Verify any migration/storage policy and private access.
 
-**Phase 2 exit gate:** implementation, PostgreSQL acceptance tests, exact-head CI, Docker, Render frontend/API deployment and migration have passed on commit `913e4eaf1aa649dfced55b9b01a180f0628eeb30`. The remaining gate is the user's authenticated desktop walkthrough and acceptance. Do not begin Phase 3 until that acceptance is received.
+**Phase 2 implementation gate:** implementation, PostgreSQL acceptance tests, exact-head CI, Docker, Render frontend/API deployment and migration passed on commit `913e4eaf1aa649dfced55b9b01a180f0628eeb30`. The user's authenticated desktop walkthrough remains deferred until laptop internet is available; the user explicitly authorized Phase 3 to proceed meanwhile. Keep user acceptance pending.
 
 ## Phase 3 — Advanced statistical analysis
 
-**Status: IN PROGRESS — user explicitly authorized proceeding while Phase 2 device testing is deferred.**
+**Status: IMPLEMENTATION COMPLETE / DEPLOYED — technical exit gate passed on 24 December 2026; hands-on user acceptance deferred.**
 
 Implement the agreed statistical methods:
 - Descriptive statistics: counts, proportions, mean, median, mode, quantiles, distributions and cross-tabulations.
@@ -69,9 +69,21 @@ Implement the agreed statistical methods:
 
 **Phase 3 exit gate:** statistically correct, reproducible methods with synthetic/reference datasets; tests for edge cases, missingness, outliers, sample/population calculations, model diagnostics and forecast backtesting; tenant/role/privacy checks. Predictions must disclose uncertainty and limitations.
 
+
+
+### Phase 3 technical closeout — 24 December 2026
+
+**Technical implementation gate: PASSED.** Phase 3 is merged and deployed on main commit 41fb31484c9a67c354386b21660ad1ba12171c2b (PRs #277–#306; statistical validation in PRs #298, #299, #301, #304, #305 and #306). Both Render frontend and API deployments are LIVE on this exact SHA. Exact-head workspace/backend checks passed: typechecks, frontend/API builds, unit tests, fresh PostgreSQL migrations, PostgreSQL-backed acceptance tests, built API health and production Docker build.
+
+Implemented and tested: descriptive statistics and sample variance/standard deviation; pairwise correlation; linear regression with Durbin–Watson residual screening; three-step linear forecasts with approximate finite-df Student-t prediction intervals; expanding-window one-month-ahead backtesting against a naïve last-observation baseline; descriptive seasonality screening after 24 monthly observations; missingness, normalized duplicate contact, basic email-shape and IQR outlier review flags; tenant-scoped acceptance tests; demographic small-cell suppression; separate currency analysis; methodology version, UTC filters, source watermarks and qualified SHA-256 aggregate signature.
+
+**Limitations are explicit:** forecasts are linear projections with approximate intervals; residual normality/independence are not certified; one-step backtesting cannot guarantee future performance; seasonality is descriptive, not a significance test. Sampling provenance describes all CRM customer records currently stored for the business, not a probability sample; the target population is not independently defined and incomplete CRM entry/non-response may bias coverage. No source transactions or CRM records are modified.
+
+**Acceptance distinction:** automated technical exit criteria and deployment are complete. Authenticated desktop/mobile user walkthroughs for Phases 2 and 3 remain pending because the user deferred device testing until laptop internet is available. The user has now explicitly asked to proceed to Phase 4 without waiting for those walkthroughs.
+
 ## Phase 4 — Audit and reconciliation
 
-**Status: PLANNED — NOT IMPLEMENTED.**
+**Status: ACTIVE — implementation authorized after Phase 3 technical closeout.**
 
 - Transaction integrity checks: valid status, amount/currency/date/reference consistency and permitted state transitions.
 - Financial duplicate detection across transaction references and other suitable business keys; distinguish legitimate repeated payments from true duplicates.
@@ -116,7 +128,7 @@ Implement the agreed statistical methods:
 
 ## Phase control and reporting rules
 
-1. **One active implementation phase at a time.** Phase 2 is deployed and technically validated; the user explicitly deferred their device walkthrough until laptop internet is available and authorized Phase 3 to proceed meanwhile. Keep Phase 2 acceptance pending, not accepted. Phase 3 is now the active implementation phase.
+1. **One active implementation phase at a time.** Phase 2 is deployed and technically validated; the user explicitly deferred their device walkthrough until laptop internet is available and authorized Phase 3 to proceed meanwhile. Keep Phase 2 acceptance pending, not accepted. Phase 3 technical implementation is closed; Phase 4 Audit and Reconciliation is now the active implementation phase. User/device acceptance for Phases 2 and 3 remains pending and must be completed later.
 2. Keep a phase checklist with separate statuses: planned, in progress, coded, unit-tested, PostgreSQL-tested, exact-head CI passed, merged, Render LIVE on exact SHA, authenticated browser verified and user/device accepted.
 3. At the end of every phase update this file, `FEATURE_AUDIT.md`, `ENGINEERING_SOURCE_OF_TRUTH.md` and the dated continuation handover.
 4. Do not label planned work as built, tested or deployed. Never claim a deployment based only on a merge.
