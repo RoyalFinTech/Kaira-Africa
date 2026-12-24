@@ -10,8 +10,8 @@
 | Phase | Agreed name | Current status |
 |---|---|---|
 | 1 | Data Intelligence foundation | Implemented and deployed; branded mobile notice LIVE and user-confirmed |
-| 2 | Safe staged data import foundation | **DEPLOYED — awaiting user acceptance before Phase 3** |
-| 3 | Advanced statistical analysis | Planned |
+| 2 | Safe staged data import foundation | **DEPLOYED — hands-on user acceptance deferred by user until laptop internet is available; implementation gate passed and work may proceed** |
+| 3 | Advanced statistical analysis | **IN PROGRESS** |
 | 4 | Audit and reconciliation | Planned |
 | 5 | Reporting and intelligence | Planned |
 | 6 | Quality assurance and deployment | Planned as the final dedicated release-hardening phase; continuous tests still apply in every phase |
@@ -53,7 +53,7 @@ A phase marked planned is not implemented. CI success alone does not mean a phas
 
 ## Phase 3 — Advanced statistical analysis
 
-**Status: PLANNED — USER-APPROVED SCOPE; NOT IMPLEMENTED.**
+**Status: IN PROGRESS — user explicitly authorized proceeding while Phase 2 device testing is deferred.**
 
 Implement the agreed statistical methods:
 - Descriptive statistics: counts, proportions, mean, median, mode, quantiles, distributions and cross-tabulations.
@@ -116,10 +116,15 @@ Implement the agreed statistical methods:
 
 ## Phase control and reporting rules
 
-1. **One active phase at a time.** Current phase is Phase 2. Phase 3 must not start until Phase 2 exit criteria are satisfied.
+1. **One active implementation phase at a time.** Phase 2 is deployed and technically validated; the user explicitly deferred their device walkthrough until laptop internet is available and authorized Phase 3 to proceed meanwhile. Keep Phase 2 acceptance pending, not accepted. Phase 3 is now the active implementation phase.
 2. Keep a phase checklist with separate statuses: planned, in progress, coded, unit-tested, PostgreSQL-tested, exact-head CI passed, merged, Render LIVE on exact SHA, authenticated browser verified and user/device accepted.
 3. At the end of every phase update this file, `FEATURE_AUDIT.md`, `ENGINEERING_SOURCE_OF_TRUTH.md` and the dated continuation handover.
 4. Do not label planned work as built, tested or deployed. Never claim a deployment based only on a merge.
 5. Protect production data: no silent writes, destructive Git operations, invented analytics, cross-currency totals or unreviewed financial corrections.
 6. Continue phase-specific security, correctness and responsive tests throughout development; Phase 6 is the final integrated quality/release gate, not permission to postpone basic tests until the end.
 7. The user may request a scope change. Record it in this roadmap before implementation and explain whether it changes the current phase or a later phase.
+
+
+## 2026-12-24 — Phase 3 start authorized
+
+The user explicitly instructed Royal FinTech to proceed to Phase 3 now because their laptop is temporarily offline and they will perform the Phase 2 hands-on testing later. Phase 2 remains deployed and technically validated; user/device acceptance is deferred, not passed. Phase 3 implementation is active on `feat/phase-3-advanced-statistical-analysis`. Initial work adds a business-scoped statistical-analysis API foundation with descriptive summaries, sample variance/standard deviation, linear trend projections, amount/count correlation, optional CRM demographic distributions with minimum-cell suppression, and field completeness indicators. This is an initial implementation slice, not completion of all Phase 3 scope. Continue regression diagnostics, forecast backtesting/uncertainty, sampling metadata and quality-control methodology, synthetic/reference tests, tenant/privacy checks, frontend visualization, docs and CI. Do not start Phase 4 until Phase 3 is complete and deployed.

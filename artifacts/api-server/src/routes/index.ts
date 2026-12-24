@@ -22,6 +22,7 @@ import workNotesRouter from "./work-notes";
 import teamChatRouter from "./team-chat";
 import workTimeRouter from "./work-time";
 import dataImportsRouter from "./data-imports";
+import statisticalAnalysisRouter from "./statistical-analysis";
 
 const router: IRouter = Router();
 router.use(healthRouter);
@@ -47,4 +48,5 @@ router.use(workNotesRouter);
 router.use(teamChatRouter);
 router.use(workTimeRouter);
 router.use(dataImportsRouter);
+router.use(statisticalAnalysisRouter);
 export default router;
