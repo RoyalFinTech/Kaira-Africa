@@ -2,6 +2,25 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
+function readJpegDimensions(buffer) {
+  assert.equal(buffer[0], 0xff, 'Social preview must start with JPEG SOI marker');
+  assert.equal(buffer[1], 0xd8, 'Social preview must start with JPEG SOI marker');
+  let offset = 2;
+  while (offset + 4 <= buffer.length) {
+    if (buffer[offset] !== 0xff) { offset += 1; continue; }
+    while (buffer[offset] === 0xff) offset += 1;
+    const marker = buffer[offset++];
+    if (marker === 0xd9 || marker === 0xda) break;
+    if ([0x01, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7].includes(marker)) continue;
+    const segmentLength = buffer.readUInt16BE(offset);
+    if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker)) {
+      return { width: buffer.readUInt16BE(offset + 5), height: buffer.readUInt16BE(offset + 3) };
+    }
+    offset += segmentLength;
+  }
+  throw new Error('Social preview JPEG is missing its frame dimensions');
+}
+
 const baseUrl = (process.env.KAIRA_BASE_URL || 'https://kaira-africa-frontend.onrender.com').replace(/\/$/, '');
 const outputDir = process.env.KAIRA_SMOKE_OUTPUT || '/tmp/kaira-branding-smoke';
 const playwrightModule = process.env.PLAYWRIGHT_MODULE || 'playwright';
@@ -80,21 +99,21 @@ async function waitForDeployedSplashBundle() {
       assert.ok(secureSocialImageMatch, 'Public HTML must include a secure Open Graph image URL');
       assert.ok(twitterImageMatch, 'Public HTML must include a Twitter image URL');
       const socialImageUrl = new URL(socialImageMatch[1], baseUrl);
-      assert.equal(socialImageUrl.href, baseUrl + '/kaira-social-preview.png', 'Social preview must use the stable, query-free official logo URL');
+      assert.equal(socialImageUrl.href, baseUrl + '/kaira-social-preview-1200x630.jpg', 'Social preview must use the stable, query-free official logo URL');
       assert.equal(secureSocialImageMatch[1], socialImageUrl.href, 'Secure Open Graph image must match og:image');
       assert.equal(twitterImageMatch[1], socialImageUrl.href, 'Twitter image must match og:image');
       const socialImageResponse = await fetch(socialImageUrl, { cache: 'no-store' });
       assert.equal(socialImageResponse.status, 200, 'Exact social-preview image URL must return HTTP 200');
-      assert.match(socialImageResponse.headers.get('content-type') || '', /image\/png/i, 'Social-preview image must be served as PNG');
+      assert.match(socialImageResponse.headers.get('content-type') || '', /image\/jpeg/i, 'Social-preview image must be served as JPEG');
       const socialImageBytes = Buffer.from(await socialImageResponse.arrayBuffer());
-      assert.equal(socialImageBytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'Social-preview URL must return a valid PNG');
-      assert.equal(socialImageBytes.readUInt32BE(16), 1200, 'Landscape social-preview image width must be 1200px');
-      assert.equal(socialImageBytes.readUInt32BE(20), 630, 'Landscape social-preview image height must be 630px');
+      const socialDimensions = readJpegDimensions(socialImageBytes);
+      assert.equal(socialDimensions.width, 1200, 'Landscape social-preview image width must be 1200px');
+      assert.equal(socialDimensions.height, 630, 'Landscape social-preview image height must be 630px');
       console.log('PUBLIC SOCIAL PREVIEW VERIFIED:', JSON.stringify({
         imageUrl: socialImageUrl.href,
         bytes: socialImageBytes.length,
-        width: socialImageBytes.readUInt32BE(16),
-        height: socialImageBytes.readUInt32BE(20),
+        width: socialDimensions.width,
+        height: socialDimensions.height,
       }));
 
       const scriptMatch = html.match(/src=["']([^"']+\.js(?:\\?[^"']*)?)["']/);
