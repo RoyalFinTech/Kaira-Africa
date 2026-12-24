@@ -8,15 +8,14 @@ export function buildFinancialIntegrityReport(txRows:IntegrityTransaction[],ledg
  const transactionExceptions=txRows.filter(r=>r.amountMinor<=0||!r.reference.trim()),ledgerExceptions=ledgerRows.filter(r=>r.amountMinor<=0||!r.description.trim());
  const groups=new Map<string,IntegrityTransaction[]>();
  for(const r of txRows){if(r.status!=="completed"||!r.customerId||!r.paymentMethod||r.amountMinor<=0)continue;const k=[r.customerId,r.currency,r.amountMinor,r.type,r.paymentMethod].join("|");const a=groups.get(k)??[];a.push(r);groups.set(k,a);}
- const duplicatePaymentCandidates:Array<{candidateKey:string;currency:string;amountMinor:string;transactionType:string;paymentMethod:string;customerId:string;transactionIds:string[];references:string[];windowHours:24;reviewOnly:true}>=[];
- for(const [key,rows] of groups){const sorted=[...rows].sort((a,b)=>a.createdAt.getTime()-b.createdAt.getTime());let cluster:IntegrityTransaction[]=[];
-  for(const row of sorted){if(cluster.length&&row.createdAt.getTime()-cluster[0].createdAt.getTime()>DAY_MS){if(cluster.length>1)duplicatePaymentCandidates.push(toCandidate(key,cluster));cluster=[];}cluster.push(row);}
-  if(cluster.length>1)duplicatePaymentCandidates.push(toCandidate(key,cluster));
+ const duplicatePaymentCandidates:Array<{candidateKey:string;currency:string;amountMinor:string;transactionType:string;paymentMethod:string;transactionIds:string[];references:string[];windowHours:24;reviewOnly:true}>=[];
+ // Generate qualifying pairs so overlapping windows (0h, 20h, 40h) do not hide the 20h/40h pair.
+ for(const [key,rows] of groups){const sorted=[...rows].sort((a,b)=>a.createdAt.getTime()-b.createdAt.getTime());const [customerId,currency,amountMinor,transactionType,paymentMethod]=key.split("|");
+  for(let i=0;i<sorted.length;i++){for(let j=i+1;j<sorted.length;j++){if(sorted[j].createdAt.getTime()-sorted[i].createdAt.getTime()>DAY_MS)break;const ids=[sorted[i].id,sorted[j].id];duplicatePaymentCandidates.push({candidateKey:[customerId,currency,amountMinor,transactionType,paymentMethod,...[...ids].sort()].join("|"),currency,amountMinor,transactionType,paymentMethod,transactionIds:ids,references:[sorted[i].reference,sorted[j].reference],windowHours:24,reviewOnly:true});}}
  }
  return {generatedAt:new Date().toISOString(),mode:"read_only" as const,reconciliationStatus:"not_linked" as const,transactionCount:txRows.length,ledgerEntryCount:ledgerRows.length,
   transactionTotalsByCurrency:[...transactionTotals].sort(([a],[b])=>a.localeCompare(b)).map(([currency,amountMinor])=>({currency,amountMinor:amountMinor.toString()})),
   ledgerTotalsByCurrency:[...ledgerTotals].sort(([a],[b])=>a.localeCompare(b)).map(([currency,amountMinor])=>({currency,amountMinor:amountMinor.toString()})),
   transactionExceptionCount:transactionExceptions.length,ledgerExceptionCount:ledgerExceptions.length,duplicatePaymentCandidates,
-  safeguards:{duplicateRule:"Completed transactions with the same customer, currency, exact minor-unit amount, type and payment method within a 24-hour window.",duplicateCandidatesAreNotConfirmed:true,amountAndDateAloneNeverCreateAMatch:true,transactionToLedgerMatchingEnabled:false,financialRecordsModified:false,nextRequirement:"An explicit reviewed transaction-to-ledger link is required before reconciliation statuses can be trusted."}};
+  safeguards:{duplicateRule:"Completed transactions with the same customer, currency, exact minor-unit amount, type and payment method within a 24-hour pairwise window.",duplicateCandidatesAreNotConfirmed:true,amountAndDateAloneNeverCreateAMatch:true,transactionToLedgerMatchingEnabled:false,financialRecordsModified:false,nextRequirement:"An explicit reviewed transaction-to-ledger link is required before reconciliation statuses can be trusted."}};
 }
-function toCandidate(key:string,rows:IntegrityTransaction[]){const [customerId,currency,amountMinor,transactionType,paymentMethod]=key.split("|");return{candidateKey:key,currency,amountMinor,transactionType,paymentMethod,customerId,transactionIds:rows.map(r=>r.id),references:rows.map(r=>r.reference),windowHours:24 as const,reviewOnly:true as const};}
