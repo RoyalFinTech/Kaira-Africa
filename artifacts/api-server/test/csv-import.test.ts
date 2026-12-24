@@ -24,10 +24,10 @@ test("rejects empty documents, duplicate headers and inconsistent row widths", (
 });
 
 test("rejects malformed quotes and null bytes", () => {
-  assert.throws(() => parseCsvDocument('name\\n"unfinished'), /unclosed/i);
-  assert.throws(() => parseCsvDocument('name\\nA"broken'), /quote inside an unquoted field/i);
-  assert.throws(() => parseCsvDocument('name\\n"quoted"tail'), /after a closing quote/i);
-  assert.throws(() => parseCsvDocument("name\\nA\\u0000B"), /null characters/i);
+  assert.throws(() => parseCsvDocument('name\n"unfinished'), /unclosed/i);
+  assert.throws(() => parseCsvDocument('name\nA"broken'), /quote inside an unquoted field/i);
+  assert.throws(() => parseCsvDocument('name\n"quoted"tail'), /after a closing quote/i);
+  assert.throws(() => parseCsvDocument("name\nA\u0000B"), /null characters/i);
 });
 
 test("enforces the maximum row count", () => {
