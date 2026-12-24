@@ -16,7 +16,7 @@ type Batch = {
 type PreviewResult = { batch: Batch & { previewRows: Record<string, string>[] }; limits: { maxBytes: number; maxRows: number } };
 type ValidationResult = { batchId: string; rowCount: number; validCount: number; invalidCount: number; duplicateCount: number; rows: Array<{ id: string; mappedData: Record<string, unknown>; validationErrors: string[]; status: string }> };
 type HistoryResult = { batches: Batch[] };
-type DetailResult = { batch: Batch; rows: Array<{ id: string; rowNumber: number; sourceData: Record<string, string>; mappedData: Record<string, unknown> | null; validationErrors: string[]; status: string }> };
+type DetailResult = { batch: Batch; rows: Array<{ id: string; rowNumber: number; sourceData: Record<string, string>; mappedData: Record<string, unknown> | null; validationErrors: string[]; status: string }>; pagination: { page: number; limit: number; totalRows: number; totalPages: number } };
 
 const fields: Record<Target, Array<{ key: string; label: string; required?: boolean }>> = {
   customers: [
@@ -95,7 +95,7 @@ export default function DataImportsPage() {
         method: "POST", body: JSON.stringify({ mapping }),
       });
       setValidation(result);
-      const refreshed = await apiRequestJson<DetailResult>(`/data-imports/${batch.id}`);
+      const refreshed = await apiRequestJson<DetailResult>(`/data-imports/${batch.id}?page=1&limit=100`);
       setDetail(refreshed); setBatch(refreshed.batch);
       setNotice("Validation finished. Only rows marked valid can be included in the confirmation step.");
       await refreshHistory();
@@ -121,12 +121,22 @@ export default function DataImportsPage() {
   async function openBatch(id: string) {
     setBusy(true); setError(""); setNotice("");
     try {
-      const result = await apiRequestJson<DetailResult>(`/data-imports/${id}`);
+      const result = await apiRequestJson<DetailResult>(`/data-imports/${id}?page=1&limit=100`);
       setDetail(result); setBatch(result.batch); setTarget(result.batch.targetType);
       setMapping(result.batch.mapping ?? {}); setPreviewRows(result.rows.slice(0, 10).map((row) => row.sourceData));
       setValidation(result.batch.status === "validated" || result.batch.status === "committed" ? { batchId: result.batch.id, rowCount: result.batch.rowCount, validCount: result.batch.validCount, invalidCount: result.batch.invalidCount, duplicateCount: result.batch.duplicateCount, rows: [] } : null);
       setNotice(`Opened import history for ${result.batch.fileName}.`);
     } catch (err) { setError(err instanceof Error ? err.message : "Could not open this import."); }
+    finally { setBusy(false); }
+  }
+
+  async function changeDetailPage(nextPage: number) {
+    if (!batch || !detail || nextPage < 1 || nextPage > detail.pagination.totalPages) return;
+    setBusy(true); setError("");
+    try {
+      const result = await apiRequestJson<DetailResult>(`/data-imports/${batch.id}?page=${nextPage}&limit=100`);
+      setDetail(result);
+    } catch (err) { setError(err instanceof Error ? err.message : "Could not load this page of validation results."); }
     finally { setBusy(false); }
   }
 
@@ -207,7 +217,17 @@ export default function DataImportsPage() {
             <div className="rounded-lg bg-amber-500/10 p-3"><p className="text-xs text-muted-foreground">Duplicates</p><p className="text-2xl font-bold">{validation.duplicateCount}</p></div>
             <div className="rounded-lg bg-destructive/10 p-3"><p className="text-xs text-muted-foreground">Invalid</p><p className="text-2xl font-bold">{validation.invalidCount}</p></div>
           </div>
-          {detail?.rows.some((row) => row.validationErrors.length) && <div className="max-h-64 space-y-2 overflow-auto rounded-lg border p-3">{detail.rows.filter((row) => row.validationErrors.length).map((row) => <div key={row.id} className="text-xs"><span className="font-semibold">Row {row.rowNumber} · {row.status}:</span> {row.validationErrors.join(" ")}</div>)}</div>}
+          {detail && <div className="space-y-2">
+            <div className="max-h-64 space-y-2 overflow-auto rounded-lg border p-3">
+              {detail.rows.filter((row) => row.validationErrors.length).length
+                ? detail.rows.filter((row) => row.validationErrors.length).map((row) => <div key={row.id} className="text-xs"><span className="font-semibold">Row {row.rowNumber} · {row.status}:</span> {row.validationErrors.join(" ")}</div>)
+                : <p className="text-xs text-muted-foreground">No row-level issues on this page.</p>}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>Showing rows {(detail.pagination.page - 1) * detail.pagination.limit + 1}–{Math.min(detail.pagination.page * detail.pagination.limit, detail.pagination.totalRows)} of {detail.pagination.totalRows}</span>
+              <div className="flex gap-2"><Button variant="outline" size="sm" disabled={busy || detail.pagination.page <= 1} onClick={() => changeDetailPage(detail.pagination.page - 1)}>Previous</Button><span className="self-center">Page {detail.pagination.page} of {detail.pagination.totalPages}</span><Button variant="outline" size="sm" disabled={busy || detail.pagination.page >= detail.pagination.totalPages} onClick={() => changeDetailPage(detail.pagination.page + 1)}>Next</Button></div>
+            </div>
+          </div>}
           {batch.status === "validated" && validation.validCount > 0 && <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4"><p className="text-sm font-semibold">Final confirmation required</p><p className="mt-1 text-xs text-muted-foreground">Confirming adds {validation.validCount} valid {target} records to your current business. {validation.invalidCount + validation.duplicateCount} rows will be skipped. This action is recorded in the activity log.</p><Button className="mt-3" onClick={confirmImport} disabled={busy}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}Confirm and import {validation.validCount} records</Button></div>}
           {batch.status === "committed" && <Badge className="bg-emerald-600">Import committed</Badge>}
         </CardContent>

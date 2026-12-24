@@ -88,11 +88,19 @@ router.post("/data-imports/preview", requireUser, requireRole("owner", "admin", 
 router.get("/data-imports/:id", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {
   const businessId = requireBusiness(req);
   const batch = await getOwnedBatch(req.params.id as string, businessId);
+  const rawPage = Number.parseInt(String(req.query.page ?? "1"), 10);
+  const rawLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
+  const page = Number.isFinite(rawPage) ? Math.max(1, rawPage) : 1;
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, rawLimit)) : 100;
+  const offset = (page - 1) * limit;
   const rows = await db.select().from(dataImportRows).where(and(
     eq(dataImportRows.batchId, batch.id),
     eq(dataImportRows.businessId, businessId),
-  )).orderBy(dataImportRows.rowNumber).limit(200);
-  res.json({ batch, rows });
+  )).orderBy(dataImportRows.rowNumber).limit(limit).offset(offset);
+  res.json({ batch, rows, pagination: {
+    page, limit, totalRows: batch.rowCount,
+    totalPages: Math.max(1, Math.ceil(batch.rowCount / limit)),
+  } });
 });
 
 router.post("/data-imports/:id/validate", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {
