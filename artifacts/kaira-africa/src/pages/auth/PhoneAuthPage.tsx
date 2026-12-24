@@ -32,21 +32,6 @@ const phoneSchema = z.object({
 
 type PhoneForm = z.infer<typeof phoneSchema>;
 
-function isPinLoginRequired(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const candidate = error as { status?: unknown; message?: unknown; data?: unknown };
-  const data = candidate.data && typeof candidate.data === "object"
-    ? candidate.data as Record<string, unknown>
-    : null;
-  const nestedError = data?.error && typeof data.error === "object"
-    ? data.error as Record<string, unknown>
-    : null;
-  const code = nestedError?.code ?? data?.code;
-  const message = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
-  return code === "pin_login_required" ||
-    message.includes("already has pin sign-in enabled");
-}
-
 export default function PhoneAuthPage() {
   const [, setLocation] = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
@@ -86,8 +71,19 @@ export default function PhoneAuthPage() {
         return;
       }
       if (candidate.status === 409 && code === 'otp_recovery_required') {
-        setFormError('This number already has an account but no PIN is configured. Use existing account recovery or contact Kaira support. A new account cannot be created with an existing number.');
-        return;
+        try {
+          const recovery = await apiRequestJson<{ devOtp?: string | null }>('/auth/request-otp', {
+            method: 'POST', body: JSON.stringify({ phoneNumber }),
+          });
+          sessionStorage.setItem('kaira_pending_phone', phoneNumber);
+          if (recovery.devOtp) sessionStorage.setItem('kaira_dev_otp', recovery.devOtp);
+          else sessionStorage.removeItem('kaira_dev_otp');
+          setLocation('/login/otp');
+          return;
+        } catch (recoveryError) {
+          setFormError(recoveryError instanceof Error ? recoveryError.message : 'This existing account needs SMS recovery. Please contact Kaira support if the code cannot be sent.');
+          return;
+        }
       }
       setFormError(candidate.message || 'Kaira Africa could not complete registration. Please check your connection and try again.');
     }
@@ -220,7 +216,7 @@ export default function PhoneAuthPage() {
                 Enter your phone number
               </h1>
               <p className="text-muted-foreground text-sm">
-                Create a new account with your number, then set a secure PIN. Phone ownership remains unverified until SMS verification is restored.
+                New users can register without SMS for now. Returning users can sign in with their PIN; existing accounts without a PIN may still use SMS recovery.
               </p>
               {isInvitationSignIn && (
                 <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm text-primary" role="status">
