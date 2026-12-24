@@ -163,3 +163,13 @@ The user explicitly instructed Royal FinTech to proceed to Phase 3 now because t
 - Duplicate-payment candidates are deliberately conservative: completed transactions must share customer, currency, exact minor-unit amount, type and payment method within 24 hours. Candidate status is review-only and does not declare a duplicate.
 - Transaction-to-ledger reconciliation remains explicitly `not_linked`; amount/date similarity is never treated as a match because the current ledger schema has no explicit transaction relationship.
 - Unit tests cover candidate safeguards, exclusion dimensions, 24-hour boundary behavior, separate-currency exact totals and integrity exceptions. Exact-head CI, PostgreSQL route/tenant acceptance, Docker and deployment remain pending; this is not yet merged or deployed.
+
+
+## Phase 4 PR #308 validation update — 24 December 2026
+
+- Exact final PR head at this validation: `9d4c42c47a3dd41204dfe2ba13c88e952533f2f0`.
+- Backend CI run `51627355343` passed: shared/API/frontend typechecks, frontend and API builds, fresh PostgreSQL migration validation, API unit and PostgreSQL-backed acceptance tests, built API health check, and production Docker image build.
+- Work Management Build Checks run `51627355288` passed: workspace typecheck/build and API tests.
+- The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
+- PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
+- The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.

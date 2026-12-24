@@ -739,3 +739,13 @@ The user explicitly authorized proceeding to Phase 3 while deferring their Phase
 
 
 **Phase 4 Audit and Reconciliation — first implementation slice (24 Dec 2026):** Branch `feat/phase-4-readonly-financial-integrity` adds owner/admin-only, authenticated business-scoped `GET /api/audit-reconciliation/integrity`. It is read-only and reports separate currency/minor-unit transaction and ledger totals, counts, basic integrity exceptions and conservative duplicate-payment review candidates. Candidate rule requires same customer, currency, exact amount in minor units, transaction type and payment method within 24 hours; candidates are not confirmed duplicates. Transaction-to-ledger status remains `not_linked` because there is no explicit source relationship. Unit tests added; exact-head CI, PostgreSQL-backed authorization/tenant acceptance, Docker and deployment are pending. No financial records are changed.
+
+
+## Phase 4 PR #308 validation update — 24 December 2026
+
+- Exact final PR head at this validation: `9d4c42c47a3dd41204dfe2ba13c88e952533f2f0`.
+- Backend CI run `51627355343` passed: shared/API/frontend typechecks, frontend and API builds, fresh PostgreSQL migration validation, API unit and PostgreSQL-backed acceptance tests, built API health check, and production Docker image build.
+- Work Management Build Checks run `51627355288` passed: workspace typecheck/build and API tests.
+- The PostgreSQL route test exercises anonymous 401, staff 403, owner access, tenant-isolated transaction/ledger totals and duplicate candidate references, plus explicit no-write/no-link safeguards.
+- PR #308 remains OPEN and unmerged. Render deployment verification is intentionally deferred until after merge; no production financial data or source records have been changed.
+- The earlier pending-CI statements in this checkpoint are superseded by this validation update. Continue to require merge and exact-SHA Render verification as separate gates.
