@@ -53,6 +53,13 @@ const navigation: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
+    section: 'DATA & FINANCE',
+    items: [
+      { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
+      { label: 'Currency Exchange', href: '/currency-exchange', icon: ArrowLeftRight },
+    ],
+  },
+  {
     section: 'BUSINESS',
     items: [
       { label: 'Team', href: '/team', icon: Users },
@@ -60,8 +67,6 @@ const navigation: { section: string; items: NavItem[] }[] = [
       { label: 'Transactions', href: '/transactions', icon: ArrowLeftRight },
       { label: 'Daily Ledger', href: '/daily-ledger', icon: ClipboardList },
       { label: 'Smart Calculator', href: '/calculator', icon: Calculator },
-      { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
-      { label: 'Currency Exchange', href: '/currency-exchange', icon: ArrowLeftRight },
       { label: 'CRM', href: '/crm', icon: UserCheck },
       { label: 'Inventory', href: '/inventory', icon: Package },
       { label: 'Investment Planner', href: '/investments', icon: PiggyBank },
