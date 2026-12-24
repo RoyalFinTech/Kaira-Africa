@@ -860,3 +860,14 @@ Remaining virtual-assistant roadmap after this slice: task-linked timesheets and
 The user also requested a comprehensive statistical data collection and analysis system with demographic data, sample design, data-quality control, analytics and quality predictions. The existing documentation identifies Data Intelligence Phase 1 and Phase 2 discovery but does not clearly establish a numbered Phase 3. Record the request as a proposed statistical-analysis workstream after the safe staged-import foundation; confirm exact phase numbering against the roadmap before implementation.
 
 Planned capabilities: configurable demographic variables with privacy/minimization safeguards; target population and sampling-frame design; sample-size/method/strata/weight/non-response metadata; collection instruments and source metadata; rule-based validation for missing, invalid, duplicate, inconsistent, outlier and coverage issues; quality scoring across completeness, validity, uniqueness, consistency, timeliness, accuracy/verification and representativeness; exception assignment/resolution and immutable audit history; descriptive/cross-tab analysis, appropriate confidence intervals, trend/control charts, anomaly detection and validated forecasts with uncertainty/assumptions. Workflow should preserve raw source data and require review/approval before analysis publication. Keep the system tenant-scoped and role-protected; avoid unnecessary sensitive demographic collection and guard against re-identification. This is a roadmap requirement only; no statistical collection or predictive feature is implemented yet.
+
+
+## Sequential Data Intelligence phase tracker — 2026-12-24
+
+The authoritative phase order is now documented in `docs/engineering/DATA-INTELLIGENCE-PHASE-ROADMAP.md` and linked from FEATURE_AUDIT.md:
+- Phase 1 — read-only Data Intelligence foundation and desktop-only access policy: implemented/deployed. The mobile notice visual correction is pending PR #282 release and user device acceptance.
+- Phase 2 — safe staged data import foundation: next active phase after PR #282 is complete. Discovery is complete; implementation is not started.
+- Phase 3 — statistical data collection, privacy-conscious demographics, sampling design, quality scoring/control workflow, statistical analysis and qualified predictive quality-control: user-requested and recorded, not implemented. Start only after Phase 2 exit gate.
+- Phase 4 — reconciliation, audit exceptions and approved reporting/publication: planned; start only after Phase 3 exit gate.
+
+Continue one phase at a time. A phase exits only after implementation, tests, exact-head CI, security/tenant checks, docs and applicable Render exact-SHA verification. Never claim physical device acceptance without the user confirming it. Do not mix statistical Phase 3 implementation into Phase 2 import work.
