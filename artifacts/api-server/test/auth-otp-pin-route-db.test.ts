@@ -174,7 +174,7 @@ test("OTP verification creates a user session and the PIN setup/login HTTP flow 
   });
   assert.equal(duplicateSignup.status, 409);
   const duplicateError = await duplicateSignup.json() as { error?: { code?: string } };
-  assert.equal(duplicateError.error?.code, "otp_recovery_required");
+  assert.equal(duplicateError.error?.code, "otp_recovery_required");\n  const recoveryOtp = await request("/api/auth/request-otp", { phoneNumber: `+220${unverifiedPhone}` });\n  assert.equal(recoveryOtp.status, 200);\n  await recoveryOtp.body?.cancel();
 
   // Expired codes do not create users or sessions.
   const expiredPhone = randomPhone();
