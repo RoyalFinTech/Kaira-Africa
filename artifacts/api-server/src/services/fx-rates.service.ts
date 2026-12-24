@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db, fxRateSnapshots, type FxRateSnapshot } from "@workspace/db";
 import { HttpError } from "../lib/http-errors";
 import { logger } from "../lib/logger";
@@ -71,11 +71,24 @@ export async function getLatestFxSnapshot():Promise<FxSnapshotResult> {
  }
 }
 export async function getHistoricalFxSnapshot(date:string,currencies:string[]):Promise<FxSnapshotData> {
- const symbols=[...new Set(currencies.filter(code=>code!=="USD"))].join(",");
+ const requested=[...new Set(currencies)];
+ const [cached]=await db.select().from(fxRateSnapshots).where(and(eq(fxRateSnapshots.baseCurrency,"USD"),eq(fxRateSnapshots.rateDate,date))).limit(1);
+ if(cached&&requested.every(code=>code==="USD"||Number.isFinite(cached.rates[code])&&cached.rates[code]>0))return fromDb(cached);
+ const symbols=requested.filter(code=>code!=="USD").join(",");
  const suffix=symbols?"?symbols="+encodeURIComponent(symbols):"";
  const payload=await providerGet("/v1/rates/historical/USD/"+date+suffix);
- const parsed=parseRates(payload.data!,currencies,date);
- return{...parsed,provider:PROVIDER,fetchedAt:new Date(),nextUpdateAt:parsed.providerUpdatedAt};
+ const parsed=parseRates(payload.data!,requested,date);
+ const rateJson=JSON.stringify(parsed.rates).replace(/\x27/g,"\x27\x27");
+ const fallbackJson=JSON.stringify(parsed.fallbackDates).replace(/\x27/g,"\x27\x27");
+ await db.insert(fxRateSnapshots).values({baseCurrency:"USD",rateDate:date,rates:parsed.rates,fallbackDates:parsed.fallbackDates,provider:PROVIDER,providerUpdatedAt:parsed.providerUpdatedAt,nextUpdateAt:parsed.providerUpdatedAt})
+  .onConflictDoUpdate({target:[fxRateSnapshots.baseCurrency,fxRateSnapshots.rateDate],set:{
+   rates:sql.raw("\x27"+rateJson+"\x27::jsonb")
+   ,fallbackDates:sql.raw("\x27"+fallbackJson+"\x27::jsonb"),
+   provider:PROVIDER,providerUpdatedAt:parsed.providerUpdatedAt,nextUpdateAt:parsed.providerUpdatedAt,
+  }});
+ const [saved]=await db.select().from(fxRateSnapshots).where(and(eq(fxRateSnapshots.baseCurrency,"USD"),eq(fxRateSnapshots.rateDate,date))).limit(1);
+ if(!saved||!requested.every(code=>code==="USD"||Number.isFinite(saved.rates[code])&&saved.rates[code]>0))throw new HttpError(503,"fx_snapshot_persist_failed","The historical FX snapshot could not be stored safely.");
+ return fromDb(saved);
 }
 export async function refreshFxRatesIfDue():Promise<void> {
  try{await getLatestFxSnapshot();}
