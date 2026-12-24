@@ -44,8 +44,10 @@ after(async()=>{
 
 test("statistical analysis enforces auth, tenant isolation, UTC period and small-cell suppression",{skip:!enabled},async()=>{
  const owner=await makeOwner(),outsider=await makeOwner();
- const ownCustomers=Array.from({length:9},(_,i)=>({businessId:owner.business.id,firstName:"CI",lastName:`Customer ${i}`,email:i<2?"duplicate@example.com":i===2?"not-an-email":`customer${i}@example.com`,phone:i<2?"+220871234567":`+22087123456${i}`,country:"The Gambia",city:"Banjul",profileData:{gender:i<4?"female":"male",occupation:"Retail"}}));
- const otherCustomers=Array.from({length:8},(_,i)=>({businessId:outsider.business.id,firstName:"Other",lastName:`Customer ${i}`,email:"outsider-duplicate@example.com",phone:"+2348012345678",profileData:{gender:"outsider"}}));
+ const duplicateEmail=`duplicate-${owner.business.id}@example.com`,duplicatePhone=`+220${phoneNumber()}`;
+ const ownCustomers=Array.from({length:9},(_,i)=>({businessId:owner.business.id,firstName:"CI",lastName:`Customer ${i}`,email:i<2?duplicateEmail:i===2?"not-an-email":`customer${i}-${owner.business.id}@example.com`,phone:i<2?duplicatePhone:`+220${phoneNumber()}`,country:"The Gambia",city:"Banjul",profileData:{gender:i<4?"female":"male",occupation:"Retail"}}));
+ const outsiderEmail=`outsider-${outsider.business.id}@example.com`,outsiderPhone=`+234${phoneNumber()}`;
+ const otherCustomers=Array.from({length:8},(_,i)=>({businessId:outsider.business.id,firstName:"Other",lastName:`Customer ${i}`,email:outsiderEmail,phone:outsiderPhone,profileData:{gender:"outsider"}}));
  await db.insert(customers).values([...ownCustomers,...otherCustomers]);
  const now=new Date();
  const ownTransactions=Array.from({length:6},(_,i)=>{
