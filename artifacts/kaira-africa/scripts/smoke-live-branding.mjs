@@ -70,7 +70,34 @@ async function waitForDeployedSplashBundle() {
       const htmlResponse = await fetch(`${baseUrl}/?branding-smoke=${Date.now()}`, { cache: 'no-store' });
       assert.equal(htmlResponse.status, 200, 'Frontend root must return HTTP 200');
       const html = await htmlResponse.text();
-      const scriptMatch = html.match(/src=["']([^"']+\.js(?:\?[^"']*)?)["']/);
+
+      // Verify the exact public social-preview contract consumed by WhatsApp and
+      // other link unfurlers, not merely that the app's in-page logo can render.
+      const socialImageMatch = html.match(/<meta\\s+property=["']og:image["']\\s+content=["']([^"']+)["']/i);
+      const secureSocialImageMatch = html.match(/<meta\\s+property=["']og:image:secure_url["']\\s+content=["']([^"']+)["']/i);
+      const twitterImageMatch = html.match(/<meta\\s+name=["']twitter:image["']\\s+content=["']([^"']+)["']/i);
+      assert.ok(socialImageMatch, 'Public HTML must include an Open Graph image URL');
+      assert.ok(secureSocialImageMatch, 'Public HTML must include a secure Open Graph image URL');
+      assert.ok(twitterImageMatch, 'Public HTML must include a Twitter image URL');
+      const socialImageUrl = new URL(socialImageMatch[1], baseUrl);
+      assert.equal(socialImageUrl.href, baseUrl + '/kaira-logo.png', 'Social preview must use the stable, query-free official logo URL');
+      assert.equal(secureSocialImageMatch[1], socialImageUrl.href, 'Secure Open Graph image must match og:image');
+      assert.equal(twitterImageMatch[1], socialImageUrl.href, 'Twitter image must match og:image');
+      const socialImageResponse = await fetch(socialImageUrl, { cache: 'no-store' });
+      assert.equal(socialImageResponse.status, 200, 'Exact social-preview image URL must return HTTP 200');
+      assert.match(socialImageResponse.headers.get('content-type') || '', /image\\/png/i, 'Social-preview image must be served as PNG');
+      const socialImageBytes = Buffer.from(await socialImageResponse.arrayBuffer());
+      assert.equal(socialImageBytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'Social-preview URL must return a valid PNG');
+      assert.equal(socialImageBytes.readUInt32BE(16), 1254, 'Official social-preview image width must match the source logo');
+      assert.equal(socialImageBytes.readUInt32BE(20), 1254, 'Official social-preview image height must match the source logo');
+      console.log('PUBLIC SOCIAL PREVIEW VERIFIED:', JSON.stringify({
+        imageUrl: socialImageUrl.href,
+        bytes: socialImageBytes.length,
+        width: socialImageBytes.readUInt32BE(16),
+        height: socialImageBytes.readUInt32BE(20),
+      }));
+
+      const scriptMatch = html.match(/src=["']([^"']+\\.js(?:\\?[^"']*)?)["']/);
       assert.ok(scriptMatch, 'Production HTML must contain the built JavaScript entry point');
 
       const entryUrl = new URL(scriptMatch[1], baseUrl);
