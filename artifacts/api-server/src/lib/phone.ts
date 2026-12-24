@@ -18,5 +18,15 @@ export function normalizeInternationalPhone(raw: string): { countryCode: string;
   return { countryCode: code, number };
 }
 
-// Backward-compatible name; now normalizes supported international numbers.
-export const normalizeGambianPhone = normalizeInternationalPhone;
+// Preserve the legacy Gambian invitation/login contract while international
+// registration and PIN flows use normalizeInternationalPhone directly.
+export function normalizeGambianPhone(raw: string): { countryCode: string; number: string } {
+  const stripped = raw.replace(/[\\s-]/g, "");
+  const national = stripped.startsWith("+220") ? stripped.slice(4)
+    : stripped.startsWith("00220") ? stripped.slice(5)
+      : stripped.startsWith("220") && stripped.length > 9 ? stripped.slice(3) : stripped;
+  if (!/^(?:87|83|86)\\d{7}$/.test(national) && !/^9\\d{6}$/.test(national)) {
+    throw new BadRequestError("Enter a valid Gambian mobile number: 87 Africell, 83 QCell, 86 Comium, or a 7-digit Gamtel number");
+  }
+  return { countryCode: "+220", number: national };
+}
