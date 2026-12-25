@@ -297,6 +297,9 @@ router.post("/daily-ledger", requireUser, requireRole("owner", "admin", "manager
     let productId: string | null = null;
     let quantity: number | null = null;
     let description = input.description;
+    let movementProductId: string | null = null;
+    let movementQuantity: number | null = null;
+    let movementReason: string | null = null;
 
     // Allocate payments oldest-first under row locks to prevent double spending.
     if (input.entryType === "debt_payment") {
@@ -361,14 +364,11 @@ router.post("/daily-ledger", requireUser, requireRole("owner", "admin", "manager
         eq(inventoryProducts.id, product.id),
         eq(inventoryProducts.businessId, businessId),
       ));
-      await tx.insert(inventoryMovements).values({
-        businessId,
-        productId: product.id,
-        userId: req.user!.id,
-        quantityDelta: -quantity,
-        type: "sale",
-        reason: input.description,
-      });
+      // The movement is inserted after the ledger row so it can carry a
+      // deterministic source reference. Both writes remain in this transaction.
+      movementProductId = product.id;
+      movementQuantity = quantity;
+      movementReason = input.description;
     }
 
     const [created] = await tx.insert(dailyLedgerEntries).values({
@@ -390,6 +390,17 @@ router.post("/daily-ledger", requireUser, requireRole("owner", "admin", "manager
       paymentMethod: input.paymentMethod || null,
       remarks: input.remarks?.trim() || null,
     }).returning();
+    if (created && movementProductId && movementQuantity !== null) {
+      await tx.insert(inventoryMovements).values({
+        businessId,
+        productId: movementProductId,
+        userId: req.user!.id,
+        quantityDelta: -movementQuantity,
+        type: "sale",
+        reason: movementReason,
+        dailyLedgerEntryId: created.id,
+      });
+    }
     return created;
   });
 
