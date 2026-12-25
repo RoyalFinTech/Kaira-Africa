@@ -910,3 +910,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Source coverage counts and latest activity timestamps are available in the evidence pack. They are descriptive provenance/freshness signals, not proof of synchronization, completeness, correctness or external reconciliation. Do not assign arbitrary stale/fresh status bands without a documented policy and per-source semantics.
 - Learning Centre has written lessons for business analysis, audit/reconciliation, statistical analysis, multi-currency records, saved report snapshots and PDF/Excel exports. Video content is not yet supplied. Signed-in production route/navigation/search and lesson accuracy acceptance remain open.
 - Next: clarify provenance/freshness semantics in the audit UI; finish Learning Centre acceptance; then integrated QA. Phase 5 remains ACTIVE and Phase 6 remains final integrated QA/user acceptance.
+
+
+## Source provenance and freshness interpretation — 25 December 2026
+
+- Saved audit UI labels coverage as observed at snapshot time and displays the snapshot capture time separately from each source's latest recorded activity timestamp.
+- It explains that counts represent records visible to authenticated business-scoped source queries; a latest activity timestamp is source metadata, not a synchronization status.
+- PDF/XLSX exports carry the same interpretation in the report summary and source-coverage column labels. Recommendations ask reviewers to compare observed activity with expected cadence without assigning an automatic stale/fresh classification.
+- No snapshot schema, source record, hash input, matching rule or financial calculation changes. The UI and export are explanatory only. The PostgreSQL-backed PDF acceptance test checks that the PDF includes the synchronization limitation.
+- Phase 5 remains ACTIVE. Next work is Learning Centre signed-in route/navigation/search acceptance and lesson accuracy review, followed by final integrated Phase 5 verification. Phase 6 remains gated.
