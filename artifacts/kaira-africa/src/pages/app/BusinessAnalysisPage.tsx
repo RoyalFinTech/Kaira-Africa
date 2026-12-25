@@ -139,7 +139,7 @@ export default function BusinessAnalysisPage() {
         <SourceStatus title="Inventory" loading={inventory.isLoading} error={inventory.isError} count={products.length + " products loaded · " + lowStock.length + " at/below reorder level"} href="/inventory" />
         <SourceStatus title="Savings Tracker" loading={savings.isLoading} error={savings.isError} count={(savings.data?.goals.length ?? 0) + " goals · " + savingsTotals.length + " currency balances"} href="/savings" />
         <SourceStatus title="Investment Planner" loading={investments.isLoading} error={investments.isError} count={plans.length + " plans loaded"} href="/investments" />
-        <SourceStatus title="CRM Retention" loading={crmRetention.isLoading} error={crmRetention.isError} count={(crmRetention.data?.metrics.totalCustomers ?? 0) + " customers · " + (crmRetention.data?.transactionCoverage.linkedCoveragePercent ?? "—") + "% payment links"} href="/crm" />
+        <SourceStatus title="CRM Retention" loading={crmRetention.isLoading} error={crmRetention.isError} count={crmRetention.data ? crmRetention.data.metrics.totalCustomers + " customers · " + (crmRetention.data.transactionCoverage.linkedCoveragePercent === null ? "no completed payments" : crmRetention.data.transactionCoverage.linkedCoveragePercent + "% payment links") : "No CRM data"} href="/crm" />
         <div className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{sourceReady} of 5 sources loaded successfully. The page reads current module APIs when opened/refreshed; it does not run a background sync or automatically reconcile transactions.</div>
       </CardContent></Card>
     </section>
