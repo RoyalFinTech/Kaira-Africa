@@ -9,6 +9,9 @@ export type ReportDefinitionFilters = {
   timezone?: string;
   currency?: string;
   period?: string;
+  auditRunId?: string;
+  scope?: string;
+  contentHash?: string | null;
 };
 
 export const reportDefinitions = pgTable("report_definitions", {
