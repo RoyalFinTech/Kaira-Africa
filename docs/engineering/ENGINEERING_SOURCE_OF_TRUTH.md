@@ -946,3 +946,8 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 ## Multi-currency Business Analysis
 
 The Business Analysis ledger filter must expose the same ISO currency coverage as `artifacts/api-server/src/lib/currencies.ts` (`SUPPORTED_CURRENCY_CODES`), ordered with African currencies first. Currency labels should show the ISO code and localized display name. Ledger amounts, cash-flow actuals and forecasts remain separated by recorded currency unless an explicit dated FX conversion is selected and its rate/source is disclosed. Minor-unit precision is currency-specific; do not assume every currency has two decimal places.
+
+
+## Cash-flow analysis contract
+
+`GET /api/daily-ledger/cash-flow` is the authoritative source for the Business Analysis cash-flow panel. Use only Daily Ledger entries with `status=recorded`: `sale`, `debt_payment`, and `other_income` are inflows; `expense` is an outflow. `debt` entries with `status=unpaid` are receivables, never cash inflows. Do not aggregate general `transactions` alongside ledger records without an explicit reliable linkage and deduplication rule. Partition every actual and forecast by ISO currency. The baseline forecast is a straight-line average over calendar days in the selected historical period and must disclose its horizon, sufficiency gate, assumptions and exclusions. Do not call net cash flow profit or a cash balance.
