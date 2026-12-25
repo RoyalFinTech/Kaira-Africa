@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import {
   FileText, TrendingUp, Users, Activity, Download, RefreshCw,
   CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
-  Clock, Database, ShieldCheck
+  Database, ShieldCheck
 } from 'lucide-react';
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
