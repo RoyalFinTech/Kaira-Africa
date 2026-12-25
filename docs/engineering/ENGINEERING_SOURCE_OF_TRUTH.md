@@ -987,3 +987,5 @@ The Business Analysis ledger filter must expose the same ISO currency coverage a
 - Export history is recorded through existing append-only `report_export_events`; the audit run ID and evidence hash are retained in event filters. UI adds per-run PDF and Excel downloads. No schema migration is intended for this slice.
 - Acceptance adds PDF/XLSX signature checks, exact hash header, cross-business denial and export event assertions. PR #341 is not merged or deployed until exact-head required CI and both Render deployments on the merge SHA pass.
 - Phase 5 remains ACTIVE. Phase 6 remains final integrated QA and user acceptance. Signed-in owner/admin UI acceptance for audit generation/export remains outstanding.
+
+PR #341 CI correction: the first exact-head typechecks caught Express route params typed as `string | string[]` and the existing export-history filters type lacking the audit-run metadata keys. The route now normalizes/validates the run ID, and the existing typed JSON filters now explicitly allow `auditRunId`, `scope`, and nullable `contentHash`. Re-run exact-head CI is required; the earlier failed run is not treated as passing.
