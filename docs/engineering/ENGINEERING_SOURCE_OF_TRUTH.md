@@ -884,3 +884,12 @@ PR #315 (“Add immutable reconciliation snapshots and Phase 4 risk review UI”
 - PostgreSQL integration tests cover valid PDF/XLSX file signatures, snapshot-hash equality, export-event linkage and cross-business denial. Exact-head CI, deployment and authenticated production smoke remain required.
 - The legacy generic client-payload endpoint remains for compatibility and is not used by the Reports catalogue. Do not call it snapshot-backed.
 - Phase 5 remains ACTIVE; Phase 6 remains final integrated QA. Report detail/drill-down, broader source catalogue, role-specific export/share permissions and snapshot-grounded AI remain outstanding.
+
+
+## Report snapshot inspection UI checkpoint — 25 December 2026
+
+- Production baseline before this slice: main `ee3a4508189c9426e58856904e06bd6a5b1dbd89`; PR #330 is merged and both frontend/API Render deployments are LIVE on that exact SHA. API deployment logs confirmed migrations applied successfully. This records deployment state, not a separately authenticated browser export test.
+- Branch `feat/report-snapshot-detail-view` adds a per-report inspection panel to the Reports page, backed by authenticated `GET /reports/:id/snapshot`. It shows immutable aggregate metrics/tables, captured timestamp, timezone, normalized UTC range, method version, source coverage, watermarks, privacy metadata and content hash.
+- UI states include loading and API errors; data tables are horizontally scrollable. No individual customer/transaction data is exposed. Current snapshots do not contain chart series, so the UI explicitly disclaims record-level or chart-series drill-down.
+- Branch changes and docs are not merged or deployed yet. Required gates: exact-head frontend/backend typecheck/build/tests, fresh PostgreSQL migration validation, Docker image build, PR review, exact-SHA Render deployment, and authenticated signed-in desktop/mobile smoke.
+- Remaining Phase 5 work includes chart/table drill-down from approved aggregate data, broader source coverage, role-specific view/export/share authorization, snapshot-grounded AI explanations, and integrated privacy/tenant/accessibility acceptance. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA. Do not mark user acceptance complete from CI or deployment.
