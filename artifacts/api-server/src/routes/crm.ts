@@ -224,8 +224,8 @@ router.delete("/crm/customers/:id/photo", requireUser, requireRole("owner", "adm
 
 
 const retentionQuerySchema = z.object({
-  startDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
-  endDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   inactiveDays: z.coerce.number().int().min(30).max(365).default(90),
 });
 
