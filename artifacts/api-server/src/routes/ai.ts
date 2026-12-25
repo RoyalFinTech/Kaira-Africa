@@ -77,7 +77,7 @@ router.post("/ai/insights/generate", requireUser, async (req, res) => {
   const now = new Date();
   const periodStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
   const periodEnd = now.toISOString().slice(0, 10);
-  const [revenue, customers, transactions, inventory, [ledgerTotals], [outstandingLedgerTotals]] = await Promise.all([
+  const [revenue, customers, transactions, inventory, ledgerTotals, outstandingLedgerTotals] = await Promise.all([
     getRevenueAnalytics(businessId, "month"), getCustomerAnalytics(businessId, "month"),
     getTransactionAnalytics(businessId, "month"), inventorySnapshot(businessId),
     db.select({
@@ -153,8 +153,8 @@ router.post("/ai/insights/generate", requireUser, async (req, res) => {
     ).join("; ")
     : "No recorded Daily Ledger cash activity or unpaid receivables were found for the business.";
   const generated = [
-    { kind: "sales", title: dailyLedger.records > 0 ? "Daily sales and cash-out summary" : revenue.changePercent >= 0 ? "Revenue momentum is positive" : "Revenue needs attention",
-      summary: dailyLedger.records > 0
+    { kind: "sales", title: dailyLedger.currencies.length > 0 ? "Daily Ledger currency-separated review" : revenue.changePercent >= 0 ? "Revenue momentum is positive" : "Revenue needs attention",
+      summary: dailyLedger.currencies.length > 0
         ? "Recorded Daily Ledger activity is separated by currency for " + periodStart + " through " + periodEnd + ": " + dailyLedgerSummary + ". Unpaid receivables are not cash received. Review each currency separately and confirm ledger completeness."
         : "GMD revenue for this period is " + revenue.total.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD, " + Math.abs(revenue.changePercent) + "% " + (revenue.changePercent >= 0 ? "above" : "below") + " the previous period. No recorded Daily Ledger cash activity was found.",
       payload: { changePercent: revenue.changePercent, total: revenue.total, dailyLedger } },
