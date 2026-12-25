@@ -110,6 +110,33 @@ async function buildSnapshot(client: PoolClient, businessId: string) {
   };
 }
 
+async function collectSourceCoverage(client: PoolClient, businessId: string) {
+  const result = await client.query(
+    `SELECT source, record_count AS "recordCount", latest_record_at AS "latestRecordAt"
+       FROM (
+         SELECT 'transactions'::text source, COUNT(*)::text record_count, MAX(created_at)::text latest_record_at FROM transactions WHERE business_id=$1
+         UNION ALL SELECT 'daily_ledger', COUNT(*)::text, MAX(created_at)::text FROM daily_ledger_entries WHERE business_id=$1
+         UNION ALL SELECT 'customers', COUNT(*)::text, MAX(created_at)::text FROM customers WHERE business_id=$1
+         UNION ALL SELECT 'inventory_products', COUNT(*)::text, MAX(created_at)::text FROM inventory_products WHERE business_id=$1
+         UNION ALL SELECT 'inventory_movements', COUNT(*)::text, MAX(created_at)::text FROM inventory_movements WHERE business_id=$1
+         UNION ALL SELECT 'savings_goals', COUNT(*)::text, MAX(created_at)::text FROM savings_goals WHERE business_id=$1
+         UNION ALL SELECT 'savings_entries', COUNT(*)::text, MAX(created_at)::text FROM savings_entries WHERE business_id=$1
+         UNION ALL SELECT 'investment_plans', COUNT(*)::text, MAX(created_at)::text FROM investment_plans WHERE business_id=$1
+         UNION ALL SELECT 'investment_daily_records', COUNT(*)::text, MAX(created_at)::text FROM investment_daily_records WHERE business_id=$1
+         UNION ALL SELECT 'financial_reconciliation_links', COUNT(*)::text, MAX(created_at)::text FROM financial_reconciliation_links WHERE business_id=$1
+         UNION ALL SELECT 'financial_duplicate_reviews', COUNT(*)::text, MAX(reviewed_at)::text FROM financial_duplicate_reviews WHERE business_id=$1
+         UNION ALL SELECT 'financial_review_cases', COUNT(*)::text, MAX(created_at)::text FROM financial_review_cases WHERE business_id=$1
+         UNION ALL SELECT 'financial_review_case_comments', COUNT(*)::text, MAX(created_at)::text FROM financial_review_case_comments WHERE business_id=$1
+         UNION ALL SELECT 'financial_audit_events', COUNT(*)::text, MAX(created_at)::text FROM financial_audit_events WHERE business_id=$1
+         UNION ALL SELECT 'financial_reconciliation_runs', COUNT(*)::text, MAX(created_at)::text FROM financial_reconciliation_runs WHERE business_id=$1
+         UNION ALL SELECT 'report_snapshots', COUNT(*)::text, MAX(created_at)::text FROM report_snapshots WHERE business_id=$1
+       ) coverage
+      ORDER BY source`,
+    [businessId],
+  );
+  return result.rows as Array<{ source: string; recordCount: string; latestRecordAt: string | null }>;
+}
+
 router.get(
   "/audit-reconciliation/runs",
   requireUser,
@@ -162,6 +189,15 @@ router.post(
         generatedAt: snapshot.generatedAt,
         riskFlags: snapshot.riskFlags,
         safeguards: snapshot.safeguards,
+        reportType: "unified_operational_audit",
+        sourceCoverage,
+        contentHash,
+        provenance: {
+          scope: "authenticated_business",
+          range: "all currently retained source records",
+          currencyPolicy: "separate ISO currency groups; no FX conversion",
+          sourceRecordsModified: false,
+        },
       };
       const inserted = await client.query(
         `INSERT INTO financial_reconciliation_runs
