@@ -3,17 +3,28 @@ import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { db, aiInsights, inventoryProducts, dailyLedgerEntries } from "@workspace/db";
 import { requireUser, requireBusiness } from "../middlewares/auth";
 import { getRevenueAnalytics, getCustomerAnalytics, getTransactionAnalytics } from "../repositories/analytics";
+import { formatMinorUnitsExact } from "../lib/ai-currency-summary";
 
 const router: IRouter = Router();
 
 async function inventorySnapshot(businessId: string) {
-  const products = await db.select({
-    quantity: inventoryProducts.quantity, reorderLevel: inventoryProducts.reorderLevel, unitCostMinor: inventoryProducts.unitCostMinor,
-  }).from(inventoryProducts).where(and(eq(inventoryProducts.businessId, businessId), eq(inventoryProducts.active, true)));
+  const rows = await db.select({
+    currency: inventoryProducts.currency,
+    products: sql<number>`count(*)`,
+    lowStock: sql<number>`count(*) filter (where ${inventoryProducts.quantity} <= ${inventoryProducts.reorderLevel})`,
+    inventoryValueMinor: sql<string>`coalesce(sum(${inventoryProducts.quantity}::numeric * ${inventoryProducts.unitCostMinor}::numeric), 0)::text`,
+  }).from(inventoryProducts).where(and(
+    eq(inventoryProducts.businessId, businessId),
+    eq(inventoryProducts.active, true),
+  )).groupBy(inventoryProducts.currency).orderBy(inventoryProducts.currency);
+
   return {
-    products: products.length,
-    lowStock: products.filter((p) => p.quantity <= p.reorderLevel).length,
-    inventoryValue: products.reduce((sum, p) => sum + p.quantity * Number(p.unitCostMinor), 0) / 100,
+    products: rows.reduce((total, row) => total + Number(row.products), 0),
+    lowStock: rows.reduce((total, row) => total + Number(row.lowStock), 0),
+    inventoryValueByCurrency: rows.map((row) => ({
+      currency: row.currency,
+      inventoryValueMinor: row.inventoryValueMinor,
+    })),
   };
 }
 
@@ -28,7 +39,7 @@ async function generateModelSummaries(metrics: Record<string, unknown>): Promise
       headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
-        instructions: "You are Kaira Africa's business analyst. Return exactly four concise, practical insights for sales, customers, inventory and transactions. Use only the supplied aggregate metrics, use GMD, never invent figures or claim causation, and output one JSON object with an insights array whose items contain kind, title and summary.",
+        instructions: "You are Kaira Africa's business analyst. Return exactly four concise, practical insights for sales, customers, inventory and transactions. Use only supplied aggregate metrics. Revenue and transaction volume are GMD-only dashboard metrics. Daily Ledger and inventory values are supplied as currency-partitioned integer minor-unit strings; preserve each currency partition and do not add, compare, or relabel unlike currencies. Do not convert minor units to major units or restate them as major amounts. Unpaid receivables are not cash received. Never invent figures or claim causation. Output one JSON object with an insights array whose items contain kind, title and summary.",
         input: JSON.stringify(metrics),
         max_output_tokens: 700,
       }),
@@ -70,47 +81,96 @@ router.post("/ai/insights/generate", requireUser, async (req, res) => {
     getRevenueAnalytics(businessId, "month"), getCustomerAnalytics(businessId, "month"),
     getTransactionAnalytics(businessId, "month"), inventorySnapshot(businessId),
     db.select({
-      salesMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'sale' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
-      expenseMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'expense' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
-      debtPaymentMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'debt_payment' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
+      currency: dailyLedgerEntries.currency,
+      salesMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'sale' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)::text`,
+      expenseMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'expense' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)::text`,
+      debtPaymentMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'debt_payment' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)::text`,
+      otherIncomeMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'other_income' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)::text`,
       count: sql<number>`count(*)`,
     }).from(dailyLedgerEntries).where(and(
       eq(dailyLedgerEntries.businessId, businessId),
       gte(dailyLedgerEntries.recordedDate, periodStart),
       lte(dailyLedgerEntries.recordedDate, periodEnd),
-    )),
+      eq(dailyLedgerEntries.status, "recorded"),
+      sql`${dailyLedgerEntries.entryType} in ('sale','expense','debt_payment','other_income')`,
+    )).groupBy(dailyLedgerEntries.currency).orderBy(dailyLedgerEntries.currency),
     db.select({
-      outstandingMinor: sql<number>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'debt' and ${dailyLedgerEntries.status} = 'unpaid' then coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor}) else 0 end), 0)`,
-    }).from(dailyLedgerEntries).where(eq(dailyLedgerEntries.businessId, businessId)),
+      currency: dailyLedgerEntries.currency,
+      outstandingMinor: sql<string>`coalesce(sum(coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor})), 0)::text`,
+    }).from(dailyLedgerEntries).where(and(
+      eq(dailyLedgerEntries.businessId, businessId),
+      eq(dailyLedgerEntries.entryType, "debt"),
+      eq(dailyLedgerEntries.status, "unpaid"),
+    )).groupBy(dailyLedgerEntries.currency).orderBy(dailyLedgerEntries.currency),
   ]);
+  const ledgerByCurrency = new Map<string, {
+    recordedSalesMinor: string;
+    recordedExpensesMinor: string;
+    debtPaymentsReceivedMinor: string;
+    otherIncomeMinor: string;
+    outstandingReceivablesMinor: string;
+    records: number;
+  }>();
+  for (const row of ledgerTotals) {
+    ledgerByCurrency.set(row.currency, {
+      recordedSalesMinor: row.salesMinor,
+      recordedExpensesMinor: row.expenseMinor,
+      debtPaymentsReceivedMinor: row.debtPaymentMinor,
+      otherIncomeMinor: row.otherIncomeMinor,
+      outstandingReceivablesMinor: "0",
+      records: Number(row.count),
+    });
+  }
+  for (const row of outstandingLedgerTotals) {
+    const current = ledgerByCurrency.get(row.currency) ?? {
+      recordedSalesMinor: "0",
+      recordedExpensesMinor: "0",
+      debtPaymentsReceivedMinor: "0",
+      otherIncomeMinor: "0",
+      outstandingReceivablesMinor: "0",
+      records: 0,
+    };
+    current.outstandingReceivablesMinor = row.outstandingMinor;
+    ledgerByCurrency.set(row.currency, current);
+  }
   const dailyLedger = {
-    recordedSales: Number(ledgerTotals.salesMinor) / 100,
-    recordedExpenses: Number(ledgerTotals.expenseMinor) / 100,
-    outstandingDebts: Number(outstandingLedgerTotals.outstandingMinor) / 100,
-    debtPaymentsReceived: Number(ledgerTotals.debtPaymentMinor) / 100,
-    records: Number(ledgerTotals.count),
+    currencies: [...ledgerByCurrency.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, values]) => ({
+      currency,
+      ...values,
+    })),
+    records: [...ledgerByCurrency.values()].reduce((total, row) => total + row.records, 0),
     periodStart,
     periodEnd,
+    source: "recorded Daily Ledger entries; unpaid debt shown separately",
   };
+  const dailyLedgerSummary = dailyLedger.currencies.length
+    ? dailyLedger.currencies.map((row) =>
+      row.currency + ": sales " + formatMinorUnitsExact(row.recordedSalesMinor, row.currency) +
+      ", expenses " + formatMinorUnitsExact(row.recordedExpensesMinor, row.currency) +
+      ", debt payments received " + formatMinorUnitsExact(row.debtPaymentsReceivedMinor, row.currency) +
+      ", other income " + formatMinorUnitsExact(row.otherIncomeMinor, row.currency) +
+      ", unpaid receivables " + formatMinorUnitsExact(row.outstandingReceivablesMinor, row.currency),
+    ).join("; ")
+    : "No recorded Daily Ledger cash activity or unpaid receivables were found for the business.";
   const generated = [
     { kind: "sales", title: dailyLedger.records > 0 ? "Daily sales and cash-out summary" : revenue.changePercent >= 0 ? "Revenue momentum is positive" : "Revenue needs attention",
       summary: dailyLedger.records > 0
-        ? "This month you recorded " + dailyLedger.recordedSales.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD in daily sales and " + dailyLedger.recordedExpenses.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD in expenses. Sales less recorded expenses is " + (dailyLedger.recordedSales - dailyLedger.recordedExpenses).toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD before stock costs, taxes and other adjustments. Review expense categories and check that daily entries are complete."
-        : "Revenue for this period is " + revenue.total.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD, " + Math.abs(revenue.changePercent) + "% " + (revenue.changePercent >= 0 ? "above" : "below") + " the previous period.",
+        ? "Recorded Daily Ledger activity is separated by currency for " + periodStart + " through " + periodEnd + ": " + dailyLedgerSummary + ". Unpaid receivables are not cash received. Review each currency separately and confirm ledger completeness."
+        : "GMD revenue for this period is " + revenue.total.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD, " + Math.abs(revenue.changePercent) + "% " + (revenue.changePercent >= 0 ? "above" : "below") + " the previous period. No recorded Daily Ledger cash activity was found.",
       payload: { changePercent: revenue.changePercent, total: revenue.total, dailyLedger } },
     { kind: "customers", title: "Customer base signal",
       summary: String(customers.total) + " customers were added in the selected period, with a " + String(customers.changePercent) + "% change from the prior period.",
       payload: { total: customers.total, changePercent: customers.changePercent } },
     { kind: "inventory", title: inventory.lowStock ? "Inventory reorder watch" : "Inventory is healthy",
-      summary: inventory.lowStock ? String(inventory.lowStock) + " products are at or below their reorder level. Review these items before the next sales cycle." : "No products are currently at or below their configured reorder level.",
+      summary: inventory.lowStock ? String(inventory.lowStock) + " products are at or below their reorder level. Review these items before the next sales cycle. Inventory cost values, where present, remain separated by product currency." : "No products are currently at or below their configured reorder level. Inventory cost values remain separated by product currency.",
       payload: inventory },
     { kind: "transactions", title: "Transaction pattern",
-      summary: String(transactions.total) + " transactions were recorded in this period with a total volume of " + transactions.volume.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD. Daily ledger shows " + dailyLedger.outstandingDebts.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD in unpaid customer debt and " + dailyLedger.debtPaymentsReceived.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD in debt payments received. Reconcile outstanding balances against your debtor records.",
+      summary: String(transactions.total) + " transactions were recorded across currencies in this period. The legacy transaction-volume metric is GMD-only and equals " + transactions.volume.toLocaleString("en-GM", { maximumFractionDigits: 2 }) + " GMD. Daily Ledger receivables and receipts are shown separately by currency in the sales insight; reconcile outstanding balances against debtor records.",
       payload: { total: transactions.total, volume: transactions.volume, dailyLedger } },
   ];
   // The model receives only aggregate metrics, never customer names or contact details.
   const modelInsights = await generateModelSummaries({
-    period: "current month compared with prior month",
+    period: "current UTC calendar month through today compared with the prior period",
     revenue: { total: revenue.total, changePercent: revenue.changePercent },
     customers: { total: customers.total, changePercent: customers.changePercent },
     transactions: { total: transactions.total, volume: transactions.volume },
