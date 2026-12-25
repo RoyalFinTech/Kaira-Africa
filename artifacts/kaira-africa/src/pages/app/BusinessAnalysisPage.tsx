@@ -23,15 +23,22 @@ type InvestmentPlan = {
   id: string; name: string; currency: string; expectedRevenue: number; expectedProfit: number;
   actualSales: number; actualExpenses: number; actualNet: number; daysRecorded: number; status: string;
 };
-type InvestmentResponse = { plans: InvestmentPlan[] };\ntype RetentionResponse = {\n  period: { startDate: string; endDate: string; timezone: string };\n  metrics: { totalCustomers: number; customersWithCompletedPayments: number; customersWithPaymentInPeriod: number; newPayingCustomers: number; returningCustomers: number; repeatPurchaseCustomers: number; inactivePayingCustomers: number; customersWithoutCompletedPayments: number };\n  transactionCoverage: { completedPaymentTransactions: number; linkedPaymentTransactions: number; unlinkedPaymentTransactions: number; linkedCoveragePercent: number | null };\n  inactivityDefinition: { inactiveDays: number; description: string };\n  methodology: { limitations: string[] };\n};
+type InvestmentResponse = { plans: InvestmentPlan[] };
+type RetentionResponse = {
+  period: { startDate: string; endDate: string; timezone: string };
+  metrics: { totalCustomers: number; customersWithCompletedPayments: number; customersWithPaymentInPeriod: number; newPayingCustomers: number; returningCustomers: number; repeatPurchaseCustomers: number; inactivePayingCustomers: number; customersWithoutCompletedPayments: number };
+  transactionCoverage: { completedPaymentTransactions: number; linkedPaymentTransactions: number; unlinkedPaymentTransactions: number; linkedCoveragePercent: number | null };
+  inactivityDefinition: { inactiveDays: number; description: string };
+  methodology: { limitations: string[] };
+};
 
 const ranges = [{ label: "7 days", days: 7 }, { label: "30 days", days: 30 }, { label: "90 days", days: 90 }];
 const currencies = ["GMD", "NGN", "USD"];
 
 function dateOnly(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
   return year + "-" + month + "-" + day;
 }
 function Metric({ label, value, note, icon: Icon }: { label: string; value: string; note: string; icon: typeof Activity }) {
@@ -72,8 +79,8 @@ export default function BusinessAnalysisPage() {
   const savingsTotals = savings.data?.totals ?? [];
   const plans = investments.data?.plans ?? [];
   const ledgerSummary = ledger.data?.summary;
-  const sourceErrors = [ledger.isError, inventory.isError, savings.isError, investments.isError].filter(Boolean).length;
-  const sourceReady = [ledger.isSuccess, inventory.isSuccess, savings.isSuccess, investments.isSuccess].filter(Boolean).length;
+  const sourceErrors = [ledger.isError, inventory.isError, savings.isError, investments.isError, crmRetention.isError].filter(Boolean).length;
+  const sourceReady = [ledger.isSuccess, inventory.isSuccess, savings.isSuccess, investments.isSuccess, crmRetention.isSuccess].filter(Boolean).length;
   const findings = useMemo(() => {
     const items: Array<{ title: string; detail: string; severity: "attention" | "info" }> = [];
     if (ledgerSummary) {
@@ -81,10 +88,12 @@ export default function BusinessAnalysisPage() {
       else if (ledgerSummary.sales > 0) items.push({ title: "Recorded ledger sales exceed expenses", detail: "This is a sales-minus-expenses indicator, not a complete profit calculation. Check stock costs, payroll, fees and other obligations.", severity: "info" });
       if (ledgerSummary.outstandingDebt > 0) items.push({ title: "Outstanding debt is recorded", detail: formatCurrency(ledgerSummary.outstandingDebt, currency) + " is shown as unpaid debt in the ledger. Review due dates and follow-ups.", severity: "attention" });
     }
-    if (inventory.isSuccess && lowStock.length > 0) items.push({ title: "Some products are at or below reorder level", detail: lowStock.length + " of " + products.length + " listed products need a stock review. Confirm the physical count before reordering.", severity: "attention" });\n    if (crmRetention.data?.metrics.inactivePayingCustomers) items.push({ title: "Previously paying customers may need follow-up", detail: crmRetention.data.metrics.inactivePayingCustomers + " customers have no completed payment within the configured inactivity window. This is a follow-up signal, not churn.", severity: "attention" });\n    if (crmRetention.data?.transactionCoverage.unlinkedPaymentTransactions) items.push({ title: "Some completed payments are not linked to CRM customers", detail: crmRetention.data.transactionCoverage.unlinkedPaymentTransactions + " completed payment transactions are excluded from customer cohorts. Improve customer links before relying on retention rates.", severity: "attention" });
+    if (inventory.isSuccess && lowStock.length > 0) items.push({ title: "Some products are at or below reorder level", detail: lowStock.length + " of " + products.length + " listed products need a stock review. Confirm the physical count before reordering.", severity: "attention" });
+    if (crmRetention.data?.metrics.inactivePayingCustomers) items.push({ title: "Previously paying customers may need follow-up", detail: crmRetention.data.metrics.inactivePayingCustomers + " customers have no completed payment within the configured inactivity window. This is a follow-up signal, not churn.", severity: "attention" });
+    if (crmRetention.data?.transactionCoverage.unlinkedPaymentTransactions) items.push({ title: "Some completed payments are not linked to CRM customers", detail: crmRetention.data.transactionCoverage.unlinkedPaymentTransactions + " completed payment transactions are excluded from customer cohorts. Improve customer links before relying on retention rates.", severity: "attention" });
     if (savings.isSuccess && savings.data?.goals.some((goal) => goal.status === "active" && goal.progressPercent < 25)) items.push({ title: "An active savings goal has made limited progress", detail: "Review the goal's schedule and recent deposits. Progress is based on user-recorded savings entries, not independently verified wallet or bank balances.", severity: "info" });
     if (investments.isSuccess && plans.some((plan) => plan.daysRecorded > 0 && plan.actualNet < 0)) items.push({ title: "An investment plan has negative recorded actual net", detail: "At least one plan's recorded sales less expenses is negative. Compare its daily records with the original plan; expected profit is not actual profit.", severity: "attention" });
-    if (items.length === 0 && sourceReady === 4) items.push({ title: "No rule-based attention flags from the loaded sources", detail: "This does not certify that the business is healthy or that records are complete. Review source coverage and supporting documents.", severity: "info" });
+    if (items.length === 0 && sourceReady === 5) items.push({ title: "No rule-based attention flags from the loaded sources", detail: "This does not certify that the business is healthy or that records are complete. Review source coverage and supporting documents.", severity: "info" });
     return items;
   }, [ledgerSummary, currency, inventory.isSuccess, lowStock.length, products.length, savings.isSuccess, savings.data, investments.isSuccess, plans, crmRetention.data, sourceReady]);
 
@@ -129,7 +138,8 @@ export default function BusinessAnalysisPage() {
         <SourceStatus title="Daily Ledger" loading={ledger.isLoading} error={ledger.isError} count={(ledgerSummary?.totalRecords ?? 0) + " entries in selected period"} href="/daily-ledger" />
         <SourceStatus title="Inventory" loading={inventory.isLoading} error={inventory.isError} count={products.length + " products loaded · " + lowStock.length + " at/below reorder level"} href="/inventory" />
         <SourceStatus title="Savings Tracker" loading={savings.isLoading} error={savings.isError} count={(savings.data?.goals.length ?? 0) + " goals · " + savingsTotals.length + " currency balances"} href="/savings" />
-        <SourceStatus title="Investment Planner" loading={investments.isLoading} error={investments.isError} count={plans.length + " plans loaded"} href="/investments" />\n        <SourceStatus title="CRM Retention" loading={crmRetention.isLoading} error={crmRetention.isError} count={(crmRetention.data?.metrics.totalCustomers ?? 0) + " customers · " + (crmRetention.data?.transactionCoverage.linkedCoveragePercent ?? "—") + "% payment links"} href="/crm" />
+        <SourceStatus title="Investment Planner" loading={investments.isLoading} error={investments.isError} count={plans.length + " plans loaded"} href="/investments" />
+        <SourceStatus title="CRM Retention" loading={crmRetention.isLoading} error={crmRetention.isError} count={(crmRetention.data?.metrics.totalCustomers ?? 0) + " customers · " + (crmRetention.data?.transactionCoverage.linkedCoveragePercent ?? "—") + "% payment links"} href="/crm" />
         <div className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{sourceReady} of 5 sources loaded successfully. The page reads current module APIs when opened/refreshed; it does not run a background sync or automatically reconcile transactions.</div>
       </CardContent></Card>
     </section>
