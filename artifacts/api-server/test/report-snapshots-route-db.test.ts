@@ -176,7 +176,16 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.equal(pdfExport.status, 200);
   assert.equal(pdfExport.headers.get("content-type"), "application/pdf");
   assert.equal(pdfExport.headers.get("x-report-snapshot-hash"), snapshot.contentHash);
+  assert.equal(pdfExport.headers.get("x-report-currency"), "ALL");
+  assert.equal(pdfExport.headers.get("x-report-range-start"), snapshot.filters.startInclusive.slice(0, 10));
+  assert.equal(pdfExport.headers.get("x-report-range-end"), new Date(Date.parse(snapshot.filters.endExclusive) - 1).toISOString().slice(0, 10));
   assert.equal((await pdfExport.arrayBuffer()).byteLength > 100, true);
+
+  const filteredExport = await request(`/api/reports/${filteredReport.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(filteredExport.status, 200);
+  assert.equal(filteredExport.headers.get("x-report-currency"), "NGN");
+  assert.equal(filteredExport.headers.get("x-report-snapshot-hash")?.length, 64);
+  await filteredExport.arrayBuffer();
 
   const xlsxExport = await request(`/api/reports/${report.id}/export/xlsx`, owner.token, "POST");
   assert.equal(xlsxExport.status, 200);
