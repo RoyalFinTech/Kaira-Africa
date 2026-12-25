@@ -900,3 +900,13 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Pending: exact-head Work Management Build Checks and Backend CI, PostgreSQL acceptance, Docker build, PR review, both Render services LIVE on merge SHA, and authenticated signed-in owner/admin acceptance.
 
 PR #341 CI correction: the first exact-head typechecks caught Express route params typed as `string | string[]` and the existing export-history filters type lacking the audit-run metadata keys. The route now normalizes/validates the run ID, and the existing typed JSON filters now explicitly allow `auditRunId`, `scope`, and nullable `contentHash`. Re-run exact-head CI is required; the earlier failed run is not treated as passing.
+
+
+## Phase 5 release checkpoint — unified audit PDF/XLSX exports (25 December 2026)
+
+- PR #341 merged at `18b9e8d89e4087542a67c375090ef1c8cf96f076`; frontend deployment `dep-dcnb0sbbc2fs73f2m5rg` and API deployment `dep-dcnb0sbbc2fs73f2m5ig` are both LIVE on the exact merge SHA.
+- Post-merge Backend CI `51826473263`, live API access-control smoke `51826473249`, and live branding browser smoke `51826473304` passed.
+- Unified audit reports can be exported by authorized owner/admin users as private PDF/XLSX files from immutable saved snapshots. Export history is append-only. PostgreSQL acceptance verifies file signatures/content, hash header, cross-business denial and export history.
+- Source coverage counts and latest activity timestamps are available in the evidence pack. They are descriptive provenance/freshness signals, not proof of synchronization, completeness, correctness or external reconciliation. Do not assign arbitrary stale/fresh status bands without a documented policy and per-source semantics.
+- Learning Centre has written lessons for business analysis, audit/reconciliation, statistical analysis, multi-currency records, saved report snapshots and PDF/Excel exports. Video content is not yet supplied. Signed-in production route/navigation/search and lesson accuracy acceptance remain open.
+- Next: clarify provenance/freshness semantics in the audit UI; finish Learning Centre acceptance; then integrated QA. Phase 5 remains ACTIVE and Phase 6 remains final integrated QA/user acceptance.
