@@ -26,7 +26,13 @@ type InvestmentPlan = {
 type InvestmentResponse = { plans: InvestmentPlan[] };
 
 const ranges = [{ label: "7 days", days: 7 }, { label: "30 days", days: 30 }, { label: "90 days", days: 90 }];
-const currencies = ["GMD", "NGN", "USD"];
+// Keep this ordered list aligned with the API's SUPPORTED_CURRENCY_CODES registry.
+// African currencies first, followed by major international currencies.
+const currencies = ["GMD", "NGN", "SLE", "GHS", "XOF", "XAF", "ZMW", "KES", "UGX", "TZS", "RWF", "BIF", "ETB", "MZN", "ZAR", "BWP", "NAD", "LSL", "SZL", "MWK", "AOA", "CDF", "DZD", "EGP", "MAD", "TND", "LYD", "GNF", "LRD", "MRU", "MGA", "MUR", "SCR", "SOS", "SSP", "SDG", "STN", "CVE", "DJF", "KMF", "ERN", "USD", "EUR", "GBP", "CAD", "AUD", "CHF", "JPY", "CNY", "AED", "SAR", "INR", "BRL", "TRY", "NZD", "SGD", "HKD", "BHD", "IQD", "JOD", "KWD", "OMR", "ZWG"] as const;
+const currencyDisplayNames = new Intl.DisplayNames(["en"], { type: "currency" });
+function currencyOptionLabel(code: string): string {
+  return code + " — " + (currencyDisplayNames.of(code) ?? code);
+}
 
 function dateOnly(date: Date) {
   const year = date.getFullYear();
