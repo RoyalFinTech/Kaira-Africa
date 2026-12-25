@@ -94,9 +94,9 @@ export function InventoryMovementReconciliationPanel() {
             </div>
             <div className="space-y-3">
               <h3 className="font-semibold">Ledger sales requiring review</h3>
-              {report.data.ledgerSales.filter(row => row.status !== "linked").length === 0
+              {report.data.ledgerSales.filter(row => row.status === "unlinked").length === 0
                 ? <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">No unlinked ledger sales are currently in the review window.</p>
-                : report.data.ledgerSales.filter(row => row.status !== "linked").map(row => {
+                : report.data.ledgerSales.filter(row => row.status === "unlinked").map(row => {
                   const candidates = report.data!.unlinkedSaleMovements.filter(m => m.productId === row.productId && row.quantity !== null && m.quantityDelta === -row.quantity);
                   return <div key={row.ledgerEntryId} className="space-y-3 rounded-lg border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -116,8 +116,8 @@ export function InventoryMovementReconciliationPanel() {
             </div>
             <div className="space-y-2">
               <h3 className="font-semibold">Already linked sales</h3>
-              {report.data.ledgerSales.filter(row => row.status === "linked").slice(0, 20).map(row => <div key={row.ledgerEntryId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                <div><p className="text-sm font-medium">{row.productName} · {row.sku}</p><p className="text-xs text-muted-foreground">{row.recordedDate} · {row.quantity} units · linked movement {row.movementId}</p></div>
+              {report.data.ledgerSales.filter(row => row.status !== "unlinked").slice(0, 20).map(row => <div key={row.ledgerEntryId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                <div><p className="text-sm font-medium">{row.productName} · {row.sku}</p><p className="text-xs text-muted-foreground">{row.recordedDate} · {row.quantity} units · {row.status === "exception" ? "Exception" : "Linked"} movement {row.movementId}</p></div>
                 <Button size="sm" variant="outline" disabled={unlink.isPending || reason.trim().length < 3} onClick={() => submitUnlink(row.movementId!)}>Reverse link</Button>
               </div>)}
             </div>
