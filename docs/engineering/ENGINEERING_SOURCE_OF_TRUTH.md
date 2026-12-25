@@ -979,3 +979,11 @@ The Business Analysis ledger filter must expose the same ISO currency coverage a
 - The evidence pack is stored in the existing append-only `financial_reconciliation_runs` snapshots, including report type, authenticated-business scope, all-retained-record range semantics, currency policy, source coverage and SHA-256 content hash. No migration or source-record mutation is required for this slice.
 - The Data Intelligence controls present the generated item as a unified audit report and show the source coverage/freshness and hash alongside existing per-currency reconciliation and risk indicators. This is an operational audit trail/report, not a statutory audit opinion, fraud finding, financial certification or proof that every source domain has been reconciled.
 - Exact-head Work Management Build Checks, Backend CI, PostgreSQL acceptance, PR review, merge, both Render deployments and signed-in owner/admin UI acceptance remain pending for PR #340. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA and user acceptance.
+
+## 25 December 2026 — unified audit evidence export continuation (PR #341)
+
+- Mainline baseline: PR #340 merge `169cd6270699593c9a7eecf12c7863cec578e283`; both frontend and API Render deployments are confirmed LIVE on this exact SHA.
+- PR #341 branch `feat/unified-audit-report-exports` adds authenticated owner/admin PDF/XLSX export of saved immutable audit runs. It reads only the stored run snapshot scoped by the session business; export files include per-currency reconciliation status, rule-based risk prompts, source coverage/freshness, provenance/safeguards and SHA-256 evidence hash.
+- Export history is recorded through existing append-only `report_export_events`; the audit run ID and evidence hash are retained in event filters. UI adds per-run PDF and Excel downloads. No schema migration is intended for this slice.
+- Acceptance adds PDF/XLSX signature checks, exact hash header, cross-business denial and export event assertions. PR #341 is not merged or deployed until exact-head required CI and both Render deployments on the merge SHA pass.
+- Phase 5 remains ACTIVE. Phase 6 remains final integrated QA and user acceptance. Signed-in owner/admin UI acceptance for audit generation/export remains outstanding.
