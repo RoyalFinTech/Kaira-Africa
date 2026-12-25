@@ -825,3 +825,13 @@ No Phase 5 report/export/AI implementation is claimed yet. Phase 6 remains the f
 
 
 **Learning Centre navigation and guide expansion — branch `feat/tutorial-navigation-and-business-guides` (25 December 2026):** The Tutorials & Courses cards previously changed selected state but did not navigate users to the matching lesson section; the course grid also did not follow the search-filtered course list. The branch changes cards to show matching search results and smoothly scroll to the corresponding course section. It adds plain-language guides for business analysis, record-quality/audit and reconciliation, statistical analysis, currency exchange/multi-currency handling, immutable report snapshots/PDF/XLSX exports, and safe data imports. These are learning-content/navigation changes only; they do not assert that every source module is integrated into Data Intelligence or that a professional audit is performed. Exact-head CI, PR review, deployment and signed-in desktop/mobile acceptance remain pending. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
+
+
+## Mobile Business Analysis Centre — 25 December 2026
+
+- Added a dedicated /business-analysis protected route that is not behind the desktop-only analytics gate. It is designed to work on mobile and desktop.
+- The first read-only review loads Daily Ledger, Inventory, Savings Tracker and Investment Planner independently through their existing business-scoped APIs. It reports per-source load/error state and lets the user refresh all sources.
+- Business findings are transparent rules (ledger expenses versus sales, outstanding debt, inventory at/below reorder level, low-progress savings goals and negative recorded investment actuals). Findings are review prompts, not AI diagnosis, accounting certification or fraud determinations.
+- Currency totals remain separate. Daily Ledger uses an explicitly selected currency; Savings and Investment values retain each record's currency. Expected investment profit is displayed separately from actual recorded net.
+- This page does not write or reconcile records, does not claim background synchronisation, and does not replace owner/admin reconciliation controls. It explicitly states that a successful source load is not proof of cross-module reconciliation.
+- Added navigation from Data Intelligence and updated the Business Analysis tutorial to point to the dedicated page. Exact-head frontend/backend checks, deployment and signed-in mobile/desktop acceptance are pending. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
