@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { db, pool, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
+import { db, pool, dailyLedgerEntries, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
 import reportsRouter from "../src/routes/reports";
 import reportExportsRouter from "../src/routes/report-exports";
 import { errorHandler } from "../src/middlewares/error-handler";
@@ -104,7 +104,61 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
       paymentMethod: "cash", createdAt,
     },
   ]);
+  const ledgerDate = new Date().toISOString().slice(0, 10);
+  await db.insert(dailyLedgerEntries).values([
+    {
+      businessId: owner.business.id, entryType: "sale", description: "CI ledger sale",
+      amountMinor: 7500, currency: "GMD", status: "recorded", recordedDate: ledgerDate,
+    },
+    {
+      businessId: owner.business.id, entryType: "debt", description: "CI outstanding receivable",
+      amountMinor: 4000, currency: "GMD", status: "recorded", recordedDate: ledgerDate,
+    },
+    {
+      businessId: owner.business.id, entryType: "debt_payment", description: "CI debt payment received",
+      amountMinor: 2000, currency: "NGN", status: "recorded", recordedDate: ledgerDate,
+    },
+    {
+      businessId: outsider.business.id, entryType: "sale", description: "Outsider ledger sale",
+      amountMinor: 999999, currency: "USD", status: "recorded", recordedDate: ledgerDate,
+    },
+  ]);
   await startServer();
+  const ledgerResponse = await request("/api/reports/generate", owner.token, "POST", { type: "daily_ledger", period: "month" });
+  assert.equal(ledgerResponse.status, 201);
+  const ledgerReport = await ledgerResponse.json() as { id: string };
+  const ledgerSnapshotResponse = await request(`/api/reports/${ledgerReport.id}/snapshot`, owner.token);
+  assert.equal(ledgerSnapshotResponse.status, 200);
+  const ledgerSnapshot = await ledgerSnapshotResponse.json() as {
+    reportType: string;
+    sourceWatermarks: Record<string, unknown>;
+    payload: { metrics: Record<string, number>; tables: Array<{ name: string; rows: unknown[][] }> };
+  };
+  assert.equal(ledgerSnapshot.reportType, "daily_ledger");
+  assert.ok(ledgerSnapshot.sourceWatermarks.daily_ledger_entries);
+  assert.equal(ledgerSnapshot.payload.metrics.cashActivityCount, 2);
+  assert.equal(ledgerSnapshot.payload.metrics.receivableEntryCount, 1);
+  assert.deepEqual(ledgerSnapshot.payload.tables[0].rows, [
+    ["GMD", "sale", "recorded", "7500", 1],
+    ["NGN", "debt_payment", "recorded", "2000", 1],
+  ]);
+  assert.deepEqual(ledgerSnapshot.payload.tables[1].rows, [["GMD", "recorded", "4000", 1]]);
+  assert.doesNotMatch(JSON.stringify(ledgerSnapshot.payload), /CI outstanding receivable|CI ledger sale|customerName/i);
+
+  const ledgerFilteredResponse = await request("/api/reports/generate", owner.token, "POST", {
+    type: "daily_ledger", period: "month", currency: "NGN",
+  });
+  assert.equal(ledgerFilteredResponse.status, 201);
+  const ledgerFilteredReport = await ledgerFilteredResponse.json() as { id: string };
+  const ledgerFilteredSnapshotResponse = await request(`/api/reports/${ledgerFilteredReport.id}/snapshot`, owner.token);
+  const ledgerFilteredSnapshot = await ledgerFilteredSnapshotResponse.json() as {
+    filters: Record<string, string>;
+    payload: { tables: Array<{ rows: unknown[][] }> };
+  };
+  assert.equal(ledgerFilteredSnapshot.filters.currency, "NGN");
+  assert.deepEqual(ledgerFilteredSnapshot.payload.tables[0].rows, [["NGN", "debt_payment", "recorded", "2000", 1]]);
+  assert.deepEqual(ledgerFilteredSnapshot.payload.tables[1].rows, []);
+
   const generatedResponse = await request("/api/reports/generate", owner.token, "POST", { type: "revenue", period: "month" });
   assert.equal(generatedResponse.status, 201);
   const report = await generatedResponse.json() as { id: string };
