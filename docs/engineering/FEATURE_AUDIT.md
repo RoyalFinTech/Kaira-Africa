@@ -820,3 +820,8 @@ No Phase 5 report/export/AI implementation is claimed yet. Phase 6 remains the f
 
 
 **Snapshot inspection UI checkpoint — 25 December 2026:** Branch `feat/report-snapshot-detail-view` adds an authenticated per-report snapshot panel in `ReportsPage.tsx`. It presents aggregate metrics/tables, captured range/timezone/method, source coverage/watermarks, privacy metadata and content hash, with loading/error states and horizontally scrollable tables. No individual customer/transaction rows or chart-series drill-downs are added. Exact-head checks and deployment are pending; Phase 5 remains ACTIVE.
+
+
+
+
+**Learning Centre navigation and guide expansion — branch `feat/tutorial-navigation-and-business-guides` (25 December 2026):** The Tutorials & Courses cards previously changed selected state but did not navigate users to the matching lesson section; the course grid also did not follow the search-filtered course list. The branch changes cards to show matching search results and smoothly scroll to the corresponding course section. It adds plain-language guides for business analysis, record-quality/audit and reconciliation, statistical analysis, currency exchange/multi-currency handling, immutable report snapshots/PDF/XLSX exports, and safe data imports. These are learning-content/navigation changes only; they do not assert that every source module is integrated into Data Intelligence or that a professional audit is performed. Exact-head CI, PR review, deployment and signed-in desktop/mobile acceptance remain pending. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
