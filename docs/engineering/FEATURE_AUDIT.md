@@ -890,3 +890,11 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Stores the source coverage, report type, provenance/scope policy and SHA-256 evidence hash inside the existing append-only `financial_reconciliation_runs.integrity_snapshot`; no new migration and no source-record writes are introduced.
 - The UI labels these as unified audit reports and displays source coverage, last activity and the evidence hash. It remains an operational evidence pack, not a statutory audit opinion, fraud verdict, automatic reconciliation or financial certification. Monetary totals remain partitioned by ISO currency.
 - PostgreSQL integration test extended to verify owner business counts, source inclusion, hash shape, no cross-business leakage and existing append-only behavior. Exact-head CI, review, merge, Render deployment and signed-in UI acceptance are pending.
+
+## Phase 5 — unified audit report export (PR #341)
+
+- In progress on `feat/unified-audit-report-exports`, based on deployed main `169cd6270699593c9a7eecf12c7863cec578e283` (PR #340).
+- Adds owner/admin private PDF/XLSX exports from immutable unified audit run snapshots, not from fresh live queries or browser-supplied data.
+- Includes currency-separated reconciliation states, risk indicators, source coverage/freshness, provenance/safeguards and SHA-256 evidence hash. Export action is logged to append-only `report_export_events` with run ID and hash.
+- UI exposes Export PDF and Export Excel for each saved audit report. Cross-business access must return not found. This is an operational evidence pack, not a statutory audit opinion or fraud verdict.
+- Pending: exact-head Work Management Build Checks and Backend CI, PostgreSQL acceptance, Docker build, PR review, both Render services LIVE on merge SHA, and authenticated signed-in owner/admin acceptance.
