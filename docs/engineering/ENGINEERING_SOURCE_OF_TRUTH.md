@@ -893,3 +893,16 @@ PR #315 (“Add immutable reconciliation snapshots and Phase 4 risk review UI”
 - UI states include loading and API errors; data tables are horizontally scrollable. No individual customer/transaction data is exposed. Current snapshots do not contain chart series, so the UI explicitly disclaims record-level or chart-series drill-down.
 - Branch changes and docs are not merged or deployed yet. Required gates: exact-head frontend/backend typecheck/build/tests, fresh PostgreSQL migration validation, Docker image build, PR review, exact-SHA Render deployment, and authenticated signed-in desktop/mobile smoke.
 - Remaining Phase 5 work includes chart/table drill-down from approved aggregate data, broader source coverage, role-specific view/export/share authorization, snapshot-grounded AI explanations, and integrated privacy/tenant/accessibility acceptance. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA. Do not mark user acceptance complete from CI or deployment.
+
+
+
+
+## Learning Centre navigation and guide expansion — 25 December 2026
+
+- Branch `feat/tutorial-navigation-and-business-guides` fixes the course-card interaction: selecting a course now navigates the user to its matching lesson section, and the course cards follow the active search results rather than remaining an unrelated static grid.
+- New written lessons cover business analysis and performance review, cross-module review/synchronisation boundaries, audit preparation and reconciliation, statistical methods and interpretation, currency exchange and multi-currency record safety, immutable report snapshots and exports, and safe data imports.
+- The current `/data-intelligence` page is a combined workspace: live selected business analytics, the statistical analysis panel, financial reconciliation controls, safe data preparation controls and a read-only FX converter. It is not yet a complete business-diagnostic engine that analyses every CRM, inventory, savings, investment and ledger workflow end-to-end. Treat source coverage as explicit, not implied.
+- Statistical Analysis is a distinct toolset for descriptive measures and statistical methods. Business analysis is the management interpretation of evidence across operations: performance, customers, stock, cash flow, data quality, exceptions and recommended next actions. Keep the two concepts distinct in navigation and learning material.
+- Audit/reconciliation is an evidence-review workflow, not an audit certification. Duplicate candidates and exceptions are prompts for authorised review, not proof of fraud. Original financial records and append-only audit history must remain intact.
+- Tutorials explain current verified UI behavior and clearly state limitations. No unsupported automatic monitoring, cross-module sync, bank settlement, AI diagnosis, or professional audit capability is promised.
+- This branch is not yet CI-verified, merged or deployed. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA. Signed-in acceptance remains pending.
