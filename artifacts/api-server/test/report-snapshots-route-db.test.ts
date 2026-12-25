@@ -33,6 +33,18 @@ async function createOwner() {
   });
   return { user, business, token };
 }
+async function createMember(businessId: string) {
+  const [user] = await db.insert(users).values({
+    phoneCountryCode: "+220", phoneNumber: phoneNumber(), role: "member", businessId,
+  }).returning({ id: users.id });
+  const token = generateSessionToken("usr");
+  await createUserSession({
+    userId: user.id, tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    userAgent: "kaira-report-snapshot-member-ci", ipAddress: "127.0.0.1",
+  });
+  return { user, token };
+}
 async function startServer() {
   const app = express();
   app.use(express.json());
@@ -73,6 +85,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
 }, async () => {
   const owner = await createOwner();
   const outsider = await createOwner();
+  const member = await createMember(owner.business.id);
   const createdAt = new Date();
   await db.insert(transactions).values([
     {
@@ -134,6 +147,10 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const deniedExplanation = await request(`/api/reports/${report.id}/explanation`, outsider.token, "POST");
   assert.equal(deniedExplanation.status, 404);
   await deniedExplanation.body?.cancel();
+
+  const memberExport = await request(`/api/reports/${report.id}/export/pdf`, member.token, "POST");
+  assert.equal(memberExport.status, 403);
+  await memberExport.body?.cancel();
 
   const pdfExport = await request(`/api/reports/${report.id}/export/pdf`, owner.token, "POST");
   assert.equal(pdfExport.status, 200);
