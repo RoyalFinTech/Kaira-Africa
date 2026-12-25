@@ -6,6 +6,7 @@ import { ListReportsResponse, GenerateReportBody, GenerateReportResponse } from 
 import { requireUser, requireBusiness } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { listReports, generateReport } from "../repositories/reports";
+import { generateSnapshotExplanation } from "../lib/report-snapshot-explanation";
 
 const router: IRouter = Router();
 
@@ -35,6 +36,37 @@ router.get("/reports/:id/snapshot", requireUser, async (req, res) => {
   if (!snapshot) { res.status(404).json({ error: "Report snapshot not found." }); return; }
   res.setHeader("Cache-Control", "private, no-store");
   res.json(snapshot);
+});
+
+router.post("/reports/:id/explanation", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success) { res.status(400).json({ error: "Invalid report ID." }); return; }
+  const [snapshot] = await db.select().from(reportSnapshots).where(and(
+    eq(reportSnapshots.businessId, businessId),
+    eq(reportSnapshots.reportId, id.data),
+  )).limit(1);
+  if (!snapshot) { res.status(404).json({ error: "Report snapshot not found." }); return; }
+  const coverage = snapshot.sourceCoverage as Record<string, unknown>;
+  if (coverage.status !== "complete" || coverage.aggregateOnly !== true || coverage.personalDataIncluded !== false) {
+    res.status(422).json({ error: "This snapshot does not meet the aggregate-only evidence requirements for AI explanation." });
+    return;
+  }
+  const result = await generateSnapshotExplanation(snapshot);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.json({
+    reportId: snapshot.reportId,
+    snapshotId: snapshot.id,
+    snapshotHash: snapshot.contentHash,
+    reportType: snapshot.reportType,
+    filters: snapshot.filters,
+    timezone: snapshot.timezone,
+    methodVersion: snapshot.methodVersion,
+    sourceCoverage: snapshot.sourceCoverage,
+    sourceWatermarks: snapshot.sourceWatermarks,
+    generatedAt: new Date().toISOString(),
+    ...result,
+  });
 });
 
 router.post("/reports/generate", requireUser, validate({ body: GenerateReportBody }), async (req, res) => {
