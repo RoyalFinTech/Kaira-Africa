@@ -88,6 +88,10 @@ export function InventoryMovementReconciliationPanel() {
               <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Unlinked ledger sales</p><p className="text-2xl font-semibold tabular-nums">{Number(report.data.summary.unlinkedLedgerSales).toLocaleString()}</p></div>
               <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Unlinked stock movements</p><p className="text-2xl font-semibold tabular-nums">{Number(report.data.summary.unlinkedSaleMovements).toLocaleString()}</p></div>
             </div>
+            <div className="space-y-2">
+              <label className="block text-sm font-medium" htmlFor="inventory-link-review-reason">Review / reversal reason</label>
+              <input id="inventory-link-review-reason" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={reason} onChange={event => setReason(event.target.value)} placeholder="Describe the source evidence and decision" />
+            </div>
             <div className="space-y-3">
               <h3 className="font-semibold">Ledger sales requiring review</h3>
               {report.data.ledgerSales.filter(row => row.status !== "linked").length === 0
@@ -99,12 +103,11 @@ export function InventoryMovementReconciliationPanel() {
                       <div><p className="font-medium">{row.productName} · {row.sku}</p><p className="text-sm text-muted-foreground">{row.description}</p><p className="text-xs text-muted-foreground">{row.recordedDate} · Quantity {row.quantity ?? "not recorded"} · {row.currency}</p></div>
                       <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">Unlinked · review required</span>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                    <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                       <select aria-label={`Inventory movement for ${row.productName}`} className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm" value={selected[row.ledgerEntryId] ?? ""} onChange={event => setSelected(current => ({ ...current, [row.ledgerEntryId]: event.target.value }))}>
                         <option value="">Select exact product and quantity movement</option>
                         {candidates.map(m => <option key={m.movementId} value={m.movementId}>{m.productName} · {m.sku} · {Math.abs(m.quantityDelta)} units · {new Date(m.createdAt).toLocaleString()}</option>)}
                       </select>
-                      <input aria-label="Review reason" className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm" value={reason} onChange={event => setReason(event.target.value)} placeholder="Evidence / review reason" />
                       <Button size="sm" disabled={!candidates.length || link.isPending || reason.trim().length < 3} onClick={() => submitLink(row)}>Approve link</Button>
                     </div>
                     {!candidates.length && <p className="text-xs text-muted-foreground">No exact product-and-quantity candidate is available. Do not force a match; investigate the source records.</p>}
