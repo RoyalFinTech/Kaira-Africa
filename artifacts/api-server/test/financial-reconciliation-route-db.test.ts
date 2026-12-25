@@ -41,6 +41,7 @@ async function createOwner() {
 }
 
 async function startServer() {
+  if (server) return;
   const app = express();
   app.use(express.json());
   app.use("/api", reconciliationRouter);
