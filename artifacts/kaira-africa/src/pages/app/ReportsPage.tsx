@@ -1,20 +1,51 @@
 import { motion } from 'framer-motion';
 import {
   FileText, TrendingUp, Users, Activity, Download, RefreshCw,
-  CheckCircle2, Clock, AlertCircle, BarChart3
+  CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
+  Clock, Database, ShieldCheck
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageTransition } from '@/components/common/PageTransition';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useListReports,
   useGenerateReport,
   getListReportsQueryKey,
 } from '@workspace/api-client-react';
 import { formatDate } from '@/lib/utils';
-import { apiRequestBlob } from '@/lib/api-client';
+import { apiRequestBlob, apiRequestJson } from '@/lib/api-client';
+
+type SnapshotTable = {
+  name: string;
+  columns: string[];
+  rows: Array<Array<string | number | null>>;
+};
+type ReportSnapshot = {
+  id: string;
+  reportId: string;
+  reportType: string;
+  filters: Record<string, string>;
+  timezone: string;
+  methodVersion: string;
+  sourceCoverage: {
+    status?: string;
+    sourceTables?: string[];
+    aggregateOnly?: boolean;
+    personalDataIncluded?: boolean;
+    suppressedSmallCells?: number;
+  };
+  sourceWatermarks: Record<string, string | null>;
+  payload: {
+    metrics?: Record<string, string | number | boolean | null>;
+    tables?: SnapshotTable[];
+    privacy?: { minimumCellSize?: number; suppressedCustomerCount?: number };
+  };
+  contentHash: string;
+  createdAt: string;
+};
 
 const reportDefs = [
   {
@@ -51,9 +82,132 @@ const reportDefs = [
   },
 ];
 
+function displayValue(value: unknown): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  return String(value);
+}
+
+function SnapshotDetails({ snapshot, loading, error }: {
+  snapshot?: ReportSnapshot;
+  loading: boolean;
+  error: Error | null;
+}) {
+  if (loading) {
+    return <div className="rounded-xl border bg-muted/20 p-4 text-sm text-muted-foreground" role="status">Loading the saved report snapshot…</div>;
+  }
+  if (error) {
+    return <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive" role="alert">Could not load this snapshot: {error.message}</div>;
+  }
+  if (!snapshot) return null;
+
+  const metrics = Object.entries(snapshot.payload?.metrics ?? {});
+  const tables = Array.isArray(snapshot.payload?.tables) ? snapshot.payload.tables : [];
+  const sourceTables = snapshot.sourceCoverage?.sourceTables ?? [];
+
+  return (
+    <section className="space-y-4 rounded-xl border bg-muted/20 p-4" aria-label="Saved report snapshot details">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <ShieldCheck className="h-4 w-4 text-green-600" />
+          Immutable snapshot
+        </div>
+        <Badge variant="outline">{snapshot.sourceCoverage?.status ?? 'Coverage not stated'}</Badge>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="rounded-lg border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Captured</p>
+          <p className="mt-1 text-sm font-medium">{formatDate(new Date(snapshot.createdAt), 'MMM dd, yyyy HH:mm')}</p>
+        </div>
+        <div className="rounded-lg border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Reporting timezone</p>
+          <p className="mt-1 text-sm font-medium break-all">{snapshot.timezone}</p>
+        </div>
+        <div className="rounded-lg border bg-background p-3">
+          <p className="text-xs text-muted-foreground">Method version</p>
+          <p className="mt-1 text-sm font-medium break-all">{snapshot.methodVersion}</p>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <p className="text-xs font-semibold text-muted-foreground">Reporting window (UTC boundaries)</p>
+        <p className="text-xs break-all">{snapshot.filters?.startInclusive ?? 'Not recorded'} → {snapshot.filters?.endExclusive ?? 'Not recorded'} <span className="text-muted-foreground">({snapshot.filters?.rangeSemantics ?? 'range semantics not recorded'})</span></p>
+      </div>
+
+      {metrics.length > 0 && (
+        <div>
+          <h4 className="mb-2 text-sm font-semibold">Aggregate metrics</h4>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {metrics.map(([key, value]) => (
+              <div key={key} className="min-w-0 rounded-lg border bg-background p-3">
+                <p className="truncate text-xs capitalize text-muted-foreground">{key.replace(/([A-Z])/g, ' $1')}</p>
+                <p className="mt-1 break-words text-base font-semibold tabular-nums">{displayValue(value)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <h4 className="mb-2 text-sm font-semibold">Snapshot tables</h4>
+        {tables.length === 0 ? (
+          <p className="rounded-lg border bg-background p-3 text-sm text-muted-foreground">No aggregate tables were recorded in this snapshot.</p>
+        ) : tables.map((table, tableIndex) => (
+          <div key={table.name + tableIndex} className="mb-3 overflow-hidden rounded-lg border bg-background">
+            <div className="border-b px-3 py-2 text-sm font-medium">{table.name}</div>
+            <div className="max-w-full overflow-x-auto">
+              <table className="w-full min-w-[420px] text-left text-xs">
+                <thead className="bg-muted/60">
+                  <tr>{table.columns.map((column, columnIndex) => <th key={column + columnIndex} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">{column}</th>)}</tr>
+                </thead>
+                <tbody>
+                  {table.rows.map((row, rowIndex) => (
+                    <tr key={rowIndex} className="border-t">
+                      {table.columns.map((_, columnIndex) => <td key={columnIndex} className="max-w-[260px] break-words px-3 py-2 tabular-nums">{displayValue(row[columnIndex])}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2 border-t pt-3">
+        <div className="flex items-center gap-2 text-sm font-semibold"><Database className="h-4 w-4" /> Source and privacy evidence</div>
+        <p className="text-xs text-muted-foreground">Source tables: {sourceTables.length ? sourceTables.join(', ') : 'Not recorded'}</p>
+        <p className="text-xs text-muted-foreground">Aggregate-only: {displayValue(snapshot.sourceCoverage?.aggregateOnly)} · Personal data included: {displayValue(snapshot.sourceCoverage?.personalDataIncluded)}</p>
+        {typeof snapshot.sourceCoverage?.suppressedSmallCells === 'number' && <p className="text-xs text-muted-foreground">Suppressed small cells: {snapshot.sourceCoverage.suppressedSmallCells}</p>}
+        {typeof snapshot.payload?.privacy?.minimumCellSize === 'number' && <p className="text-xs text-muted-foreground">Minimum privacy group size: {snapshot.payload.privacy.minimumCellSize}</p>}
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground">Content SHA-256</p>
+          <code className="block break-all rounded bg-background p-2 text-[11px]">{snapshot.contentHash}</code>
+        </div>
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground">Source watermarks</p>
+          {Object.entries(snapshot.sourceWatermarks ?? {}).map(([source, watermark]) => (
+            <p key={source} className="break-all text-xs text-muted-foreground">{source}: {watermark ?? 'No records at capture'}</p>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">This view inspects the saved aggregate snapshot. It does not expose customer or transaction-level records, and it does not yet provide chart-series or record-level drill-down.</p>
+    </section>
+  );
+}
+
 export default function ReportsPage() {
   const { data: reports = [], isLoading } = useListReports();
   const queryClient = useQueryClient();
+  const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
+
+  const snapshotQuery = useQuery({
+    queryKey: ['report-snapshot-detail', expandedReportId],
+    queryFn: () => apiRequestJson<ReportSnapshot>('/reports/' + expandedReportId + '/snapshot'),
+    enabled: Boolean(expandedReportId),
+    staleTime: Infinity,
+    retry: 1,
+  });
 
   const generateReport = useGenerateReport({
     mutation: {
@@ -63,11 +217,7 @@ export default function ReportsPage() {
     },
   });
 
-  const getReport = (type: string) =>
-    // Most recently generated report of this type — reports.length
-    // grows with every generation, so the latest is whichever comes
-    // first from the backend's desc-by-createdAt ordering.
-    reports.find((r) => r.type === type);
+  const getReport = (type: string) => reports.find((r) => r.type === type);
 
   const handleGenerate = (type: typeof reportDefs[number]['type']) => {
     generateReport.mutate({ data: { type, period: 'month' } });
@@ -89,101 +239,65 @@ export default function ReportsPage() {
   return (
     <PageTransition>
       <div className="space-y-6">
-        {/* Header */}
         <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-r from-primary/10 via-background to-sky-500/10 p-5 sm:p-6">
           <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-sky-500/10 blur-2xl" aria-hidden="true" />
-          <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate and export immutable, source-backed aggregate report snapshots.</p></div></div>
+          <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate, inspect and export immutable, source-backed aggregate report snapshots.</p></div></div>
         </div>
 
-        {/* Report cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {reportDefs.map((def, i) => {
-            const report = getReport(def.type);
-            const isGenerating = generateReport.isPending && generateReport.variables?.data.type === def.type;
-            const isDone = report?.status === 'available';
+        {isLoading ? (
+          <div className="rounded-xl border p-6 text-sm text-muted-foreground" role="status">Loading reports…</div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {reportDefs.map((def, i) => {
+              const report = getReport(def.type);
+              const isGenerating = generateReport.isPending && generateReport.variables?.data.type === def.type;
+              const isDone = report?.status === 'available';
+              const isExpanded = Boolean(report && expandedReportId === report.id);
 
-            return (
-              <motion.div
-                key={def.type}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.07 }}
-              >
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardContent className="p-6">
-                    <div className="flex items-start gap-4">
-                      <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${def.bg} flex-shrink-0`}>
-                        <def.icon className={`h-5 w-5 ${def.color}`} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="font-semibold text-foreground text-sm">{def.name}</h3>
-                          {isDone && !isGenerating && (
-                            <Badge variant="outline" className="text-xs text-green-700 border-green-200 bg-green-50">
-                              <CheckCircle2 className="h-3 w-3 mr-1" /> Ready
-                            </Badge>
-                          )}
+              return (
+                <motion.div key={def.type} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
+                  <Card className="h-full transition-shadow hover:shadow-md">
+                    <CardContent className="space-y-4 p-6">
+                      <div className="flex items-start gap-4">
+                        <div className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl ${def.bg}`}>
+                          <def.icon className={`h-5 w-5 ${def.color}`} />
                         </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed mb-3">
-                          {def.description}
-                        </p>
-
-                        {report?.description && (
-                          <p className="text-xs text-foreground/80 bg-muted/50 rounded-lg px-3 py-2 mb-3">
-                            {report.description}
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            <h3 className="text-sm font-semibold text-foreground">{def.name}</h3>
+                            {isDone && !isGenerating && <Badge variant="outline" className="border-green-200 bg-green-50 text-xs text-green-700"><CheckCircle2 className="mr-1 h-3 w-3" /> Ready</Badge>}
+                          </div>
+                          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">{def.description}</p>
+                          {report?.description && <p className="mb-3 rounded-lg bg-muted/50 px-3 py-2 text-xs text-foreground/80">{report.description}</p>}
+                          <p className="mb-4 text-xs text-muted-foreground/70">
+                            {report?.generatedAt ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}` : 'Not yet generated'}
                           </p>
-                        )}
-
-                        {/* Last generated */}
-                        <p className="text-xs text-muted-foreground/60 mb-4">
-                          {report?.generatedAt
-                            ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}`
-                            : 'Not yet generated'}
-                        </p>
-
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant={isDone ? 'outline' : 'default'}
-                            onClick={() => handleGenerate(def.type)}
-                            disabled={isGenerating}
-                            className="gap-2 text-xs"
-                          >
-                            {isGenerating ? (
-                              <>
-                                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                                Generating…
-                              </>
-                            ) : (
-                              <>
-                                <RefreshCw className="h-3.5 w-3.5" />
-                                {isDone ? 'Regenerate' : 'Generate'}
-                              </>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating} className="gap-2 text-xs">
+                              {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
+                            </Button>
+                            <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
+                            <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> Excel</Button>
+                            {report && (
+                              <Button size="sm" variant="ghost" aria-expanded={isExpanded} onClick={() => setExpandedReportId(isExpanded ? null : report.id)} className="gap-2 text-xs">
+                                <Eye className="h-3.5 w-3.5" /> {isExpanded ? 'Hide snapshot' : 'View snapshot'} {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                              </Button>
                             )}
-                          </Button>
-
-                          <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs">
-                            <Download className="h-3.5 w-3.5" /> PDF
-                          </Button>
-                          <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs">
-                            <Download className="h-3.5 w-3.5" /> Excel
-                          </Button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            );
-          })}
-        </div>
+                      {isExpanded && <SnapshotDetails snapshot={snapshotQuery.data} loading={snapshotQuery.isLoading || snapshotQuery.isFetching} error={snapshotQuery.error instanceof Error ? snapshotQuery.error : null} />}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
 
-        {/* Info notice */}
-        <div className="p-4 rounded-xl border border-muted bg-muted/30 flex items-start gap-3">
-          <AlertCircle className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
-          <p className="text-xs text-muted-foreground">
-            PDF and Excel downloads are generated from the same immutable snapshot used to inspect each report. Values remain grouped by original currency; customer snapshots contain aggregate counts only. Transaction-level, CRM-detail and team-performance exports are not offered here yet.
-          </p>
+        <div className="flex items-start gap-3 rounded-xl border border-muted bg-muted/30 p-4">
+          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <p className="text-xs text-muted-foreground">PDF and Excel downloads are generated from the same immutable snapshot shown above. Values remain grouped by original currency; customer snapshots contain aggregate counts only. Transaction-level, CRM-detail, chart-series and team-performance drill-downs are not offered here yet.</p>
         </div>
       </div>
     </PageTransition>
