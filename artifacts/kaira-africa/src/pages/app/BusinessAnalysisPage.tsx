@@ -65,12 +65,12 @@ export default function BusinessAnalysisPage() {
     queryFn: () => apiRequestJson<LedgerResponse>("/daily-ledger?startDate=" + startDate + "&endDate=" + endDate + "&currency=" + currency + "&pageSize=1"),
     staleTime: 60_000,
   });
-  const inventory = useQuery({  const cashFlow = useQuery({
+  const cashFlow = useQuery({
     queryKey: ["business-analysis", "cash-flow", startDate, endDate],
     queryFn: () => apiRequestJson<CashFlowResponse>("/daily-ledger/cash-flow?startDate=" + startDate + "&endDate=" + endDate + "&forecastDays=30"),
     staleTime: 60_000,
   });
-
+  const inventory = useQuery({
     queryKey: ["business-analysis", "inventory"],
     queryFn: () => apiRequestJson<InventoryProduct[]>("/inventory/products"),
     staleTime: 60_000,
@@ -137,7 +137,6 @@ export default function BusinessAnalysisPage() {
       <Metric label="Outstanding debt" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.outstandingDebt ?? 0, currency)} note="Unpaid ledger debt across recorded history." icon={Wallet} />
     </section>
 
-    <section aria-label="CRM retention analysis"
     <section aria-label="Cash flow analysis" className="space-y-3">
       <div><h2 className="text-lg font-semibold">Cash-flow actuals and baseline</h2><p className="mt-1 text-sm text-muted-foreground">Recorded cash movements for {currency}, with unpaid debt kept separate from cash received.</p></div>
       {cashFlow.isLoading ? <Card><CardContent className="p-4 text-sm text-muted-foreground">Loading cash-flow records…</CardContent></Card> : cashFlow.isError ? <Card><CardContent className="p-4 text-sm text-destructive" role="alert">Cash-flow analysis could not be loaded. Daily Ledger figures above remain available.</CardContent></Card> : cashFlowSummary ? <>
@@ -152,7 +151,7 @@ export default function BusinessAnalysisPage() {
       </> : <Card><CardContent className="p-4 text-sm text-muted-foreground">No cash-flow or receivable records are available for {currency} in this business yet.</CardContent></Card>}
     </section>
 
- className="space-y-3">
+    <section aria-label="CRM retention analysis" className="space-y-3">
       <div><h2 className="flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5 text-primary" />Customer retention review</h2><p className="mt-1 text-sm text-muted-foreground">Full-history CRM cohorts based on completed payment transactions. Counts follow the selected UTC period.</p></div>
       {retention ? <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Metric label="New paying customers" value={String(retention.metrics.newPayingCustomers)} note="First completed payment falls within this period." icon={Users} />
