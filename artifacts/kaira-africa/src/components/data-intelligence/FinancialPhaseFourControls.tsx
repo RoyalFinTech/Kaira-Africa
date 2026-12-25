@@ -6,7 +6,7 @@ type Flag = { code: string; severity: string; count: number; threshold: string; 
 type Run = {
   id: string; methodVersion: string; createdAt: string;
   statusSnapshot: { byCurrency: Array<{ source: string; currency: string; status: string; record_count: string; total_minor: string; allocated_minor: string }> };
-  integritySnapshot: { riskFlags: Flag[] };
+  integritySnapshot: { riskFlags: Flag[]; sourceCoverage?: Array<{ source: string; recordCount: string; latestRecordAt: string | null }>; contentHash?: string; reportType?: string };
 };
 type SourceOption = { id: string; label: string };
 type ReviewCase = {
@@ -94,10 +94,10 @@ export function FinancialPhaseFourControls() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">Phase 4 · Risk and evidence</p>
-          <h2 id="phase-four-controls-heading" className="mt-1 text-xl font-bold">Risk indicators and audit snapshots</h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">Explainable rule-based prompts support investigation. They are not fraud findings. Saved runs preserve a point-in-time state.</p>
+          <h2 id="phase-four-controls-heading" className="mt-1 text-xl font-bold">Unified audit report</h2>
+          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">A business-scoped, immutable evidence pack covering financial matching, data quality, CRM, inventory, savings, investments, reviewer activity and prior report snapshots. Indicators are review prompts, not fraud findings.</p>
         </div>
-        <button type="button" disabled={busy} onClick={() => saveRun.mutate()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saveRun.isPending ? "Saving snapshot…" : "Save reconciliation snapshot"}</button>
+        <button type="button" disabled={busy} onClick={() => saveRun.mutate()} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saveRun.isPending ? "Generating audit report…" : "Generate unified audit report"}</button>
       </div>
       {(risk.error || saveRun.error) && <p role="alert" className="mt-3 text-sm text-destructive">{((risk.error || saveRun.error) as Error).message}</p>}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -112,12 +112,12 @@ export function FinancialPhaseFourControls() {
     </div>
 
     <div className="rounded-2xl border bg-card p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Saved reconciliation runs</h3><p className="text-sm text-muted-foreground">Immutable business-scoped snapshots with currency-separated totals and risk counts.</p></div><span className="text-xs text-muted-foreground">{runs.data?.runs.length ?? 0} recent</span></div>
-      {runs.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading saved runs…</p> : runs.isError ? <p role="alert" className="mt-3 text-sm text-destructive">{(runs.error as Error).message}</p> : !runs.data?.runs.length ? <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">No snapshots saved yet. Save a run to preserve the current reconciliation state.</p> : <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Saved unified audit reports</h3><p className="text-sm text-muted-foreground">Each report records currency-separated financial status, source record counts and latest activity timestamps, review indicators, methodology and a SHA-256 evidence hash.</p></div><span className="text-xs text-muted-foreground">{runs.data?.runs.length ?? 0} recent</span></div>
+      {runs.isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading saved runs…</p> : runs.isError ? <p role="alert" className="mt-3 text-sm text-destructive">{(runs.error as Error).message}</p> : !runs.data?.runs.length ? <p className="mt-3 rounded-lg bg-muted p-3 text-sm text-muted-foreground">No snapshots saved yet. Generate a report to preserve the current business-wide audit evidence.</p> : <div className="mt-3 space-y-2">
         {runs.data.runs.map(run => <details key={run.id} className="rounded-lg border p-3">
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm"><span className="font-medium">{new Date(run.createdAt).toLocaleString()}</span><span className="text-xs text-muted-foreground">{run.methodVersion} · {run.id.slice(0, 8)}</span></summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">{run.statusSnapshot.byCurrency.map((row, i) => <div key={i} className="rounded-md bg-muted/60 p-2 text-xs"><p className="font-semibold">{row.source} · {row.currency} · {row.status.replaceAll("_", " ")}</p><p>{row.record_count} records · total {row.total_minor} minor units · allocated {row.allocated_minor}</p></div>)}</div>
-          <div className="mt-3 space-y-1">{run.integritySnapshot.riskFlags.map(flag => <p key={flag.code} className="text-xs">{flag.severity.toUpperCase()} · {flag.code.replaceAll("_", " ")}: {flag.count}</p>)}</div>
+          <div className="mt-3 space-y-1">{run.integritySnapshot.riskFlags.map(flag => <p key={flag.code} className="text-xs">{flag.severity.toUpperCase()} · {flag.code.replaceAll("_", " ")}: {flag.count}</p>)}</div>\n          {run.integritySnapshot.sourceCoverage && <div className="mt-3"><p className="mb-2 text-xs font-semibold">Source coverage at generation</p><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{run.integritySnapshot.sourceCoverage.map(source => <div key={source.source} className="rounded-md border p-2 text-xs"><p className="font-semibold">{source.source.replaceAll("_", " ")}</p><p>{Number(source.recordCount).toLocaleString()} records</p><p className="text-muted-foreground">Latest: {source.latestRecordAt ? new Date(source.latestRecordAt).toLocaleString() : "No records"}</p></div>)}</div></div>}\n          {run.integritySnapshot.contentHash && <p className="mt-3 break-all rounded-md bg-muted p-2 font-mono text-[10px]">SHA-256 · {run.integritySnapshot.contentHash}</p>}
         </details>)}
       </div>}
     </div>
