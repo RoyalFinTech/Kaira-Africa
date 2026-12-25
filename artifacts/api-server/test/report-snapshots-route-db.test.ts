@@ -135,6 +135,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.equal(ledgerSnapshotResponse.status, 200);
   const ledgerSnapshot = await ledgerSnapshotResponse.json() as {
     reportType: string;
+    contentHash: string;
     sourceWatermarks: Record<string, unknown>;
     payload: { metrics: Record<string, number>; tables: Array<{ name: string; rows: unknown[][] }> };
   };
@@ -166,7 +167,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const ledgerPdf = await request(`/api/reports/${ledgerReport.id}/export/pdf`, owner.token, "POST");
   assert.equal(ledgerPdf.status, 200);
   assert.equal(ledgerPdf.headers.get("x-report-currency"), "ALL");
-  assert.equal(ledgerPdf.headers.get("x-report-snapshot-hash"), ledgerSnapshotResponse.headers.get("x-report-snapshot-hash"));
+  assert.equal(ledgerPdf.headers.get("x-report-snapshot-hash"), ledgerSnapshot.contentHash);
   assert.equal((await ledgerPdf.arrayBuffer()).byteLength > 100, true);
   const ledgerXlsx = await request(`/api/reports/${ledgerReport.id}/export/xlsx`, owner.token, "POST");
   assert.equal(ledgerXlsx.status, 200);
