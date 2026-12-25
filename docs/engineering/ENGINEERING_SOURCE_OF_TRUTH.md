@@ -989,3 +989,13 @@ The Business Analysis ledger filter must expose the same ISO currency coverage a
 - Phase 5 remains ACTIVE. Phase 6 remains final integrated QA and user acceptance. Signed-in owner/admin UI acceptance for audit generation/export remains outstanding.
 
 PR #341 CI correction: the first exact-head typechecks caught Express route params typed as `string | string[]` and the existing export-history filters type lacking the audit-run metadata keys. The route now normalizes/validates the run ID, and the existing typed JSON filters now explicitly allow `auditRunId`, `scope`, and nullable `contentHash`. Re-run exact-head CI is required; the earlier failed run is not treated as passing.
+
+
+## 25 December 2026 — PR #341 release and Phase 5 continuation
+
+- PR #341 merged as `18b9e8d89e4087542a67c375090ef1c8cf96f076`. Both Render services are LIVE on the exact SHA: frontend `dep-dcnb0sbbc2fs73f2m5rg`; API `dep-dcnb0sbbc2fs73f2m5ig`.
+- Post-merge Backend CI `51826473263`, live API access-control smoke `51826473249`, and live branding browser smoke `51826473304` passed.
+- PR #341 adds private owner/admin PDF/XLSX downloads generated solely from saved immutable unified audit snapshots; successful export events are written to append-only `report_export_events`. No new migration was required.
+- The audit evidence snapshot contains per-source counts and latest activity timestamps. Interpret them as observed source coverage/activity at snapshot time, not proof of external synchronization, data completeness, correctness or successful reconciliation. Freshness classifications require explicit per-source thresholds and policy; do not invent a universal threshold.
+- The Learning Centre currently contains written business-analysis, audit/reconciliation, statistical-analysis, multi-currency, saved-report-snapshot and PDF/Excel export lessons. Video content is explicitly planned, not shipped. Authenticated route/navigation/search and content acceptance remain open.
+- Next Phase 5 slice: improve the audit evidence UI's source provenance/freshness explanations without changing the underlying immutable snapshot or implying synchronization. Then complete Learning Centre acceptance/content review. Phase 5 remains active; Phase 6 remains final integrated QA and user acceptance.
