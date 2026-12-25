@@ -33,8 +33,8 @@ export default function AiReportsPage() {
     {insights.length > 0 && (
       <div className="rounded-xl border p-4 text-sm text-muted-foreground">
         {insights[0]?.payload?.source === "openai"
-          ? "Model-generated summaries are enabled. Only aggregate revenue, customer counts, transaction totals and inventory totals are sent for narrative generation."
-          : "Rule-based insights are active. To enable model-generated report narratives, configure OPENAI_API_KEY and OPENAI_MODEL in the API service environment. No customer names, emails, phone numbers or individual transaction records are sent to the model."}
+          ? "Model-generated summaries are enabled. Only aggregate metrics are sent; GMD dashboard values and Daily Ledger/inventory currency partitions remain distinct."
+          : "Rule-based insights are active. To enable model-generated narratives, configure OPENAI_API_KEY and OPENAI_MODEL in the API service environment. Only aggregate metrics are used, and currency-specific Daily Ledger/inventory totals are kept separate. No customer names, emails, phone numbers or individual transaction records are sent to the model."}
       </div>
     )}
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
