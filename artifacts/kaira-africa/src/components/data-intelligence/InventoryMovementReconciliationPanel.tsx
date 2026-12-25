@@ -101,7 +101,7 @@ export function InventoryMovementReconciliationPanel() {
                   return <div key={row.ledgerEntryId} className="space-y-3 rounded-lg border p-3">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div><p className="font-medium">{row.productName} · {row.sku}</p><p className="text-sm text-muted-foreground">{row.description}</p><p className="text-xs text-muted-foreground">{row.recordedDate} · Quantity {row.quantity ?? "not recorded"} · {row.currency}</p></div>
-                      <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">Unlinked · review required</span>
+                      <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">{candidates.length > 1 ? "Ambiguous · review required" : "Unmatched · review required"}</span>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
                       <select aria-label={`Inventory movement for ${row.productName}`} className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm" value={selected[row.ledgerEntryId] ?? ""} onChange={event => setSelected(current => ({ ...current, [row.ledgerEntryId]: event.target.value }))}>
@@ -121,7 +121,14 @@ export function InventoryMovementReconciliationPanel() {
                 <Button size="sm" variant="outline" disabled={unlink.isPending || reason.trim().length < 3} onClick={() => submitUnlink(row.movementId!)}>Reverse link</Button>
               </div>)}
             </div>
-            {report.data.unlinkedSaleMovements.length > 0 && <p className="text-xs text-muted-foreground">There are {report.data.unlinkedSaleMovements.length} unlinked sale movements in the latest 200 records. They remain unchanged until an owner/admin reviews the evidence.</p>}
+            {report.data.unlinkedSaleMovements.length > 0 && <div className="space-y-2">
+              <h3 className="font-semibold">Unlinked inventory sale movements</h3>
+              {report.data.unlinkedSaleMovements.slice(0, 20).map(m => <div key={m.movementId} className="rounded-lg border p-3">
+                <p className="text-sm font-medium">{m.productName} · {m.sku}</p>
+                <p className="text-xs text-muted-foreground">{Math.abs(m.quantityDelta)} units · {new Date(m.createdAt).toLocaleString()} · {m.reason || "No movement note"}</p>
+              </div>)}
+              <p className="text-xs text-muted-foreground">Showing up to 20 of the latest {report.data.unlinkedSaleMovements.length} unlinked sale movements. They remain unchanged until an owner/admin reviews the evidence.</p>
+            </div>}
             <p className="text-xs leading-5 text-muted-foreground">{report.data.note}</p>
           </>}
           {(message || link.isError || unlink.isError) && <p role="status" className="text-sm text-muted-foreground">{message || (link.error as Error | null)?.message || (unlink.error as Error | null)?.message}</p>}
