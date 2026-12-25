@@ -458,8 +458,8 @@ export interface ReportRequest {
   period: string;
   startDate?: string;
   endDate?: string;
-}
   currency?: string;
+}
 
 export type ListTeamMembersParams = {
 search?: string;
