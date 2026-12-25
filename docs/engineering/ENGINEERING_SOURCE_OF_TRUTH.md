@@ -929,3 +929,8 @@ The initial mobile Business Analysis Centre is only the first read-only operatio
 5. **Synchronization and provenance:** display per-source last-successful-fetch/sync timestamps, source errors, record counts, freshness and coverage. Do not label on-demand API reads as background sync. If background sync is later added, use idempotent jobs, cursor/watermark tracking, retry visibility and tenant-scoped permissions.
 
 Implementation order: (a) inspect and test source schemas/joins and authorization; (b) CRM retention; (c) ledger cash-flow actuals and explainable forecast; (d) transaction/inventory matching in review-only mode; (e) unified immutable audit snapshots and source-backed exports; (f) integrated mobile/desktop acceptance. Each slice needs tests for tenant isolation, role access, currency separation, date boundaries, null/ambiguous links, immutable audit history and source failure states. Phase 5 remains ACTIVE until these product capabilities and their evidence are implemented and reviewed; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Multi-currency Business Analysis
+
+The Business Analysis ledger filter must expose the same ISO currency coverage as `artifacts/api-server/src/lib/currencies.ts` (`SUPPORTED_CURRENCY_CODES`), ordered with African currencies first. Currency labels should show the ISO code and localized display name. Ledger amounts, cash-flow actuals and forecasts remain separated by currency unless an explicit dated FX conversion is selected and its rate/source is disclosed. Minor-unit precision is currency-specific and must come from the supported registry rules; do not assume every currency has two decimal places.
