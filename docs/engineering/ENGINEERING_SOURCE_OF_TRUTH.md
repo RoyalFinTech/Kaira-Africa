@@ -999,3 +999,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - The audit evidence snapshot contains per-source counts and latest activity timestamps. Interpret them as observed source coverage/activity at snapshot time, not proof of external synchronization, data completeness, correctness or successful reconciliation. Freshness classifications require explicit per-source thresholds and policy; do not invent a universal threshold.
 - The Learning Centre currently contains written business-analysis, audit/reconciliation, statistical-analysis, multi-currency, saved-report-snapshot and PDF/Excel export lessons. Video content is explicitly planned, not shipped. Authenticated route/navigation/search and content acceptance remain open.
 - Next Phase 5 slice: improve the audit evidence UI's source provenance/freshness explanations without changing the underlying immutable snapshot or implying synchronization. Then complete Learning Centre acceptance/content review. Phase 5 remains active; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Source provenance and freshness interpretation — 25 December 2026
+
+- Saved audit UI labels coverage as observed at snapshot time and displays the snapshot capture time separately from each source's latest recorded activity timestamp.
+- It explains that counts represent records visible to authenticated business-scoped source queries; a latest activity timestamp is source metadata, not a synchronization status.
+- PDF/XLSX exports carry the same interpretation in the report summary and source-coverage column labels. Recommendations ask reviewers to compare observed activity with expected cadence without assigning an automatic stale/fresh classification.
+- No snapshot schema, source record, hash input, matching rule or financial calculation changes. The UI and export are explanatory only. The PostgreSQL-backed PDF acceptance test checks that the PDF includes the synchronization limitation.
+- Phase 5 remains ACTIVE. Next work is Learning Centre signed-in route/navigation/search acceptance and lesson accuracy review, followed by final integrated Phase 5 verification. Phase 6 remains gated.
