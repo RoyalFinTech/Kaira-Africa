@@ -110,6 +110,31 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.doesNotMatch(JSON.stringify(snapshot.payload), /email|phone|firstName|lastName/i);
 
 
+  const previousApiKey = process.env.OPENAI_API_KEY;
+  const previousModel = process.env.OPENAI_MODEL;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_MODEL;
+  try {
+    const explanationResponse = await request(`/api/reports/${report.id}/explanation`, owner.token, "POST");
+    assert.equal(explanationResponse.status, 200);
+    const explanation = await explanationResponse.json() as {
+      provider: string;
+      snapshotHash: string;
+      explanation: { observations: string[]; interpretations: string[]; recommendedActions: string[]; limitations: string[] };
+    };
+    assert.equal(explanation.provider, "deterministic");
+    assert.equal(explanation.snapshotHash, snapshot.contentHash);
+    assert.ok(explanation.explanation.observations.length > 0);
+    assert.ok(explanation.explanation.limitations.length > 0);
+    assert.equal(explanationResponse.headers.get("cache-control"), "private, no-store");
+  } finally {
+    if (previousApiKey !== undefined) process.env.OPENAI_API_KEY = previousApiKey;
+    if (previousModel !== undefined) process.env.OPENAI_MODEL = previousModel;
+  }
+  const deniedExplanation = await request(`/api/reports/${report.id}/explanation`, outsider.token, "POST");
+  assert.equal(deniedExplanation.status, 404);
+  await deniedExplanation.body?.cancel();
+
   const pdfExport = await request(`/api/reports/${report.id}/export/pdf`, owner.token, "POST");
   assert.equal(pdfExport.status, 200);
   assert.equal(pdfExport.headers.get("content-type"), "application/pdf");

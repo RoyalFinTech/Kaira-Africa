@@ -947,3 +947,11 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Existing GMD-only revenue and transaction-volume dashboard metrics are explicitly labelled as GMD-only. Model instructions and the AI Reports UI now explain the currency boundary; no unlike currencies are added, converted or relabelled. No source records or balances are modified.
 - Added formatter tests for GMD/NGN/SLE, XOF/JPY, TND/BHD, large integers, negative values and invalid input. Exact-head Work Management and Backend CI, PostgreSQL acceptance and production Docker build remain pending. Do not merge or deploy before required CI passes.
 - This hardens the existing AI Reports & Insights feature; it does not yet deliver snapshot-grounded AI explanations inside the Reports catalogue. Phase 5 remains ACTIVE and Phase 6 remains gated.
+
+
+## Evidence-grounded AI explanations — implementation slice in progress
+
+- The Reports detail view requests an explanation using the authenticated report ID. The API resolves the saved immutable snapshot using the session business ID and never accepts client-supplied metrics or business IDs.
+- Explanation input is an allowlisted, bounded projection of aggregate snapshot metrics/tables, filters, method version, source coverage and watermarks. The endpoint rejects snapshots not marked complete, aggregate-only and personal-data-free. It never queries live source tables and does not modify the snapshot.
+- When OpenAI is configured, the model receives only that approved aggregate projection and must return separate observations, interpretations, suggested actions and limitations. Invalid or unavailable model output falls back to deterministic evidence-based wording. The response carries the exact snapshot SHA-256 hash and private/no-store caching.
+- PostgreSQL acceptance is extended for deterministic fallback, exact snapshot-hash binding and cross-business denial. This slice is not yet merged or deployed; exact-head CI and production verification remain required. Phase 5 remains ACTIVE; Phase 6 remains gated.

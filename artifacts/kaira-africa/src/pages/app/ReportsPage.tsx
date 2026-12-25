@@ -23,6 +23,12 @@ type SnapshotTable = {
   columns: string[];
   rows: Array<Array<string | number | null>>;
 };
+type SnapshotExplanation = {
+  provider: 'openai' | 'deterministic';
+  snapshotHash: string;
+  explanation: { observations: string[]; interpretations: string[]; recommendedActions: string[]; limitations: string[] };
+};
+
 type ReportSnapshot = {
   id: string;
   reportId: string;
@@ -93,6 +99,22 @@ function SnapshotDetails({ snapshot, loading, error }: {
   loading: boolean;
   error: Error | null;
 }) {
+  const [explanation, setExplanation] = useState<SnapshotExplanation | null>(null);
+  const [explanationLoading, setExplanationLoading] = useState(false);
+  const [explanationError, setExplanationError] = useState<string | null>(null);
+  const explainSnapshot = async () => {
+    if (!snapshot) return;
+    setExplanationLoading(true);
+    setExplanationError(null);
+    try {
+      const result = await apiRequestJson<SnapshotExplanation>('/reports/' + snapshot.reportId + '/explanation', { method: 'POST' });
+      setExplanation(result);
+    } catch (cause) {
+      setExplanationError(cause instanceof Error ? cause.message : 'Could not explain this snapshot.');
+    } finally {
+      setExplanationLoading(false);
+    }
+  };
   if (loading) {
     return <div className="rounded-xl border bg-muted/20 p-4 text-sm text-muted-foreground" role="status">Loading the saved report snapshot…</div>;
   }
@@ -191,7 +213,34 @@ function SnapshotDetails({ snapshot, loading, error }: {
           ))}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">This view inspects the saved aggregate snapshot. It does not expose customer or transaction-level records, and it does not yet provide chart-series or record-level drill-down.</p>
+      <div className="space-y-3 border-t pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-semibold">AI explanation</h4>
+            <p className="text-xs text-muted-foreground">Generated from this immutable aggregate snapshot, not live business records.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => void explainSnapshot()} disabled={explanationLoading} className="gap-2">
+            <ShieldCheck className="h-3.5 w-3.5" /> {explanationLoading ? 'Explaining…' : explanation ? 'Regenerate explanation' : 'Explain this snapshot'}
+          </Button>
+        </div>
+        {explanationError && <p className="text-xs text-destructive" role="alert">{explanationError}</p>}
+        {explanation && <div className="space-y-3 rounded-lg border bg-background p-3">
+          <Badge variant="outline">{explanation.provider === 'openai' ? 'AI-generated' : 'Evidence-based fallback'}</Badge>
+          {[
+            { title: 'Observed facts', items: explanation.explanation.observations },
+            { title: 'Interpretation', items: explanation.explanation.interpretations },
+            { title: 'Suggested actions', items: explanation.explanation.recommendedActions },
+            { title: 'Limitations', items: explanation.explanation.limitations },
+          ].map(section => <div key={section.title}>
+            <p className="mb-1 text-xs font-semibold">{section.title}</p>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+              {section.items.map((item, index) => <li key={index}>{item}</li>)}
+            </ul>
+          </div>)}
+          <p className="break-all text-[10px] text-muted-foreground">Evidence hash: {explanation.snapshotHash}</p>
+        </div>}
+      </div>
+      <p className="text-xs text-muted-foreground">This view inspects the saved aggregate snapshot. It does not expose customer or transaction-level records, and it does not provide chart-series or record-level drill-down.</p>
     </section>
   );
 }
