@@ -191,6 +191,189 @@ router.post(
   },
 );
 
+
+const inventoryLinkBodySchema = z.object({
+  ledgerEntryId: uuidSchema,
+  movementId: uuidSchema,
+  reason: reasonSchema,
+});
+const inventoryUnlinkBodySchema = z.object({ reason: reasonSchema });
+
+/** Review-only stock linkage. No quantity or financial source values are changed. */
+router.get(
+  "/audit-reconciliation/inventory-movements",
+  requireUser,
+  requireRole("owner", "admin"),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    const [summary, ledgerSales, unlinkedMovements] = await Promise.all([
+      pool.query(
+        `SELECT
+           count(*) FILTER (WHERE m.id IS NOT NULL)::int AS "linkedSales",
+           count(*) FILTER (WHERE m.id IS NULL)::int AS "unlinkedLedgerSales",
+           (SELECT count(*)::int FROM inventory_movements im
+             WHERE im.business_id = $1 AND im.type = 'sale' AND im.daily_ledger_entry_id IS NULL) AS "unlinkedSaleMovements"
+         FROM daily_ledger_entries d
+         LEFT JOIN inventory_movements m
+           ON m.business_id = d.business_id AND m.daily_ledger_entry_id = d.id
+        WHERE d.business_id = $1 AND d.entry_type = 'sale' AND d.product_id IS NOT NULL`,
+        [businessId],
+      ),
+      pool.query(
+        `SELECT d.id AS "ledgerEntryId", d.description, d.recorded_date AS "recordedDate",
+                d.created_at AS "createdAt", d.product_id AS "productId",
+                p.name AS "productName", p.sku, d.quantity, d.currency,
+                d.amount_minor::text AS "amountMinor",
+                m.id AS "movementId", m.quantity_delta AS "quantityDelta",
+                m.type AS "movementType", m.created_at AS "movementCreatedAt",
+                CASE WHEN m.id IS NULL THEN 'unlinked'
+                     WHEN m.product_id <> d.product_id OR m.quantity_delta <> -d.quantity OR m.type <> 'sale'
+                       THEN 'exception'
+                     ELSE 'linked' END AS status
+           FROM daily_ledger_entries d
+           JOIN inventory_products p ON p.id = d.product_id AND p.business_id = d.business_id
+           LEFT JOIN inventory_movements m
+             ON m.business_id = d.business_id AND m.daily_ledger_entry_id = d.id
+          WHERE d.business_id = $1 AND d.entry_type = 'sale' AND d.product_id IS NOT NULL
+          ORDER BY d.created_at DESC LIMIT 200`,
+        [businessId],
+      ),
+      pool.query(
+        `SELECT m.id AS "movementId", m.product_id AS "productId", p.name AS "productName",
+                p.sku, m.quantity_delta AS "quantityDelta", m.reason,
+                m.created_at AS "createdAt"
+           FROM inventory_movements m
+           JOIN inventory_products p ON p.id = m.product_id AND p.business_id = m.business_id
+          WHERE m.business_id = $1 AND m.type = 'sale' AND m.daily_ledger_entry_id IS NULL
+          ORDER BY m.created_at DESC LIMIT 200`,
+        [businessId],
+      ),
+    ]);
+    res.json({
+      summary: summary.rows[0],
+      ledgerSales: ledgerSales.rows,
+      unlinkedSaleMovements: unlinkedMovements.rows,
+      limit: 200,
+      note: "Legacy records are not auto-matched. Link only after reviewing product, quantity, timing and source evidence. Matching never changes stock or financial amounts.",
+    });
+  },
+);
+
+router.post(
+  "/audit-reconciliation/inventory-movements/link",
+  requireUser,
+  requireRole("owner", "admin"),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    const parsed = inventoryLinkBodySchema.safeParse(req.body);
+    if (!parsed.success) return sendValidationError(res, "Provide valid ledgerEntryId, movementId and a review reason.");
+    const { ledgerEntryId, movementId, reason } = parsed.data;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const ledgerResult = await client.query(
+        `SELECT id, product_id, quantity, currency, entry_type
+           FROM daily_ledger_entries WHERE business_id = $1 AND id = $2 FOR UPDATE`,
+        [businessId, ledgerEntryId],
+      );
+      const movementResult = await client.query(
+        `SELECT id, product_id, quantity_delta, type, daily_ledger_entry_id
+           FROM inventory_movements WHERE business_id = $1 AND id = $2 FOR UPDATE`,
+        [businessId, movementId],
+      );
+      if (!ledgerResult.rowCount || !movementResult.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "The ledger sale or inventory movement was not found in this business." });
+      }
+      const ledger = ledgerResult.rows[0] as { id: string; product_id: string; quantity: number | null; currency: string; entry_type: string };
+      const movement = movementResult.rows[0] as { id: string; product_id: string; quantity_delta: number; type: string; daily_ledger_entry_id: string | null };
+      if (ledger.entry_type !== "sale" || !ledger.product_id || !ledger.quantity ||
+          movement.type !== "sale" || movement.product_id !== ledger.product_id ||
+          movement.quantity_delta !== -ledger.quantity) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "The product and exact quantity evidence do not agree. No link was created." });
+      }
+      if (movement.daily_ledger_entry_id) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "This inventory movement is already linked to another ledger sale." });
+      }
+      const [product] = (await client.query(
+        "SELECT currency FROM inventory_products WHERE business_id = $1 AND id = $2",
+        [businessId, ledger.product_id],
+      )).rows as Array<{ currency: string }>;
+      if (!product || product.currency !== ledger.currency) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "The inventory product and ledger sale currencies do not agree." });
+      }
+      await client.query(
+        "UPDATE inventory_movements SET daily_ledger_entry_id = $3 WHERE business_id = $1 AND id = $2 AND daily_ledger_entry_id IS NULL",
+        [businessId, movementId, ledgerEntryId],
+      );
+      const after = { ledgerEntryId, movementId, productId: ledger.product_id, quantity: ledger.quantity, currency: ledger.currency };
+      await client.query(
+        `INSERT INTO financial_audit_events
+           (business_id, actor_user_id, event_type, entity_type, entity_id, reason, before_state, after_state)
+         VALUES ($1, $2, 'inventory_movement_link_created', 'inventory_movement_link', $3, $4, $5::jsonb, $6::jsonb)`,
+        [businessId, req.user!.id, movementId, reason, JSON.stringify({ dailyLedgerEntryId: null }), JSON.stringify(after)],
+      );
+      await client.query("COMMIT");
+      return res.status(201).json({ link: after, status: "explicitly_linked", inventoryQuantityChanged: false, financialRecordsChanged: false });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      if ((error as { code?: string }).code === "23505") return res.status(409).json({ error: "This ledger sale or inventory movement is already linked." });
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+);
+
+router.post(
+  "/audit-reconciliation/inventory-movements/:movementId/unlink",
+  requireUser,
+  requireRole("owner", "admin"),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    if (!uuidSchema.safeParse(req.params.movementId).success) return sendValidationError(res, "A valid movement ID is required.");
+    const parsed = inventoryUnlinkBodySchema.safeParse(req.body);
+    if (!parsed.success) return sendValidationError(res, "A reversal reason of 3 to 1000 characters is required.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const found = await client.query(
+        `SELECT id, daily_ledger_entry_id AS "ledgerEntryId", product_id AS "productId",
+                quantity_delta AS "quantityDelta", type
+           FROM inventory_movements
+          WHERE business_id = $1 AND id = $2 AND daily_ledger_entry_id IS NOT NULL
+          FOR UPDATE`,
+        [businessId, req.params.movementId],
+      );
+      if (!found.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({ error: "An active inventory link was not found in this business." });
+      }
+      const before = found.rows[0];
+      await client.query(
+        "UPDATE inventory_movements SET daily_ledger_entry_id = NULL WHERE business_id = $1 AND id = $2",
+        [businessId, req.params.movementId],
+      );
+      await client.query(
+        `INSERT INTO financial_audit_events
+           (business_id, actor_user_id, event_type, entity_type, entity_id, reason, before_state, after_state)
+         VALUES ($1, $2, 'inventory_movement_link_reversed', 'inventory_movement_link', $3, $4, $5::jsonb, $6::jsonb)`,
+        [businessId, req.user!.id, req.params.movementId, parsed.data.reason, JSON.stringify(before), JSON.stringify({ ...before, ledgerEntryId: null })],
+      );
+      await client.query("COMMIT");
+      return res.json({ movementId: req.params.movementId, status: "link_reversed", inventoryQuantityChanged: false, financialRecordsChanged: false });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+);
+
 router.get(
   "/audit-reconciliation/audit-events",
   requireUser,

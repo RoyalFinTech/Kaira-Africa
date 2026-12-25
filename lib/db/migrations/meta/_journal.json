@@ -267,6 +267,13 @@
       "when": 1798156200000,
       "tag": "0037_immutable_report_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798191000000,
+      "tag": "0038_inventory_daily_ledger_links",
+      "breakpoints": true
     }
   ]
 }
