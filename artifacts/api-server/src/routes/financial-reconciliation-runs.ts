@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import type { PoolClient } from "pg";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
@@ -109,6 +110,33 @@ async function buildSnapshot(client: PoolClient, businessId: string) {
   };
 }
 
+async function collectSourceCoverage(client: PoolClient, businessId: string) {
+  const result = await client.query(
+    `SELECT source, record_count AS "recordCount", latest_record_at AS "latestRecordAt"
+       FROM (
+         SELECT 'transactions'::text source, COUNT(*)::text record_count, MAX(created_at)::text latest_record_at FROM transactions WHERE business_id=$1
+         UNION ALL SELECT 'daily_ledger', COUNT(*)::text, MAX(created_at)::text FROM daily_ledger_entries WHERE business_id=$1
+         UNION ALL SELECT 'customers', COUNT(*)::text, MAX(created_at)::text FROM customers WHERE business_id=$1
+         UNION ALL SELECT 'inventory_products', COUNT(*)::text, MAX(created_at)::text FROM inventory_products WHERE business_id=$1
+         UNION ALL SELECT 'inventory_movements', COUNT(*)::text, MAX(created_at)::text FROM inventory_movements WHERE business_id=$1
+         UNION ALL SELECT 'savings_goals', COUNT(*)::text, MAX(created_at)::text FROM savings_goals WHERE business_id=$1
+         UNION ALL SELECT 'savings_entries', COUNT(*)::text, MAX(created_at)::text FROM savings_entries WHERE business_id=$1
+         UNION ALL SELECT 'investment_plans', COUNT(*)::text, MAX(created_at)::text FROM investment_plans WHERE business_id=$1
+         UNION ALL SELECT 'investment_daily_records', COUNT(*)::text, MAX(created_at)::text FROM investment_daily_records WHERE business_id=$1
+         UNION ALL SELECT 'financial_reconciliation_links', COUNT(*)::text, MAX(created_at)::text FROM financial_reconciliation_links WHERE business_id=$1
+         UNION ALL SELECT 'financial_duplicate_reviews', COUNT(*)::text, MAX(reviewed_at)::text FROM financial_duplicate_reviews WHERE business_id=$1
+         UNION ALL SELECT 'financial_review_cases', COUNT(*)::text, MAX(created_at)::text FROM financial_review_cases WHERE business_id=$1
+         UNION ALL SELECT 'financial_review_case_comments', COUNT(*)::text, MAX(created_at)::text FROM financial_review_case_comments WHERE business_id=$1
+         UNION ALL SELECT 'financial_audit_events', COUNT(*)::text, MAX(created_at)::text FROM financial_audit_events WHERE business_id=$1
+         UNION ALL SELECT 'financial_reconciliation_runs', COUNT(*)::text, MAX(created_at)::text FROM financial_reconciliation_runs WHERE business_id=$1
+         UNION ALL SELECT 'report_snapshots', COUNT(*)::text, MAX(created_at)::text FROM report_snapshots WHERE business_id=$1
+       ) coverage
+      ORDER BY source`,
+    [businessId],
+  );
+  return result.rows as Array<{ source: string; recordCount: string; latestRecordAt: string | null }>;
+}
+
 router.get(
   "/audit-reconciliation/runs",
   requireUser,
@@ -140,6 +168,18 @@ router.post(
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
       const snapshot = await buildSnapshot(client, businessId);
+      const sourceCoverage = await collectSourceCoverage(client, businessId);
+      const canonicalEvidence = {
+        reportType: "unified_operational_audit",
+        businessScoped: true,
+        methodVersion: snapshot.methodVersion,
+        generatedAt: snapshot.generatedAt,
+        statusByCurrency: snapshot.statusByCurrency,
+        riskFlags: snapshot.riskFlags,
+        safeguards: snapshot.safeguards,
+        sourceCoverage,
+      };
+      const contentHash = createHash("sha256").update(JSON.stringify(canonicalEvidence)).digest("hex");
       const statusSnapshot = {
         methodVersion: snapshot.methodVersion,
         generatedAt: snapshot.generatedAt,
@@ -149,6 +189,15 @@ router.post(
         generatedAt: snapshot.generatedAt,
         riskFlags: snapshot.riskFlags,
         safeguards: snapshot.safeguards,
+        reportType: "unified_operational_audit",
+        sourceCoverage,
+        contentHash,
+        provenance: {
+          scope: "authenticated_business",
+          range: "all currently retained source records",
+          currencyPolicy: "separate ISO currency groups; no FX conversion",
+          sourceRecordsModified: false,
+        },
       };
       const inserted = await client.query(
         `INSERT INTO financial_reconciliation_runs
@@ -165,10 +214,10 @@ router.post(
         `INSERT INTO financial_audit_events
            (business_id, actor_user_id, event_type, entity_type, entity_id, reason, before_state, after_state)
          VALUES ($1,$2,'reconciliation_run_created','reconciliation_run',$3,$4,NULL,$5::jsonb)`,
-        [businessId, req.user!.id, run.id, "Created immutable reconciliation and risk-indicator snapshot", JSON.stringify(run)],
+        [businessId, req.user!.id, run.id, "Created immutable unified operational audit report snapshot", JSON.stringify(run)],
       );
       await client.query("COMMIT");
-      return res.status(201).json({ run, snapshot, sourceRecordsModified: false });
+      return res.status(201).json({ run, snapshot: { ...snapshot, reportType: "unified_operational_audit", sourceCoverage, contentHash }, sourceRecordsModified: false });
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;

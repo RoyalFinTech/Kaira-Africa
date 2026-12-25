@@ -109,10 +109,17 @@ test("reconciliation snapshots and risk indicators are immutable and tenant-scop
 
   const created = await request("runs", owner.token, "POST");
   assert.equal(created.status, 201);
-  const createdBody = await created.json() as { run: { id: string; statusSnapshot: { byCurrency: Array<{ currency: string }> }; integritySnapshot: { riskFlags: Array<{ code: string; count: number }> } }; sourceRecordsModified: boolean };
+  const createdBody = await created.json() as { run: { id: string; statusSnapshot: { byCurrency: Array<{ currency: string }> }; integritySnapshot: { riskFlags: Array<{ code: string; count: number }>; sourceCoverage: Array<{ source: string; recordCount: string }>; contentHash: string; reportType: string } }; sourceRecordsModified: boolean };
   assert.equal(createdBody.sourceRecordsModified, false);
   assert.ok(createdBody.run.statusSnapshot.byCurrency.every(row => row.currency === "GMD"));
   assert.equal(createdBody.run.integritySnapshot.riskFlags.find(flag => flag.code === "invalid_source_fields")?.count, 1);
+  assert.equal(createdBody.run.integritySnapshot.reportType, "unified_operational_audit");
+  assert.match(createdBody.run.integritySnapshot.contentHash, /^[a-f0-9]{64}$/);
+  const coverage = createdBody.run.integritySnapshot.sourceCoverage;
+  assert.ok(coverage.some(source => source.source === "transactions" && source.recordCount === "2"));
+  assert.ok(coverage.some(source => source.source === "daily_ledger" && source.recordCount === "1"));
+  assert.ok(coverage.some(source => source.source === "customers"));
+  assert.ok(!JSON.stringify(createdBody.run.integritySnapshot).includes("CI-OUTSIDE"));
 
   const ownerRuns = await request("runs", owner.token);
   const ownerBody = await ownerRuns.json() as { runs: Array<{ id: string }> };
