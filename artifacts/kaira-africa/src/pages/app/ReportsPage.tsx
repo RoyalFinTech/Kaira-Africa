@@ -155,6 +155,7 @@ function SnapshotDetails({ snapshot, loading, error }: {
       <div className="space-y-1">
         <p className="text-xs font-semibold text-muted-foreground">Reporting window (UTC boundaries)</p>
         <p className="text-xs break-all">{snapshot.filters?.startInclusive ?? 'Not recorded'} → {snapshot.filters?.endExclusive ?? 'Not recorded'} <span className="text-muted-foreground">({snapshot.filters?.rangeSemantics ?? 'range semantics not recorded'})</span></p>
+        <p className="text-xs text-muted-foreground">Currency filter: {snapshot.filters?.currency ?? 'ALL (not recorded)'}</p>
       </div>
 
       {metrics.length > 0 && (
@@ -252,6 +253,7 @@ export default function ReportsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [currency, setCurrency] = useState('ALL');
+  const currencyValid = /^(ALL|[A-Z]{3})$/.test(currency);
 
   const snapshotQuery = useQuery({
     queryKey: ['report-snapshot-detail', expandedReportId],
@@ -344,7 +346,7 @@ export default function ReportsPage() {
                             {report?.generatedAt ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}` : 'Not yet generated'}
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate))} className="gap-2 text-xs">
+                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
                             <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
