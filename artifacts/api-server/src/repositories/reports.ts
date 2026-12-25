@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { dailyLedgerEntries } from "@workspace/db";
 import { and, count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
 import {
   db, reports, reportSnapshots, transactions, customers, activityLogs, type Report,
@@ -6,7 +7,7 @@ import {
 
 const REPORT_LABELS: Record<string, string> = {
   revenue: "Revenue Report", transaction: "Transaction Report",
-  customer: "Customer Report", activity: "Activity Report",
+  customer: "Customer Report", activity: "Activity Report", daily_ledger: "Daily Ledger Report",
 };
 const METHOD_VERSION = "reports.aggregate.v1";
 const MINIMUM_PRIVACY_CELL = 5;
@@ -132,6 +133,58 @@ export async function generateReport(
         privacy: { minimumCellSize: MINIMUM_PRIVACY_CELL, suppressedCustomerCount: suppressedSmallCells },
       };
       description = `${totals.customerCount} new customers in the selected period; small country groups are suppressed.`;
+    } else if (input.type === "daily_ledger") {
+      sourceTables.push("daily_ledger_entries");
+      const startDate = range.start.toISOString().slice(0, 10);
+      const endDateExclusive = range.end.toISOString().slice(0, 10);
+      const currencyFilter = input.currency && input.currency !== "ALL"
+        ? [eq(dailyLedgerEntries.currency, input.currency)] : [];
+      const cashRows = await tx.select({
+        currency: dailyLedgerEntries.currency,
+        entryType: dailyLedgerEntries.entryType,
+        status: dailyLedgerEntries.status,
+        amountMinor: sql<string>`coalesce(sum(${dailyLedgerEntries.amountMinor}), 0)::text`,
+        recordCount: count(),
+      }).from(dailyLedgerEntries).where(and(
+        eq(dailyLedgerEntries.businessId, businessId),
+        gte(dailyLedgerEntries.recordedDate, startDate),
+        lt(dailyLedgerEntries.recordedDate, endDateExclusive),
+        sql`${dailyLedgerEntries.entryType} <> 'debt'`,
+        ...currencyFilter,
+      )).groupBy(dailyLedgerEntries.currency, dailyLedgerEntries.entryType, dailyLedgerEntries.status)
+        .orderBy(dailyLedgerEntries.currency, dailyLedgerEntries.entryType, dailyLedgerEntries.status);
+      const receivableRows = await tx.select({
+        currency: dailyLedgerEntries.currency,
+        status: dailyLedgerEntries.status,
+        amountMinor: sql<string>`coalesce(sum(${dailyLedgerEntries.amountMinor}), 0)::text`,
+        recordCount: count(),
+      }).from(dailyLedgerEntries).where(and(
+        eq(dailyLedgerEntries.businessId, businessId),
+        gte(dailyLedgerEntries.recordedDate, startDate),
+        lt(dailyLedgerEntries.recordedDate, endDateExclusive),
+        eq(dailyLedgerEntries.entryType, "debt"),
+        ...currencyFilter,
+      )).groupBy(dailyLedgerEntries.currency, dailyLedgerEntries.status)
+        .orderBy(dailyLedgerEntries.currency, dailyLedgerEntries.status);
+      const cashCount = cashRows.reduce((total, row) => total + row.recordCount, 0);
+      const receivableCount = receivableRows.reduce((total, row) => total + row.recordCount, 0);
+      payload = {
+        schemaVersion: 1,
+        metrics: { cashActivityCount: cashCount, receivableEntryCount: receivableCount, currencyCount: new Set([...cashRows, ...receivableRows].map(row => row.currency)).size },
+        tables: [
+          {
+            name: "Recorded cash activity by currency, type and status",
+            columns: ["Currency", "Entry type", "Status", "Amount (minor units)", "Records"],
+            rows: cashRows.map(row => [row.currency, row.entryType, row.status, row.amountMinor, row.recordCount]),
+          },
+          {
+            name: "Receivables (excluded from cash activity)",
+            columns: ["Currency", "Status", "Amount (minor units)", "Records"],
+            rows: receivableRows.map(row => [row.currency, row.status, row.amountMinor, row.recordCount]),
+          },
+        ],
+      };
+      description = `${cashCount} recorded cash-activity entries and ${receivableCount} receivable entries in the selected period. Receivables are reported separately and are not counted as cash received.`;
     } else {
       sourceTables.push("activity_logs");
       const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
@@ -150,6 +203,10 @@ export async function generateReport(
     if (sourceTables.includes("transactions")) {
       const [watermark] = await tx.select({ value: max(transactions.createdAt) }).from(transactions).where(eq(transactions.businessId, businessId));
       sourceWatermarks.transactions = watermark.value?.toISOString() ?? null;
+    }
+    if (sourceTables.includes("daily_ledger_entries")) {
+      const [watermark] = await tx.select({ value: max(dailyLedgerEntries.createdAt) }).from(dailyLedgerEntries).where(eq(dailyLedgerEntries.businessId, businessId));
+      sourceWatermarks.daily_ledger_entries = watermark.value?.toISOString() ?? null;
     }
     if (sourceTables.includes("customers")) {
       const [watermark] = await tx.select({ value: max(customers.createdAt) }).from(customers).where(eq(customers.businessId, businessId));
