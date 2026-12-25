@@ -112,11 +112,15 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
     },
     {
       businessId: owner.business.id, entryType: "debt", description: "CI outstanding receivable",
-      amountMinor: 4000, currency: "GMD", status: "recorded", recordedDate: ledgerDate,
+      amountMinor: 4000, balanceMinor: 3500, currency: "GMD", status: "unpaid", recordedDate: ledgerDate,
     },
     {
       businessId: owner.business.id, entryType: "debt_payment", description: "CI debt payment received",
       amountMinor: 2000, currency: "NGN", status: "recorded", recordedDate: ledgerDate,
+    },
+    {
+      businessId: owner.business.id, entryType: "sale", description: "Pending sale is not actual cash",
+      amountMinor: 9000, currency: "GMD", status: "pending", recordedDate: ledgerDate,
     },
     {
       businessId: outsider.business.id, entryType: "sale", description: "Outsider ledger sale",
@@ -142,7 +146,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
     ["GMD", "sale", "recorded", "7500", 1],
     ["NGN", "debt_payment", "recorded", "2000", 1],
   ]);
-  assert.deepEqual(ledgerSnapshot.payload.tables[1].rows, [["GMD", "recorded", "4000", 1]]);
+  assert.deepEqual(ledgerSnapshot.payload.tables[1].rows, [["GMD", "unpaid", "3500", 1]]);
   assert.doesNotMatch(JSON.stringify(ledgerSnapshot.payload), /CI outstanding receivable|CI ledger sale|customerName/i);
 
   const ledgerFilteredResponse = await request("/api/reports/generate", owner.token, "POST", {
