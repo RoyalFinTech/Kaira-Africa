@@ -159,6 +159,7 @@ test("reconciliation snapshots and risk indicators are immutable and tenant-scop
   const pdfBytes = Buffer.from(await pdfResponse.arrayBuffer());
   assert.ok(pdfBytes.toString("latin1").startsWith("%PDF-1."));
   assert.ok(pdfBytes.toString("latin1").includes("Source coverage and freshness"));
+  assert.ok(pdfBytes.toString("latin1").includes("not proof of synchronization"));
 
   const xlsxResponse = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/xlsx`, {
     headers: { Authorization: `Bearer ${owner.token}` }, signal: AbortSignal.timeout(10_000),
