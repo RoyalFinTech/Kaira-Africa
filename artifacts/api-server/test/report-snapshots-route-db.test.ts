@@ -35,7 +35,7 @@ async function createOwner() {
 }
 async function createMember(businessId: string) {
   const [user] = await db.insert(users).values({
-    phoneCountryCode: "+220", phoneNumber: phoneNumber(), role: "member", businessId,
+    phoneCountryCode: "+220", phoneNumber: phoneNumber(), role: "staff", businessId,
   }).returning({ id: users.id });
   const token = generateSessionToken("usr");
   await createUserSession({
