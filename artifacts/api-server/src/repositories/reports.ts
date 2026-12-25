@@ -136,7 +136,8 @@ export async function generateReport(
     } else if (input.type === "daily_ledger") {
       sourceTables.push("daily_ledger_entries");
       const startDate = range.start.toISOString().slice(0, 10);
-      const endDateExclusive = range.end.toISOString().slice(0, 10);
+      const endBoundary = range.end;
+      const endDateExclusive = new Date(Date.UTC(endBoundary.getUTCFullYear(), endBoundary.getUTCMonth(), endBoundary.getUTCDate() + 1)).toISOString().slice(0, 10);
       const currencyFilter = input.currency && input.currency !== "ALL"
         ? [eq(dailyLedgerEntries.currency, input.currency)] : [];
       const cashRows = await tx.select({
