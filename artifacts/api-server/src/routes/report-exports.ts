@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
-import { requireUser, requireBusiness } from "../middlewares/auth";
+import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { db, reportExportEvents, reports, reportSnapshots } from "@workspace/db";
 import { createPdfReport, createXlsxReport, type ReportExport } from "../lib/report-export";
 const router: IRouter = Router();
@@ -21,7 +21,7 @@ function validTimezone(timezone:string){try{new Intl.DateTimeFormat("en",{timeZo
  * requested format; all report content and provenance come from the immutable
  * business-scoped snapshot stored by the API.
  */
-router.post("/reports/:id/export/:format", requireUser, async (req, res) => {
+router.post("/reports/:id/export/:format", requireUser, requireRole("owner", "admin"), async (req, res) => {
   const businessId = requireBusiness(req);
   const actorUserId = req.user?.id;
   if (!actorUserId) { res.status(401).json({ error: "User session is required." }); return; }
@@ -117,7 +117,7 @@ router.post("/reports/:id/export/:format", requireUser, async (req, res) => {
   res.send(output);
 });
 
-router.post("/reports/export/:format",requireUser,async(req,res)=>{
+router.post("/reports/export/:format",requireUser,requireRole("owner","admin"),async(req,res)=>{
  const businessId = requireBusiness(req);
  const actorUserId = req.user?.id;
  const format=req.params.format;

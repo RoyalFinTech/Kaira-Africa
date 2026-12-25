@@ -199,3 +199,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Explanation input is an allowlisted, bounded projection of aggregate snapshot metrics/tables, filters, method version, source coverage and watermarks. The endpoint rejects snapshots not marked complete, aggregate-only and personal-data-free. It never queries live source tables and does not modify the snapshot.
 - When OpenAI is configured, the model receives only that approved aggregate projection and must return separate observations, interpretations, suggested actions and limitations. Invalid or unavailable model output falls back to deterministic evidence-based wording. The response carries the exact snapshot SHA-256 hash and private/no-store caching.
 - PostgreSQL acceptance is extended for deterministic fallback, exact snapshot-hash binding and cross-business denial. This slice is not yet merged or deployed; exact-head CI and production verification remain required. Phase 5 remains ACTIVE; Phase 6 remains gated.
+
+
+## Authorization hardening checkpoint — 25 December 2026
+
+- Report snapshot PDF/XLSX export endpoints now require an authenticated business user with the `owner` or `admin` role. This applies to both the snapshot-backed `POST /reports/:id/export/:format` route and the legacy generated-report `POST /reports/export/:format` route.
+- PostgreSQL-backed report snapshot acceptance now includes a same-business member session and asserts that member export is rejected with HTTP 403 while the owner export succeeds. Existing cross-business not-found behavior remains covered.
+- Report snapshot viewing remains authenticated and business-scoped; report definition create/archive remains owner/admin-only. This is a conservative current policy, not yet configurable per report.
+- **Still not delivered:** opt-in sharing, recipient/role grants, independent view-versus-export/download permissions, revocation and permission-change audit history. These must be implemented and tested before claiming the full 5D sharing requirement complete.
+- Exact-head CI and deployment are pending for this checkpoint. No production deployment is claimed.
