@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import type { Server } from "node:http";
+import express from "express";
 import { after, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { businesses, dailyLedgerEntries, db, pool, users } from "@workspace/db";
