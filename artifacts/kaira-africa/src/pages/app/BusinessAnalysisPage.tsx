@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Activity, AlertTriangle, ArrowRight, BarChart3, Boxes, BriefcaseBusiness, CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, BarChart3, Boxes, TrendingUp, CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,7 @@ export default function BusinessAnalysisPage() {
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ledger performance indicators">
       <Metric label="Ledger sales" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.sales ?? 0, currency)} note="Sales recorded in Daily Ledger for this period." icon={Activity} />
       <Metric label="Ledger expenses" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.expenses ?? 0, currency)} note="Expenses recorded in the same currency and period." icon={BarChart3} />
-      <Metric label="Sales less expenses" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.salesLessExpenses ?? 0, currency)} note="A simple ledger indicator, not net profit." icon={BriefcaseBusiness} />
+      <Metric label="Sales less expenses" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.salesLessExpenses ?? 0, currency)} note="A simple ledger indicator, not net profit." icon={TrendingUp} />
       <Metric label="Outstanding debt" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.outstandingDebt ?? 0, currency)} note="Unpaid ledger debt across recorded history." icon={Wallet} />
     </section>
 
