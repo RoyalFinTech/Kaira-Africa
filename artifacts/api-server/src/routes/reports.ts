@@ -87,8 +87,8 @@ router.post("/reports/generate", requireUser, validate({ body: GenerateReportBod
     }
   }
   const currency = req.body.currency ?? "ALL";
-  if (currency !== "ALL" && !["revenue", "transaction"].includes(req.body.type)) {
-    res.status(400).json({ error: "Currency filtering is available only for revenue and transaction reports." });
+  if (currency !== "ALL" && !["revenue", "transaction", "daily_ledger"].includes(req.body.type)) {
+    res.status(400).json({ error: "Currency filtering is available only for revenue, transaction and Daily Ledger reports." });
     return;
   }
   const report = await generateReport(businessId, { ...req.body, currency, actorUserId: req.user?.id });
