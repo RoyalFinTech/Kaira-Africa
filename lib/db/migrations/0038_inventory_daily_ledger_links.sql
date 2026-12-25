@@ -45,3 +45,36 @@ CREATE TRIGGER inventory_movements_daily_ledger_link_guard
   BEFORE INSERT OR UPDATE OF business_id, product_id, quantity_delta, type, daily_ledger_entry_id
   ON inventory_movements
   FOR EACH ROW EXECUTE FUNCTION validate_inventory_daily_ledger_link();
+
+-- Inventory source-link decisions are recorded in the existing append-only audit stream.
+ALTER TABLE financial_audit_events
+  DROP CONSTRAINT IF EXISTS financial_audit_events_event_type_check;
+ALTER TABLE financial_audit_events
+  ADD CONSTRAINT financial_audit_events_event_type_check
+  CHECK (event_type IN (
+    'reconciliation_link_created',
+    'reconciliation_link_reversed',
+    'duplicate_candidate_reviewed',
+    'review_case_opened',
+    'review_case_assigned',
+    'review_case_status_changed',
+    'review_case_comment_added',
+    'review_case_resolved',
+    'review_case_dismissed',
+    'reconciliation_run_created',
+    'inventory_movement_link_created',
+    'inventory_movement_link_reversed'
+  ));
+
+ALTER TABLE financial_audit_events
+  DROP CONSTRAINT IF EXISTS financial_audit_events_entity_type_check;
+ALTER TABLE financial_audit_events
+  ADD CONSTRAINT financial_audit_events_entity_type_check
+  CHECK (entity_type IN (
+    'reconciliation_link',
+    'duplicate_candidate',
+    'review_case',
+    'review_case_comment',
+    'reconciliation_run',
+    'inventory_movement_link'
+  ));
