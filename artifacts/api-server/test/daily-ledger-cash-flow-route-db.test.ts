@@ -27,6 +27,7 @@ async function createSession(userId: string): Promise<string> {
   return token;
 }
 async function startTestServer(): Promise<void> {
+  if (server) return;
   const app = express(); app.use(express.json()); app.use("/api", dailyLedgerRouter); app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => { server!.once("listening", resolve); server!.once("error", reject); });
