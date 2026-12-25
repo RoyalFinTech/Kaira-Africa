@@ -4,7 +4,7 @@ import express from "express";
 import type { Server } from "node:http";
 import { randomInt } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { db, pool, users, businesses, transactions, dailyLedgerEntries } from "@workspace/db";
+import { db, pool, users, businesses, transactions, dailyLedgerEntries, reportExportEvents } from "@workspace/db";
 import runsRouter from "../src/routes/financial-reconciliation-runs";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
@@ -129,6 +129,32 @@ test("reconciliation snapshots and risk indicators are immutable and tenant-scop
   const outsiderRuns = await request("runs", outsider.token);
   const outsiderBody = await outsiderRuns.json() as { runs: unknown[] };
   assert.equal(outsiderBody.runs.length, 0);
+
+  const pdfResponse = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/pdf`, {
+    headers: { Authorization: `Bearer ${owner.token}` }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(pdfResponse.status, 200);
+  assert.match(pdfResponse.headers.get("content-type") ?? "", /application\/pdf/);
+  assert.equal(pdfResponse.headers.get("x-report-snapshot-hash"), createdBody.run.integritySnapshot.contentHash);
+  const pdfBytes = Buffer.from(await pdfResponse.arrayBuffer());
+  assert.ok(pdfBytes.toString("latin1").startsWith("%PDF-1."));
+  assert.ok(pdfBytes.toString("latin1").includes("Source coverage and freshness"));
+
+  const xlsxResponse = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/xlsx`, {
+    headers: { Authorization: `Bearer ${owner.token}` }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(xlsxResponse.status, 200);
+  const xlsxBytes = Buffer.from(await xlsxResponse.arrayBuffer());
+  assert.equal(xlsxBytes.readUInt32LE(0), 0x04034b50);
+
+  const outsiderExport = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/pdf`, {
+    headers: { Authorization: `Bearer ${outsider.token}` }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(outsiderExport.status, 404);
+
+  const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.businessId, owner.business.id));
+  assert.equal(exportEvents.length, 2);
+  assert.ok(exportEvents.every(event => (event.filters as Record<string, unknown>).auditRunId === createdBody.run.id));
 
   await assert.rejects(
     pool.query("UPDATE financial_reconciliation_runs SET method_version = 'tampered' WHERE id = $1", [createdBody.run.id]),
