@@ -257,8 +257,9 @@ router.get(
     const businessId = requireBusiness(req);
     const actorUserId = req.user?.id;
     if (!actorUserId) { res.status(401).json({ error: "User session is required." }); return; }
-    const id = req.params.id;
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    const idParam = req.params.id;
+    const id = Array.isArray(idParam) ? idParam[0] : idParam;
+    if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       res.status(400).json({ error: "Invalid audit report ID." }); return;
     }
     const format = req.params.format;
