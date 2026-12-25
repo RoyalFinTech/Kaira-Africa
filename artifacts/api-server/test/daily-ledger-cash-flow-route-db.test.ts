@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import express from "express";
 import { after, test } from "node:test";
 import { eq } from "drizzle-orm";
-import { businesses, dailyLedgerEntries, db, pool, users } from "@workspace/db";
+import { businesses, dailyLedgerEntries, inventoryMovements, inventoryProducts, db, pool, users } from "@workspace/db";
 import dailyLedgerRouter from "../src/routes/daily-ledger";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
@@ -33,8 +33,13 @@ async function startTestServer(): Promise<void> {
   const address = server.address(); assert.ok(address && typeof address !== "string");
   baseUrl = `http://127.0.0.1:${address.port}`;
 }
-async function request(path: string, token?: string): Promise<Response> {
-  return fetch(`${baseUrl}${path}`, { headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(10_000) });
+async function request(path: string, token?: string, method = "GET", body?: unknown): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, {
+    method,
+    headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(10_000),
+  });
 }
 function dateOnly(daysAgo: number): string { return new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10); }
 after(async () => {
@@ -102,4 +107,36 @@ test("cash-flow actuals and baseline stay currency-partitioned and tenant-scoped
   assert.equal(invalidDate.status, 400); await invalidDate.body?.cancel();
   const tooLong = await request("/api/daily-ledger/cash-flow?startDate=2024-01-01&endDate=2026-01-01", token);
   assert.equal(tooLong.status, 400); await tooLong.body?.cancel();
+});
+
+
+test("Daily Ledger inventory sales create a deterministic source link without changing matching semantics", { skip: !databaseAcceptanceEnabled }, async () => {
+  const owner = await createTestUser();
+  const business = await createBusinessForUser(owner.id, { name: `CI inventory link ${randomInt(100000,999999)}`, type: "small_business", industry: "retail", country: "The Gambia", city: "Banjul" });
+  const [product] = await db.insert(inventoryProducts).values({
+    businessId: business.id, name: "CI linked product", sku: `LINK-${randomInt(100000,999999)}`,
+    currency: "GMD", unit: "piece", quantity: 10, reorderLevel: 1,
+    unitCostMinor: 200, salePriceMinor: 500,
+  }).returning();
+  const token = await createSession(owner.id);
+  await startTestServer();
+  const response = await request("/api/daily-ledger", token, "POST", {
+    entryType: "sale", description: "Linked inventory sale", amount: 1,
+    currency: "GMD", productId: product.id, quantity: 2,
+    recordedDate: dateOnly(0),
+  });
+  assert.equal(response.status, 201);
+  const entry = await response.json() as { id: string; productId: string; quantity: number; amount: number };
+  assert.equal(entry.productId, product.id);
+  assert.equal(entry.quantity, 2);
+  assert.equal(entry.amount, 10);
+
+  const [movement] = await db.select().from(inventoryMovements).where(eq(inventoryMovements.dailyLedgerEntryId, entry.id)).limit(1);
+  assert.ok(movement);
+  assert.equal(movement.productId, product.id);
+  assert.equal(movement.quantityDelta, -2);
+  assert.equal(movement.type, "sale");
+
+  const [updatedProduct] = await db.select().from(inventoryProducts).where(eq(inventoryProducts.id, product.id)).limit(1);
+  assert.equal(updatedProduct.quantity, 8);
 });
