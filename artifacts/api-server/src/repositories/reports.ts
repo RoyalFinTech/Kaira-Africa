@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
-import { dailyLedgerEntries } from "@workspace/db";
 import { and, count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
 import {
-  db, reports, reportSnapshots, transactions, customers, activityLogs, type Report,
+  db, reports, reportSnapshots, transactions, customers, activityLogs, dailyLedgerEntries, type Report,
 } from "@workspace/db";
 
 const REPORT_LABELS: Record<string, string> = {
