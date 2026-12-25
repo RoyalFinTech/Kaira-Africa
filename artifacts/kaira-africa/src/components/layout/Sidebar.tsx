@@ -56,6 +56,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
   {
     section: 'DATA & FINANCE',
     items: [
+      { label: 'Business Analysis', href: '/business-analysis', icon: ClipboardList },
       { label: 'Data Intelligence', href: '/data-intelligence', icon: Database },
       { label: 'Statistical Analysis', href: '/statistical-analysis', icon: Sigma },
       { label: 'Currency Exchange', href: '/currency-exchange', icon: ArrowLeftRight },

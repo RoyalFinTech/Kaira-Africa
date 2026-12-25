@@ -906,3 +906,26 @@ PR #315 (“Add immutable reconciliation snapshots and Phase 4 risk review UI”
 - Audit/reconciliation is an evidence-review workflow, not an audit certification. Duplicate candidates and exceptions are prompts for authorised review, not proof of fraud. Original financial records and append-only audit history must remain intact.
 - Tutorials explain current verified UI behavior and clearly state limitations. No unsupported automatic monitoring, cross-module sync, bank settlement, AI diagnosis, or professional audit capability is promised.
 - This branch is not yet CI-verified, merged or deployed. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA. Signed-in acceptance remains pending.
+
+
+## Mobile Business Analysis Centre — 25 December 2026
+
+- Added a dedicated /business-analysis protected route that is not behind the desktop-only analytics gate. It is designed to work on mobile and desktop.
+- The first read-only review loads Daily Ledger, Inventory, Savings Tracker and Investment Planner independently through their existing business-scoped APIs. It reports per-source load/error state and lets the user refresh all sources.
+- Business findings are transparent rules (ledger expenses versus sales, outstanding debt, inventory at/below reorder level, low-progress savings goals and negative recorded investment actuals). Findings are review prompts, not AI diagnosis, accounting certification or fraud determinations.
+- Currency totals remain separate. Daily Ledger uses an explicitly selected currency; Savings and Investment values retain each record's currency. Expected investment profit is displayed separately from actual recorded net.
+- This page does not write or reconcile records, does not claim background synchronisation, and does not replace owner/admin reconciliation controls. It explicitly states that a successful source load is not proof of cross-module reconciliation.
+- Added navigation from Data Intelligence and updated the Business Analysis tutorial to point to the dedicated page. Exact-head frontend/backend checks, deployment and signed-in mobile/desktop acceptance are pending. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
+
+
+## Business Analysis Centre — required follow-on scope (25 December 2026)
+
+The initial mobile Business Analysis Centre is only the first read-only operational overview. The following capabilities are explicitly required before this area can be described as a complete business intelligence/audit experience. They are separate deliverables and must not be implied by the first release:
+
+1. **CRM retention and customer analysis:** business-scoped customer cohorts, repeat-purchase/returning-customer indicators where transaction-customer links are reliable, inactive-customer follow-up lists, customer acquisition and retention trends, and optional customer lifecycle notes. Do not infer churn from missing/ambiguous customer links; expose cohort definitions, period boundaries and record coverage. Respect role permissions and avoid unnecessary PII in aggregate views.
+2. **Cash-flow analysis and forecasting:** actual inflows/outflows from verified ledger categories and transaction/payment records, outstanding receivables/debt, due dates and recurring obligations only where represented in source data. Keep actuals separate from projections; show assumptions, forecast horizon, confidence/uncertainty and missing categories. Never call sales-minus-expenses cash flow or profit.
+3. **Transaction-to-stock matching:** introduce a traceable matching workflow only after validating product/variant, quantity, unit, currency, discounts, returns, timing and transaction-to-inventory movement relationships. Support matched, unmatched, ambiguous and exception states; never auto-adjust stock or silently infer a match. Keep human review and append-only audit events for approvals/corrections.
+4. **Unified audit report:** business-scoped evidence pack covering ledger, transaction/payment, inventory movement, CRM linkage coverage, savings/investment records and formal reconciliation runs. Include source counts, exclusions, period/timezone, currency partitions, unmatched/duplicate candidates, reviewer actions, immutable snapshot hash and export audit events. This is an operational audit trail/report, not an external statutory audit opinion or fraud verdict.
+5. **Synchronization and provenance:** display per-source last-successful-fetch/sync timestamps, source errors, record counts, freshness and coverage. Do not label on-demand API reads as background sync. If background sync is later added, use idempotent jobs, cursor/watermark tracking, retry visibility and tenant-scoped permissions.
+
+Implementation order: (a) inspect and test source schemas/joins and authorization; (b) CRM retention; (c) ledger cash-flow actuals and explainable forecast; (d) transaction/inventory matching in review-only mode; (e) unified immutable audit snapshots and source-backed exports; (f) integrated mobile/desktop acceptance. Each slice needs tests for tenant isolation, role access, currency separation, date boundaries, null/ambiguous links, immutable audit history and source failure states. Phase 5 remains ACTIVE until these product capabilities and their evidence are implemented and reviewed; Phase 6 remains final integrated QA and user acceptance.

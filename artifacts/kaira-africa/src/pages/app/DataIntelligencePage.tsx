@@ -65,6 +65,7 @@ function MetricCard({
 }
 
 const destinations = [
+  { title: "Business Analysis", description: "Review ledger, inventory, savings and investment signals in one mobile-friendly workspace.", href: "/business-analysis", icon: ClipboardCheck },
   { title: "Transactions", description: "Review recorded payments and transaction statuses.", href: "/transactions", icon: Activity },
   { title: "Daily Ledger", description: "Inspect sales, expenses, cash flow and balances.", href: "/daily-ledger", icon: ClipboardCheck },
   { title: "Customers & CRM", description: "Explore customer records and relationship activity.", href: "/crm", icon: Users },
