@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { createHash } from "node:crypto";
-import { pool } from "@workspace/db";
+import { db, pool, reportExportEvents } from "@workspace/db";
+import { createPdfReport, createXlsxReport, type ReportExport } from "../lib/report-export";
 import type { PoolClient } from "pg";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 
@@ -240,6 +241,124 @@ router.get(
     } finally {
       client.release();
     }
+  },
+);
+
+
+/**
+ * Export only the immutable audit evidence captured in a saved run. The
+ * business scope is always derived from the authenticated session.
+ */
+router.get(
+  "/audit-reconciliation/runs/:id/export/:format",
+  requireUser,
+  requireRole("owner", "admin"),
+  async (req, res) => {
+    const businessId = requireBusiness(req);
+    const actorUserId = req.user?.id;
+    if (!actorUserId) { res.status(401).json({ error: "User session is required." }); return; }
+    const idParam = req.params.id;
+    const id = Array.isArray(idParam) ? idParam[0] : idParam;
+    if (!id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+      res.status(400).json({ error: "Invalid audit report ID." }); return;
+    }
+    const format = req.params.format;
+    if (format !== "pdf" && format !== "xlsx") {
+      res.status(400).json({ error: "Format must be pdf or xlsx." }); return;
+    }
+
+    const stored = await pool.query(
+      `SELECT id, method_version AS "methodVersion",
+              status_snapshot AS "statusSnapshot",
+              integrity_snapshot AS "integritySnapshot",
+              created_at AS "createdAt"
+         FROM financial_reconciliation_runs
+        WHERE id=$1 AND business_id=$2
+        LIMIT 1`,
+      [id, businessId],
+    );
+    if (!stored.rows.length) { res.status(404).json({ error: "Audit report not found." }); return; }
+    const run = stored.rows[0] as {
+      id: string; methodVersion: string; createdAt: Date | string;
+      statusSnapshot: { byCurrency?: Array<Record<string, unknown>> };
+      integritySnapshot: {
+        generatedAt?: string; riskFlags?: Array<Record<string, unknown>>;
+        sourceCoverage?: Array<Record<string, unknown>>; contentHash?: string;
+        safeguards?: Record<string, unknown>; provenance?: Record<string, unknown>;
+      };
+    };
+    const generatedAt = new Date(run.createdAt).toISOString();
+    const integrity = run.integritySnapshot ?? {};
+    const statusRows = Array.isArray(run.statusSnapshot?.byCurrency) ? run.statusSnapshot.byCurrency : [];
+    const flags = Array.isArray(integrity.riskFlags) ? integrity.riskFlags : [];
+    const coverage = Array.isArray(integrity.sourceCoverage) ? integrity.sourceCoverage : [];
+    const asCell = (value: unknown): string | number | null =>
+      value === null || typeof value === "string" || typeof value === "number" ? value : String(value ?? "");
+    const report: ReportExport = {
+      title: "Kaira Africa Unified Operational Audit Report",
+      generatedAt,
+      filters: { startDate: "All retained records", endDate: "All retained records", timezone: "UTC", currency: "ALL" },
+      summary: [
+        "Scope: authenticated business; all currently retained source records.",
+        "Method: " + run.methodVersion,
+        "Evidence SHA-256: " + String(integrity.contentHash ?? "not recorded"),
+        "Currency policy: separate ISO currency groups; no FX conversion.",
+        "Source records are not modified by report generation or export.",
+        "Risk indicators are review prompts and statistical heuristics, not fraud findings or an audit opinion.",
+      ],
+      tables: [
+        {
+          name: "Reconciliation by currency",
+          columns: ["Source", "Currency", "Status", "Records", "Total minor units", "Allocated minor units"],
+          rows: statusRows.map(row => [
+            asCell(row.source), asCell(row.currency), asCell(row.status),
+            asCell(row.record_count), asCell(row.total_minor), asCell(row.allocated_minor),
+          ]),
+        },
+        {
+          name: "Risk indicators",
+          columns: ["Code", "Severity", "Count", "Threshold", "Interpretation"],
+          rows: flags.map(flag => [
+            asCell(flag.code), asCell(flag.severity), asCell(flag.count),
+            asCell(flag.threshold), asCell(flag.interpretation),
+          ]),
+        },
+        {
+          name: "Source coverage and freshness",
+          columns: ["Source", "Record count", "Latest activity timestamp"],
+          rows: coverage.map(source => [
+            asCell(source.source), asCell(source.recordCount), asCell(source.latestRecordAt),
+          ]),
+        },
+        {
+          name: "Provenance and safeguards",
+          columns: ["Property", "Value"],
+          rows: [
+            ...Object.entries(integrity.provenance ?? {}).map(([key, value]) => [key, asCell(value)]),
+            ...Object.entries(integrity.safeguards ?? {}).map(([key, value]) => [key, asCell(value)]),
+          ],
+        },
+      ],
+      charts: [],
+      recommendations: [
+        "Review exceptions and unmatched records using the owner/admin reconciliation workflow.",
+        "Check each source's latest activity timestamp against the business's expected update cadence.",
+        "Retain the evidence hash with this export when sharing it through an approved private channel.",
+      ],
+    };
+    const output = format === "pdf" ? createPdfReport(report) : createXlsxReport(report);
+    await db.insert(reportExportEvents).values({
+      businessId, actorUserId, format, title: report.title,
+      filters: { auditRunId: id, scope: "all_retained_records", timezone: "UTC", currency: "ALL", contentHash: integrity.contentHash ?? null },
+      action: "generated_and_served",
+    });
+    const filename = "kaira-africa-unified-audit-" + id + "." + format;
+    res.setHeader("Content-Type", format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="' + filename + '"');
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (integrity.contentHash) res.setHeader("X-Report-Snapshot-Hash", integrity.contentHash);
+    return res.send(output);
   },
 );
 

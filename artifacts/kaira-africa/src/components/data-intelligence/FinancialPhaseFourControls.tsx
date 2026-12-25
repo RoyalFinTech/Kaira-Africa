@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiRequestJson } from "@/lib/api-client";
+import { apiRequestBlob, apiRequestJson } from "@/lib/api-client";
 
 type Flag = { code: string; severity: string; count: number; threshold: string; interpretation: string };
 type Run = {
@@ -25,6 +25,8 @@ const severityStyle: Record<string, string> = {
 export function FinancialPhaseFourControls() {
   const cache = useQueryClient();
   const [note, setNote] = useState("");
+  const [exportingRun, setExportingRun] = useState<string | null>(null);
+  const [exportError, setExportError] = useState("");
   const [caseTitle, setCaseTitle] = useState("");
   const [caseDescription, setCaseDescription] = useState("");
   const [caseType, setCaseType] = useState("transaction_integrity");
@@ -88,8 +90,28 @@ export function FinancialPhaseFourControls() {
     onSuccess: async () => { setNote(""); await refresh(); },
   });
   const busy = saveRun.isPending || createCase.isPending || changeStatus.isPending || resolve.isPending || addNote.isPending;
+  async function downloadAuditExport(runId: string, format: "pdf" | "xlsx") {
+    setExportingRun(runId);
+    setExportError("");
+    try {
+      const blob = await apiRequestBlob(`/audit-reconciliation/runs/${runId}/export/${format}`);
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = `kaira-africa-unified-audit-${runId}.${format}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Could not export this audit report.");
+    } finally {
+      setExportingRun(null);
+    }
+  }
 
   return <section className="space-y-4" aria-labelledby="phase-four-controls-heading">
+    {exportError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{exportError}</p>}
     <div className="rounded-2xl border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -120,6 +142,10 @@ export function FinancialPhaseFourControls() {
           <div className="mt-3 space-y-1">{run.integritySnapshot.riskFlags.map(flag => <p key={flag.code} className="text-xs">{flag.severity.toUpperCase()} · {flag.code.replaceAll("_", " ")}: {flag.count}</p>)}</div>
           {run.integritySnapshot.sourceCoverage && <div className="mt-3"><p className="mb-2 text-xs font-semibold">Source coverage at generation</p><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{run.integritySnapshot.sourceCoverage.map(source => <div key={source.source} className="rounded-md border p-2 text-xs"><p className="font-semibold">{source.source.replaceAll("_", " ")}</p><p>{Number(source.recordCount).toLocaleString()} records</p><p className="text-muted-foreground">Latest: {source.latestRecordAt ? new Date(source.latestRecordAt).toLocaleString() : "No records"}</p></div>)}</div></div>}
           {run.integritySnapshot.contentHash && <p className="mt-3 break-all rounded-md bg-muted p-2 font-mono text-[10px]">SHA-256 · {run.integritySnapshot.contentHash}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={exportingRun !== null || busy} onClick={() => void downloadAuditExport(run.id, "pdf")} className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50">{exportingRun === run.id ? "Preparing export…" : "Export PDF"}</button>
+            <button type="button" disabled={exportingRun !== null || busy} onClick={() => void downloadAuditExport(run.id, "xlsx")} className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50">{exportingRun === run.id ? "Preparing export…" : "Export Excel"}</button>
+          </div>
         </details>)}
       </div>}
     </div>

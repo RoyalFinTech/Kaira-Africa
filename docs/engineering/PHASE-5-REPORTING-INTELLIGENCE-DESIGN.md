@@ -149,3 +149,15 @@ The existing immutable reconciliation-run mechanism is being extended as the fir
 The snapshot is captured in a PostgreSQL REPEATABLE READ transaction and persisted in the existing append-only reconciliation-run record. The report is operational evidence, not an external statutory audit opinion, fraud verdict or financial certification. It does not silently match records, convert currencies, modify source records or claim background synchronization. A source's latest activity timestamp is a freshness indicator, not proof that the source is synchronized with an external system.
 
 Remaining work after this first slice: exact-head tests and deployment, PDF/XLSX export from the immutable evidence pack, richer source-specific exception summaries and reviewer decision rollups, and authenticated owner/admin acceptance. Phase 5 remains ACTIVE.
+
+## Unified audit evidence PDF/XLSX exports — PR #341 (25 December 2026)
+
+- Follow-on branch `feat/unified-audit-report-exports` is based on the PR #340 merge SHA `169cd6270699593c9a7eecf12c7863cec578e283`.
+- Adds owner/admin-only `GET /api/audit-reconciliation/runs/:id/export/:format` for `pdf` and `xlsx`. The endpoint selects the immutable saved run by both run ID and authenticated business ID; it never rebuilds the report from live source tables and accepts no client-supplied report content.
+- PDF and XLSX are generated from the saved per-currency reconciliation rows, risk indicators, source counts/latest activity timestamps, provenance, safeguards and SHA-256 hash. Monetary values remain source minor-unit strings and currencies remain separate. The all-retained-record scope is explicitly disclosed.
+- Every successful export is recorded in the existing append-only `report_export_events` history with actor, business, format, run ID and evidence hash in filters. Downloads are private/no-store and return the evidence hash in `X-Report-Snapshot-Hash`.
+- The saved audit report UI adds PDF and Excel download actions. This does not add public sharing, a statutory audit opinion, source mutation or background synchronization.
+- PostgreSQL acceptance is extended to verify PDF signature/content, XLSX ZIP signature, evidence-hash header, cross-business 404 and two append-only export-history rows. Exact-head CI, fresh migration checks, Docker build, Render exact-SHA deployment and authenticated owner/admin UI acceptance remain required.
+- PR #340 is merged and both Render services are LIVE on `169cd6270699593c9a7eecf12c7863cec578e283`. Post-merge Backend CI and real-browser branding smoke are being finalized separately; this PR's release gates must be evaluated on its own exact head.
+
+PR #341 CI correction: the first exact-head typechecks caught Express route params typed as `string | string[]` and the existing export-history filters type lacking the audit-run metadata keys. The route now normalizes/validates the run ID, and the existing typed JSON filters now explicitly allow `auditRunId`, `scope`, and nullable `contentHash`. Re-run exact-head CI is required; the earlier failed run is not treated as passing.

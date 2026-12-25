@@ -4,7 +4,7 @@ import express from "express";
 import type { Server } from "node:http";
 import { randomInt } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { db, pool, users, businesses, transactions, dailyLedgerEntries } from "@workspace/db";
+import { db, pool, users, businesses, transactions, dailyLedgerEntries, reportExportEvents } from "@workspace/db";
 import runsRouter from "../src/routes/financial-reconciliation-runs";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
@@ -66,9 +66,29 @@ after(async () => {
   try {
     if (server) await new Promise<void>((resolve, reject) =>
       server!.close(error => error ? reject(error) : resolve()));
-    for (const id of userIds) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
-    for (const id of businessIds) await db.delete(businesses).where(eq(businesses.id, id));
-    for (const id of userIds) await db.delete(users).where(eq(users.id, id));
+    if (enabled) {
+      // Export history is intentionally append-only. Preserve the owner/business
+      // fixture that owns those events instead of attempting a cascading delete
+      // that the database correctly rejects; the CI database is ephemeral.
+      const retained = await db.select({ businessId: reportExportEvents.businessId }).from(reportExportEvents);
+      const retainedBusinessIds = new Set(retained.map(row => row.businessId));
+      const retainedUserIds = new Set<string>();
+      for (const id of businessIds) {
+        if (retainedBusinessIds.has(id)) {
+          const owner = await db.select({ id: users.id }).from(users).where(eq(users.businessId, id));
+          for (const row of owner) retainedUserIds.add(row.id);
+        }
+      }
+      for (const id of userIds) {
+        if (!retainedUserIds.has(id)) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
+      }
+      for (const id of businessIds) {
+        if (!retainedBusinessIds.has(id)) await db.delete(businesses).where(eq(businesses.id, id));
+      }
+      for (const id of userIds) {
+        if (!retainedUserIds.has(id)) await db.delete(users).where(eq(users.id, id));
+      }
+    }
   } finally {
     await pool.end();
   }
@@ -129,6 +149,32 @@ test("reconciliation snapshots and risk indicators are immutable and tenant-scop
   const outsiderRuns = await request("runs", outsider.token);
   const outsiderBody = await outsiderRuns.json() as { runs: unknown[] };
   assert.equal(outsiderBody.runs.length, 0);
+
+  const pdfResponse = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/pdf`, {
+    headers: { Authorization: `Bearer ${owner.token}` }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(pdfResponse.status, 200);
+  assert.match(pdfResponse.headers.get("content-type") ?? "", /application\/pdf/);
+  assert.equal(pdfResponse.headers.get("x-report-snapshot-hash"), createdBody.run.integritySnapshot.contentHash);
+  const pdfBytes = Buffer.from(await pdfResponse.arrayBuffer());
+  assert.ok(pdfBytes.toString("latin1").startsWith("%PDF-1."));
+  assert.ok(pdfBytes.toString("latin1").includes("Source coverage and freshness"));
+
+  const xlsxResponse = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/xlsx`, {
+    headers: { Authorization: `Bearer ${owner.token}` }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(xlsxResponse.status, 200);
+  const xlsxBytes = Buffer.from(await xlsxResponse.arrayBuffer());
+  assert.equal(xlsxBytes.readUInt32LE(0), 0x04034b50);
+
+  const outsiderExport = await fetch(`${baseUrl}/api/audit-reconciliation/runs/${createdBody.run.id}/export/pdf`, {
+    headers: { Authorization: `Bearer ${outsider.token}` }, signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal(outsiderExport.status, 404);
+
+  const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.businessId, owner.business.id));
+  assert.equal(exportEvents.length, 2);
+  assert.ok(exportEvents.every(event => (event.filters as Record<string, unknown>).auditRunId === createdBody.run.id));
 
   await assert.rejects(
     pool.query("UPDATE financial_reconciliation_runs SET method_version = 'tampered' WHERE id = $1", [createdBody.run.id]),
