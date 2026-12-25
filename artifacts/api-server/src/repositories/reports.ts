@@ -135,8 +135,14 @@ export async function generateReport(
     } else if (input.type === "daily_ledger") {
       sourceTables.push("daily_ledger_entries");
       const startDate = range.start.toISOString().slice(0, 10);
+      // resolveRange already normalizes date-only custom ranges to an exclusive next-day boundary.
+      // Period ranges end at the current instant, so include that calendar date in date-based ledger rows.
       const endBoundary = range.end;
-      const endDateExclusive = new Date(Date.UTC(endBoundary.getUTCFullYear(), endBoundary.getUTCMonth(), endBoundary.getUTCDate() + 1)).toISOString().slice(0, 10);
+      const hasTimeComponent = endBoundary.getUTCHours() !== 0 || endBoundary.getUTCMinutes() !== 0
+        || endBoundary.getUTCSeconds() !== 0 || endBoundary.getUTCMilliseconds() !== 0;
+      const endDateExclusive = hasTimeComponent
+        ? new Date(Date.UTC(endBoundary.getUTCFullYear(), endBoundary.getUTCMonth(), endBoundary.getUTCDate() + 1)).toISOString().slice(0, 10)
+        : endBoundary.toISOString().slice(0, 10);
       const currencyFilter = input.currency && input.currency !== "ALL"
         ? [eq(dailyLedgerEntries.currency, input.currency)] : [];
       const cashRows = await tx.select({
