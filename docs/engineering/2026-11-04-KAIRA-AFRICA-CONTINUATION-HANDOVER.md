@@ -1090,3 +1090,11 @@ The initial mobile Business Analysis Centre is only the first read-only operatio
 5. **Synchronization and provenance:** display per-source last-successful-fetch/sync timestamps, source errors, record counts, freshness and coverage. Do not label on-demand API reads as background sync. If background sync is later added, use idempotent jobs, cursor/watermark tracking, retry visibility and tenant-scoped permissions.
 
 Implementation order: (a) inspect and test source schemas/joins and authorization; (b) CRM retention; (c) ledger cash-flow actuals and explainable forecast; (d) transaction/inventory matching in review-only mode; (e) unified immutable audit snapshots and source-backed exports; (f) integrated mobile/desktop acceptance. Each slice needs tests for tenant isolation, role access, currency separation, date boundaries, null/ambiguous links, immutable audit history and source failure states. Phase 5 remains ACTIVE until these product capabilities and their evidence are implemented and reviewed; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Business Analysis multi-currency selector — 25 December 2026
+
+- The backend's shared currency registry already covers a wide range of African and international ISO currency codes, with currency-specific minor-unit precision. The Business Analysis Centre UI previously exposed only GMD, NGN and USD.
+- Follow-up branch `feat/business-analysis-multicurrency` expands the Business Analysis ledger selector to the full supported code list, African currencies first, with localized currency names where available. It keeps amounts partitioned by recorded currency and does not perform implicit FX conversion.
+- The current registry uses SLE for Sierra Leone's current leone and ZWG for Zimbabwe Gold. Historical SLL is not used as the current Sierra Leone currency code.
+- Exact-head CI and deployment are still required; do not describe this UI enhancement as live until both Render services are confirmed on its merge SHA.
