@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Activity, AlertTriangle, ArrowRight, BarChart3, Boxes, TrendingUp, CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, BarChart3, Boxes, TrendingUp, CheckCircle2, ClipboardCheck, RefreshCw, ShieldCheck, Wallet, Users } from "lucide-react";
 import { PageTransition } from "@/components/common/PageTransition";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,13 @@ type InvestmentPlan = {
   actualSales: number; actualExpenses: number; actualNet: number; daysRecorded: number; status: string;
 };
 type InvestmentResponse = { plans: InvestmentPlan[] };
+type RetentionResponse = {
+  period: { startDate: string; endDate: string; timezone: string };
+  metrics: { totalCustomers: number; customersWithCompletedPayments: number; customersWithPaymentInPeriod: number; newPayingCustomers: number; returningCustomers: number; repeatPurchaseCustomers: number; inactivePayingCustomers: number; customersWithoutCompletedPayments: number };
+  transactionCoverage: { completedPaymentTransactions: number; linkedPaymentTransactions: number; unlinkedPaymentTransactions: number; linkedCoveragePercent: number | null };
+  inactivityDefinition: { inactiveDays: number; description: string };
+  methodology: { limitations: string[] };
+};
 
 const ranges = [{ label: "7 days", days: 7 }, { label: "30 days", days: 30 }, { label: "90 days", days: 90 }];
 // Keep this ordered list aligned with the API's SUPPORTED_CURRENCY_CODES registry.
@@ -35,9 +42,9 @@ function currencyOptionLabel(code: string): string {
 }
 
 function dateOnly(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(date.getUTCDate()).padStart(2, "0");
   return year + "-" + month + "-" + day;
 }
 function Metric({ label, value, note, icon: Icon }: { label: string; value: string; note: string; icon: typeof Activity }) {
@@ -72,14 +79,20 @@ export default function BusinessAnalysisPage() {
     queryFn: () => apiRequestJson<InvestmentResponse>("/investment-plans"),
     staleTime: 60_000,
   });
+  const crmRetention = useQuery({
+    queryKey: ["business-analysis", "crm-retention", startDate, endDate],
+    queryFn: () => apiRequestJson<RetentionResponse>("/crm/retention?startDate=" + startDate + "&endDate=" + endDate),
+    staleTime: 60_000,
+  });
 
   const products = inventory.data ?? [];
   const lowStock = products.filter((item) => item.quantity <= item.reorderLevel);
   const savingsTotals = savings.data?.totals ?? [];
   const plans = investments.data?.plans ?? [];
+  const retention = crmRetention.data;
   const ledgerSummary = ledger.data?.summary;
-  const sourceErrors = [ledger.isError, inventory.isError, savings.isError, investments.isError].filter(Boolean).length;
-  const sourceReady = [ledger.isSuccess, inventory.isSuccess, savings.isSuccess, investments.isSuccess].filter(Boolean).length;
+  const sourceErrors = [ledger.isError, inventory.isError, savings.isError, investments.isError, crmRetention.isError].filter(Boolean).length;
+  const sourceReady = [ledger.isSuccess, inventory.isSuccess, savings.isSuccess, investments.isSuccess, crmRetention.isSuccess].filter(Boolean).length;
   const findings = useMemo(() => {
     const items: Array<{ title: string; detail: string; severity: "attention" | "info" }> = [];
     if (ledgerSummary) {
@@ -88,21 +101,23 @@ export default function BusinessAnalysisPage() {
       if (ledgerSummary.outstandingDebt > 0) items.push({ title: "Outstanding debt is recorded", detail: formatCurrency(ledgerSummary.outstandingDebt, currency) + " is shown as unpaid debt in the ledger. Review due dates and follow-ups.", severity: "attention" });
     }
     if (inventory.isSuccess && lowStock.length > 0) items.push({ title: "Some products are at or below reorder level", detail: lowStock.length + " of " + products.length + " listed products need a stock review. Confirm the physical count before reordering.", severity: "attention" });
+    if (retention?.metrics.inactivePayingCustomers) items.push({ title: "Previously paying customers may need follow-up", detail: retention.metrics.inactivePayingCustomers + " customers have no completed payment within the configured inactivity window. This is a follow-up signal, not churn.", severity: "attention" });
+    if (retention?.transactionCoverage.unlinkedPaymentTransactions) items.push({ title: "Some completed payments are not linked to CRM customers", detail: retention.transactionCoverage.unlinkedPaymentTransactions + " completed payment transactions are excluded from customer cohorts. Improve customer links before relying on retention rates.", severity: "attention" });
     if (savings.isSuccess && savings.data?.goals.some((goal) => goal.status === "active" && goal.progressPercent < 25)) items.push({ title: "An active savings goal has made limited progress", detail: "Review the goal's schedule and recent deposits. Progress is based on user-recorded savings entries, not independently verified wallet or bank balances.", severity: "info" });
     if (investments.isSuccess && plans.some((plan) => plan.daysRecorded > 0 && plan.actualNet < 0)) items.push({ title: "An investment plan has negative recorded actual net", detail: "At least one plan's recorded sales less expenses is negative. Compare its daily records with the original plan; expected profit is not actual profit.", severity: "attention" });
-    if (items.length === 0 && sourceReady === 4) items.push({ title: "No rule-based attention flags from the loaded sources", detail: "This does not certify that the business is healthy or that records are complete. Review source coverage and supporting documents.", severity: "info" });
+    if (items.length === 0 && sourceReady === 5) items.push({ title: "No rule-based attention flags from the loaded sources", detail: "This does not certify that the business is healthy or that records are complete. Review source coverage and supporting documents.", severity: "info" });
     return items;
-  }, [ledgerSummary, currency, inventory.isSuccess, lowStock.length, products.length, savings.isSuccess, savings.data, investments.isSuccess, plans, sourceReady]);
+  }, [ledgerSummary, currency, inventory.isSuccess, lowStock.length, products.length, savings.isSuccess, savings.data, investments.isSuccess, plans, crmRetention.data, sourceReady]);
 
   const refreshAll = async () => {
-    await Promise.all([ledger.refetch(), inventory.refetch(), savings.refetch(), investments.refetch()]);
+    await Promise.all([ledger.refetch(), inventory.refetch(), savings.refetch(), investments.refetch(), crmRetention.refetch()]);
   };
 
   return <PageTransition><main className="mx-auto w-full max-w-7xl space-y-5 p-3 sm:space-y-6 sm:p-6 lg:p-8">
     <header className="rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-emerald-500/10 p-4 sm:p-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-3xl"><Badge variant="outline" className="mb-3">BUSINESS MANAGEMENT · READ-ONLY REVIEW</Badge><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Business Analysis Centre</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Understand day-to-day performance across your ledger, stock, savings and investment plans. This is a practical business review, separate from the statistical calculator.</p></div>
-        <Button type="button" variant="outline" onClick={() => void refreshAll()} disabled={ledger.isFetching || inventory.isFetching || savings.isFetching || investments.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh sources</Button>
+        <Button type="button" variant="outline" onClick={() => void refreshAll()} disabled={ledger.isFetching || inventory.isFetching || savings.isFetching || investments.isFetching || crmRetention.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh sources</Button>
       </div>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap gap-2" aria-label="Analysis period">{ranges.map((range) => <Button key={range.days} size="sm" variant={days === range.days ? "default" : "outline"} onClick={() => setDays(range.days)}>{range.label}</Button>)}</div><label className="flex items-center gap-2 text-sm">Ledger currency<select className="h-9 rounded-md border bg-background px-2" value={currency} onChange={(event) => setCurrency(event.target.value)}>{currencies.map((code) => <option key={code}>{code}</option>)}</select></label></div>
       <p className="mt-3 text-xs text-muted-foreground">Period: {startDate} to {endDate}. Ledger figures below use {currency}; other modules retain their own recorded currencies.</p>
@@ -115,6 +130,17 @@ export default function BusinessAnalysisPage() {
       <Metric label="Outstanding debt" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.outstandingDebt ?? 0, currency)} note="Unpaid ledger debt across recorded history." icon={Wallet} />
     </section>
 
+    <section aria-label="CRM retention analysis" className="space-y-3">
+      <div><h2 className="flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5 text-primary" />Customer retention review</h2><p className="mt-1 text-sm text-muted-foreground">Full-history CRM cohorts based on completed payment transactions. Counts follow the selected UTC period.</p></div>
+      {retention ? <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Metric label="New paying customers" value={String(retention.metrics.newPayingCustomers)} note="First completed payment falls within this period." icon={Users} />
+        <Metric label="Returning customers" value={String(retention.metrics.returningCustomers)} note="Paid in this period and had paid before it." icon={TrendingUp} />
+        <Metric label="Repeat purchasers" value={String(retention.metrics.repeatPurchaseCustomers)} note="At least two completed payments in this period." icon={Activity} />
+        <Metric label="Inactive paying customers" value={String(retention.metrics.inactivePayingCustomers)} note={retention.inactivityDefinition.inactiveDays + "-day follow-up signal; not churn."} icon={AlertTriangle} />
+        <Metric label="Customer link coverage" value={retention.transactionCoverage.linkedCoveragePercent === null ? "—" : retention.transactionCoverage.linkedCoveragePercent + "%"} note={retention.transactionCoverage.linkedPaymentTransactions + " of " + retention.transactionCoverage.completedPaymentTransactions + " completed payments linked."} icon={ShieldCheck} />
+      </div><div className="rounded-xl border bg-card p-3 text-xs leading-5 text-muted-foreground">Full customer history: {retention.metrics.totalCustomers} CRM customers · {retention.metrics.customersWithCompletedPayments} with completed payments · {retention.metrics.customersWithoutCompletedPayments} without completed payments · {retention.transactionCoverage.unlinkedPaymentTransactions} unlinked payment records excluded from customer cohorts. {retention.methodology.limitations.join(" ")}</div></> : crmRetention.isLoading ? <Card><CardContent className="p-4 text-sm text-muted-foreground">Loading full-history CRM retention data…</CardContent></Card> : <Card><CardContent className="p-4 text-sm text-destructive" role="alert">{crmRetention.isError ? "CRM retention could not be loaded. Other business analysis sections remain available; refresh or open CRM to investigate." : "CRM retention data is not available yet."}</CardContent></Card>}
+    </section>
+
     <section className="grid gap-4 xl:grid-cols-2">
       <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary" />Business findings to review</CardTitle><CardDescription>Simple transparent rules based on the records loaded below; not AI diagnoses or fraud determinations.</CardDescription></CardHeader><CardContent className="space-y-3">
         {sourceErrors > 0 && <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">Some sources did not load. Findings are incomplete until those sources are available.</div>}
@@ -125,7 +151,8 @@ export default function BusinessAnalysisPage() {
         <SourceStatus title="Inventory" loading={inventory.isLoading} error={inventory.isError} count={products.length + " products loaded · " + lowStock.length + " at/below reorder level"} href="/inventory" />
         <SourceStatus title="Savings Tracker" loading={savings.isLoading} error={savings.isError} count={(savings.data?.goals.length ?? 0) + " goals · " + savingsTotals.length + " currency balances"} href="/savings" />
         <SourceStatus title="Investment Planner" loading={investments.isLoading} error={investments.isError} count={plans.length + " plans loaded"} href="/investments" />
-        <div className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{sourceReady} of 4 sources loaded successfully. The page reads current module APIs when opened/refreshed; it does not run a background sync or automatically reconcile transactions.</div>
+        <SourceStatus title="CRM Retention" loading={crmRetention.isLoading} error={crmRetention.isError} count={retention ? retention.metrics.totalCustomers + " customers · " + (retention.transactionCoverage.linkedCoveragePercent === null ? "no completed payments" : retention.transactionCoverage.linkedCoveragePercent + "% payment links") : "No CRM data"} href="/crm" />
+        <div className="rounded-lg bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">{sourceReady} of 5 sources loaded successfully. The page reads current module APIs when opened/refreshed; it does not run a background sync or automatically reconcile transactions.</div>
       </CardContent></Card>
     </section>
 
