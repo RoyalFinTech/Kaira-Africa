@@ -1,6 +1,6 @@
 # Kaira Africa — Phase 5 Reporting and Intelligence Design
 
-**Status:** ACTIVE — immutable aggregate snapshot storage and business-scoped inspection are being delivered in PR #329; snapshot-backed exports, full catalogue coverage, sharing and snapshot-grounded AI explanations remain.  
+**Status:** ACTIVE — immutable report snapshots, unified operational audit evidence and private PDF/XLSX exports are implemented; source provenance/freshness clarity, Learning Centre acceptance, broader catalogue coverage, sharing and snapshot-grounded AI explanations remain.  
 **Activated:** 24 December 2026 after Phase 4 technical closeout.  
 **Baseline:** main `0b4920bea77bf4e24ca5e2c9f4aa13bf76384603` (PR #326).  
 **Owner:** Royal FinTech Company.
@@ -161,3 +161,14 @@ Remaining work after this first slice: exact-head tests and deployment, PDF/XLSX
 - PR #340 is merged and both Render services are LIVE on `169cd6270699593c9a7eecf12c7863cec578e283`. Post-merge Backend CI and real-browser branding smoke are being finalized separately; this PR's release gates must be evaluated on its own exact head.
 
 PR #341 CI correction: the first exact-head typechecks caught Express route params typed as `string | string[]` and the existing export-history filters type lacking the audit-run metadata keys. The route now normalizes/validates the run ID, and the existing typed JSON filters now explicitly allow `auditRunId`, `scope`, and nullable `contentHash`. Re-run exact-head CI is required; the earlier failed run is not treated as passing.
+
+
+## Release and next-slice checkpoint — 25 December 2026 (PR #341)
+
+- PR #341 merged as `18b9e8d89e4087542a67c375090ef1c8cf96f076`. Frontend Render deployment `dep-dcnb0sbbc2fs73f2m5rg` and API deployment `dep-dcnb0sbbc2fs73f2m5ig` are both LIVE on that exact SHA.
+- Post-merge Backend CI `51826473263`, live API access-control smoke `51826473249`, and live branding browser smoke `51826473304` all passed.
+- PR #341 delivers owner/admin-only PDF/XLSX exports from saved immutable unified audit runs. Export requests select a run by authenticated business scope; export history uses the existing append-only `report_export_events`. Files preserve currency separation, provenance and evidence hash. This is an operational evidence pack, not a statutory audit opinion, fraud verdict or financial certification.
+- The unified audit snapshot already records per-source counts and latest activity timestamps. These are source-activity/freshness indicators only; they do not prove external synchronization, completeness of upstream integrations, or that a source was recently reconciled. No arbitrary “stale” threshold should be introduced without a documented business policy.
+- Learning Centre content now includes business analysis, audit/reconciliation, statistical methods, currency handling, report snapshots and PDF/Excel exports. Written lessons exist; signed-in route/navigation/search acceptance and user review remain outstanding. Video lessons remain planned until verified content is available.
+- Next Phase 5 work: make source provenance/freshness semantics clearer in the audit evidence UI and documentation, then complete Learning Centre acceptance and content gaps. Keep timestamps, source counts, scan scope and limitations distinct. Do not infer synchronization or completeness from latest activity alone.
+- Phase 5 remains ACTIVE. Phase 6 remains final integrated QA and user acceptance; do not start Phase 6 until Phase 5 work and evidence are complete.
