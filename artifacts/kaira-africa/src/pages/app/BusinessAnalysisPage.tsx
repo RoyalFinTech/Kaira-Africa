@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { apiRequestJson } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/utils";
+import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 
 type LedgerSummary = {
   sales: number; expenses: number; outstandingDebt: number;
@@ -33,7 +34,6 @@ type RetentionResponse = {
 };
 
 const ranges = [{ label: "7 days", days: 7 }, { label: "30 days", days: 30 }, { label: "90 days", days: 90 }];
-const currencies = ["GMD", "NGN", "USD"];
 
 function dateOnly(date: Date) {
   const year = date.getUTCFullYear();
@@ -113,7 +113,7 @@ export default function BusinessAnalysisPage() {
         <div className="max-w-3xl"><Badge variant="outline" className="mb-3">BUSINESS MANAGEMENT · READ-ONLY REVIEW</Badge><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Business Analysis Centre</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Understand day-to-day performance across your ledger, stock, savings and investment plans. This is a practical business review, separate from the statistical calculator.</p></div>
         <Button type="button" variant="outline" onClick={() => void refreshAll()} disabled={ledger.isFetching || inventory.isFetching || savings.isFetching || investments.isFetching || crmRetention.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh sources</Button>
       </div>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap gap-2" aria-label="Analysis period">{ranges.map((range) => <Button key={range.days} size="sm" variant={days === range.days ? "default" : "outline"} onClick={() => setDays(range.days)}>{range.label}</Button>)}</div><label className="flex items-center gap-2 text-sm">Ledger currency<select className="h-9 rounded-md border bg-background px-2" value={currency} onChange={(event) => setCurrency(event.target.value)}>{currencies.map((code) => <option key={code}>{code}</option>)}</select></label></div>
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap gap-2" aria-label="Analysis period">{ranges.map((range) => <Button key={range.days} size="sm" variant={days === range.days ? "default" : "outline"} onClick={() => setDays(range.days)}>{range.label}</Button>)}</div><label className="flex items-center gap-2 text-sm">Ledger currency<CurrencyPicker value={currency} onValueChange={setCurrency} options={COMMON_CURRENCIES} ariaLabel="Business analysis ledger currency" className="w-full sm:w-64" /></label></div>
       <p className="mt-3 text-xs text-muted-foreground">Period: {startDate} to {endDate}. Ledger figures below use {currency}; other modules retain their own recorded currencies.</p>
     </header>
 

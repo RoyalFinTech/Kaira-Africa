@@ -941,3 +941,8 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Date inputs are UTC calendar dates with an inclusive end date implemented as a half-open timestamp interval. Currency is not combined because this endpoint returns customer counts rather than monetary totals.
 - Remaining acceptance gate for this slice: add and run PostgreSQL-backed tests for first-purchase cohort boundaries, repeat counts, inactivity, null/cross-business links, invalid date inputs and tenant isolation; then run exact-head Work Management and Backend CI. Do not merge until both workflows pass.
 - Next sequence remains: verified ledger cash-flow actuals and clearly-labelled forecast; review-only transaction-to-stock candidate workflow; unified immutable audit report extended from existing snapshots and export audit history; source freshness/provenance and Learning Centre coverage; integrated desktop/mobile QA. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Multi-currency Business Analysis
+
+The Business Analysis ledger filter must expose the same ISO currency coverage as `artifacts/api-server/src/lib/currencies.ts` (`SUPPORTED_CURRENCY_CODES`), ordered with African currencies first. Currency labels should use the shared `CurrencyPicker` / `COMMON_CURRENCIES` list, showing the ISO code, currency name and flag. Ledger amounts, cash-flow actuals and forecasts remain separated by recorded currency unless an explicit dated FX conversion is selected and its rate/source is disclosed. Minor-unit precision is currency-specific; do not assume every currency has two decimal places.

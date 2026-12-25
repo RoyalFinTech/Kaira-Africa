@@ -1102,3 +1102,11 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Date inputs are UTC calendar dates with an inclusive end date implemented as a half-open timestamp interval. Currency is not combined because this endpoint returns customer counts rather than monetary totals.
 - Remaining acceptance gate for this slice: add and run PostgreSQL-backed tests for first-purchase cohort boundaries, repeat counts, inactivity, null/cross-business links, invalid date inputs and tenant isolation; then run exact-head Work Management and Backend CI. Do not merge until both workflows pass.
 - Next sequence remains: verified ledger cash-flow actuals and clearly-labelled forecast; review-only transaction-to-stock candidate workflow; unified immutable audit report extended from existing snapshots and export audit history; source freshness/provenance and Learning Centre coverage; integrated desktop/mobile QA. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Business Analysis multi-currency selector — 25 December 2026
+
+- The backend's shared currency registry supports a broad range of African and international ISO currency codes, with currency-specific minor-unit precision. Business Analysis now exposes that full list instead of only GMD, NGN and USD.
+- African currencies are listed first; currency options reuse the shared `CurrencyPicker` labels and flags, consistent with Daily Ledger, Inventory, Savings and Investment Planner. Amounts remain partitioned by recorded currency; this selector does not perform FX conversion.
+- The current registry uses SLE for Sierra Leone's current leone and ZWG for Zimbabwe Gold. Historical SLL is not used as the current Sierra Leone currency code.
+- Currency UI work is tracked in PR #336 and requires exact-head CI and deployment verification before being marked live.

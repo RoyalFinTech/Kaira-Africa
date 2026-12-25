@@ -860,3 +860,10 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Date inputs are UTC calendar dates with an inclusive end date implemented as a half-open timestamp interval. Currency is not combined because this endpoint returns customer counts rather than monetary totals.
 - Remaining acceptance gate for this slice: add and run PostgreSQL-backed tests for first-purchase cohort boundaries, repeat counts, inactivity, null/cross-business links, invalid date inputs and tenant isolation; then run exact-head Work Management and Backend CI. Do not merge until both workflows pass.
 - Next sequence remains: verified ledger cash-flow actuals and clearly-labelled forecast; review-only transaction-to-stock candidate workflow; unified immutable audit report extended from existing snapshots and export audit history; source freshness/provenance and Learning Centre coverage; integrated desktop/mobile QA. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Business Analysis multi-currency selector — 25 December 2026
+
+- The API currency registry supports a broad ISO 4217 set with African currencies first, including GMD, NGN, SLE, GHS, XOF, XAF, ZMW, KES, UGX, TZS, RWF, BIF, ETB, MZN, ZAR, BWP, NAD, LSL, SZL, MWK, AOA, CDF, DZD, EGP, MAD, TND, LYD, GNF, LRD, MRU, MGA, MUR, SCR, SOS, SSP, SDG, STN, CVE, DJF, KMF and ERN, plus USD, EUR, GBP and other international currencies including ZWG.
+- Business Analysis now exposes the full registry in an Africa-first ledger selector and reuses the shared `CurrencyPicker` and `COMMON_CURRENCIES` options for the same names, flags and African-first ordering used by Daily Ledger, Inventory, Savings and Investment Planner.
+- Currency totals remain partitioned by recorded ISO code. The selector filters the ledger source; it does not convert or combine balances. The server registry remains authoritative for accepted ledger currency codes and minor-unit precision.
