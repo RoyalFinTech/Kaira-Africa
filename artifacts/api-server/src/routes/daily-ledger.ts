@@ -37,6 +37,135 @@ function dateOnlyNow() {
 function monthStartToday() {
   return new Date().toISOString().slice(0, 7) + "-01";
 }
+
+function calendarDayCount(startDate: string, endDate: string): number {
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const end = new Date(`${endDate}T00:00:00.000Z`);
+  if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== startDate ||
+      !Number.isFinite(end.getTime()) || end.toISOString().slice(0, 10) !== endDate) {
+    throw new BadRequestError("Use valid YYYY-MM-DD calendar dates.");
+  }
+  if (start > end) throw new BadRequestError("Start date must be on or before end date.");
+  const days = Math.floor((end.getTime() - start.getTime()) / 86400000) + 1;
+  if (days > 366) throw new BadRequestError("Cash-flow history is limited to 366 calendar days per request.");
+  return days;
+}
+
+// Daily Ledger only: no unlinked transactions are added to these actuals.
+// Unpaid debt remains a receivable and is never treated as cash received.
+router.get("/daily-ledger/cash-flow", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const query = z.object({
+    startDate: z.string().regex(datePattern).optional(),
+    endDate: z.string().regex(datePattern).optional(),
+    forecastDays: z.coerce.number().int().min(7).max(90).default(30),
+  }).parse(req.query);
+  const endDate = query.endDate ?? dateOnlyNow();
+  const startDate = query.startDate ?? new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const calendarDays = calendarDayCount(startDate, endDate);
+  const today = dateOnlyNow();
+
+  const [actualRows, receivableRows] = await Promise.all([
+    db.select({
+      currency: dailyLedgerEntries.currency,
+      inflowMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} in ('sale','debt_payment','other_income') then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
+      outflowMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.entryType} = 'expense' then ${dailyLedgerEntries.amountMinor} else 0 end), 0)`,
+      inflowRecords: sql<number>`count(*) filter (where ${dailyLedgerEntries.entryType} in ('sale','debt_payment','other_income'))`,
+      outflowRecords: sql<number>`count(*) filter (where ${dailyLedgerEntries.entryType} = 'expense')`,
+      daysWithCashActivity: sql<number>`count(distinct ${dailyLedgerEntries.recordedDate})`,
+    }).from(dailyLedgerEntries).where(and(
+      eq(dailyLedgerEntries.businessId, businessId),
+      gte(dailyLedgerEntries.recordedDate, startDate),
+      lte(dailyLedgerEntries.recordedDate, endDate),
+      eq(dailyLedgerEntries.status, "recorded"),
+      sql`${dailyLedgerEntries.entryType} in ('sale','debt_payment','other_income','expense')`,
+    )).groupBy(dailyLedgerEntries.currency),
+    db.select({
+      currency: dailyLedgerEntries.currency,
+      outstandingMinor: sql<string>`coalesce(sum(coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor})), 0)`,
+      overdueMinor: sql<string>`coalesce(sum(case when ${dailyLedgerEntries.dueDate} is not null and ${dailyLedgerEntries.dueDate} < ${today} then coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor}) else 0 end), 0)`,
+      receivableRecords: sql<number>`count(*)`,
+      overdueRecords: sql<number>`count(*) filter (where ${dailyLedgerEntries.dueDate} is not null and ${dailyLedgerEntries.dueDate} < ${today})`,
+    }).from(dailyLedgerEntries).where(and(
+      eq(dailyLedgerEntries.businessId, businessId),
+      eq(dailyLedgerEntries.entryType, "debt"),
+      eq(dailyLedgerEntries.status, "unpaid"),
+    )).groupBy(dailyLedgerEntries.currency),
+  ]);
+
+  const currencies = new Map<string, {
+    inflowMinor: number; outflowMinor: number; inflowRecords: number; outflowRecords: number; daysWithCashActivity: number;
+    outstandingMinor: number; overdueMinor: number; receivableRecords: number; overdueRecords: number;
+  }>();
+  for (const row of actualRows) currencies.set(row.currency, {
+    inflowMinor: Number(row.inflowMinor), outflowMinor: Number(row.outflowMinor),
+    inflowRecords: Number(row.inflowRecords), outflowRecords: Number(row.outflowRecords),
+    daysWithCashActivity: Number(row.daysWithCashActivity),
+    outstandingMinor: 0, overdueMinor: 0, receivableRecords: 0, overdueRecords: 0,
+  });
+  for (const row of receivableRows) {
+    const current = currencies.get(row.currency) ?? {
+      inflowMinor: 0, outflowMinor: 0, inflowRecords: 0, outflowRecords: 0, daysWithCashActivity: 0,
+      outstandingMinor: 0, overdueMinor: 0, receivableRecords: 0, overdueRecords: 0,
+    };
+    current.outstandingMinor = Number(row.outstandingMinor);
+    current.overdueMinor = Number(row.overdueMinor);
+    current.receivableRecords = Number(row.receivableRecords);
+    current.overdueRecords = Number(row.overdueRecords);
+    currencies.set(row.currency, current);
+  }
+
+  const currencySummaries = [...currencies.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, row]) => {
+    const netMinor = row.inflowMinor - row.outflowMinor;
+    const forecastReady = calendarDays >= 7 && row.inflowRecords + row.outflowRecords >= 3 && row.daysWithCashActivity >= 3;
+    const forecastInflowMinor = forecastReady ? Math.round(row.inflowMinor / calendarDays * query.forecastDays) : null;
+    const forecastOutflowMinor = forecastReady ? Math.round(row.outflowMinor / calendarDays * query.forecastDays) : null;
+    return {
+      currency,
+      actual: {
+        cashInflows: fromMinorUnits(row.inflowMinor, currency),
+        cashOutflows: fromMinorUnits(row.outflowMinor, currency),
+        netCashFlow: fromMinorUnits(netMinor, currency),
+        inflowRecords: row.inflowRecords,
+        outflowRecords: row.outflowRecords,
+        daysWithCashActivity: row.daysWithCashActivity,
+      },
+      receivables: {
+        outstanding: fromMinorUnits(row.outstandingMinor, currency),
+        overdue: fromMinorUnits(row.overdueMinor, currency),
+        records: row.receivableRecords,
+        overdueRecords: row.overdueRecords,
+      },
+      forecast: {
+        status: forecastReady ? "baseline" : "insufficient_data",
+        days: query.forecastDays,
+        cashInflows: forecastInflowMinor === null ? null : fromMinorUnits(forecastInflowMinor, currency),
+        cashOutflows: forecastOutflowMinor === null ? null : fromMinorUnits(forecastOutflowMinor, currency),
+        netCashFlow: forecastInflowMinor === null || forecastOutflowMinor === null
+          ? null : fromMinorUnits(forecastInflowMinor - forecastOutflowMinor, currency),
+      },
+    };
+  });
+
+  res.json({
+    period: { startDate, endDate, calendarDays, dateBasis: "stored Daily Ledger calendar dates" },
+    source: "Daily Ledger only",
+    forecastMethodology: {
+      method: "Straight-line baseline using average recorded daily inflows and outflows across every calendar day in the selected historical period.",
+      assumptions: ["The selected historical period is a reasonable baseline for the requested horizon.", "No future activity is assumed beyond the historical daily average."],
+      limitations: [
+        "This is a simple baseline, not a seasonal or statistical forecast.",
+        "It does not include future obligations, payroll, inventory purchases, receivable collections or unrecorded activity.",
+        "Unpaid debt is reported separately as a receivable and is excluded from actual cash inflows and the forecast.",
+        "Only Daily Ledger entries are included; transactions without an explicit ledger link are not added, avoiding double counting.",
+        "Amounts are never added across currencies. Each currency is calculated and forecast independently.",
+        "A forecast is withheld unless the selected period is at least seven days and has at least three cash-flow records across at least three distinct activity dates.",
+      ],
+    },
+    currencies: currencySummaries,
+    generatedAt: new Date().toISOString(),
+  });
+});
 function serialize(entry: typeof dailyLedgerEntries.$inferSelect) {
   return {
     id: entry.id,
