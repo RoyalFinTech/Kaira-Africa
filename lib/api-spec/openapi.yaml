@@ -2093,6 +2093,11 @@ components:
           type: string
         endDate:
           type: string
+        currency:
+          type: string
+          pattern: '^(ALL|[A-Z]{3})
+
+          description: Optional ISO 4217 currency filter. ALL preserves all currencies separately.
       required:
         - type
         - period
