@@ -13,7 +13,7 @@ ALTER TABLE inventory_movements
   ADD CONSTRAINT inventory_movements_daily_ledger_entry_business_fk
   FOREIGN KEY (business_id, daily_ledger_entry_id)
   REFERENCES daily_ledger_entries (business_id, id)
-  ON DELETE RESTRICT;
+  ON DELETE CASCADE;
 
 CREATE OR REPLACE FUNCTION validate_inventory_daily_ledger_link()
 RETURNS trigger
