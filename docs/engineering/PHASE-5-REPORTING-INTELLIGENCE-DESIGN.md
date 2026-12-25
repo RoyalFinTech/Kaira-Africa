@@ -172,3 +172,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Learning Centre content now includes business analysis, audit/reconciliation, statistical methods, currency handling, report snapshots and PDF/Excel exports. Written lessons exist; signed-in route/navigation/search acceptance and user review remain outstanding. Video lessons remain planned until verified content is available.
 - Next Phase 5 work: make source provenance/freshness semantics clearer in the audit evidence UI and documentation, then complete Learning Centre acceptance and content gaps. Keep timestamps, source counts, scan scope and limitations distinct. Do not infer synchronization or completeness from latest activity alone.
 - Phase 5 remains ACTIVE. Phase 6 remains final integrated QA and user acceptance; do not start Phase 6 until Phase 5 work and evidence are complete.
+
+
+## Source provenance and freshness interpretation — 25 December 2026
+
+- Saved audit UI labels coverage as observed at snapshot time and displays the snapshot capture time separately from each source's latest recorded activity timestamp.
+- It explains that counts represent records visible to authenticated business-scoped source queries; a latest activity timestamp is source metadata, not a synchronization status.
+- PDF/XLSX exports carry the same interpretation in the report summary and source-coverage column labels. Recommendations ask reviewers to compare observed activity with expected cadence without assigning an automatic stale/fresh classification.
+- No snapshot schema, source record, hash input, matching rule or financial calculation changes. The UI and export are explanatory only. The PostgreSQL-backed PDF acceptance test checks that the PDF includes the synchronization limitation.
+- Phase 5 remains ACTIVE. Next work is Learning Centre signed-in route/navigation/search acceptance and lesson accuracy review, followed by final integrated Phase 5 verification. Phase 6 remains gated.
