@@ -309,10 +309,7 @@ export default function ReportsPage() {
               <input type="date" value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
             <label className="space-y-1 text-xs font-medium text-foreground">Currency (revenue and transactions)
-              <select value={currency} onChange={event => setCurrency(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
-                <option value="ALL">All currencies (kept separate)</option>
-                <option value="GMD">GMD</option><option value="NGN">NGN</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="SLE">SLE</option><option value="XOF">XOF</option>
-              </select>
+              <input type="text" inputMode="text" autoCapitalize="characters" maxLength={3} value={currency} onChange={event => setCurrency(event.target.value.toUpperCase())} placeholder="ALL or ISO code" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
           </div>
           {Boolean(startDate) !== Boolean(endDate) && <p className="mt-2 text-xs text-destructive" role="alert">Enter both dates to use a custom range.</p>}
@@ -347,7 +344,7 @@ export default function ReportsPage() {
                             {report?.generatedAt ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}` : 'Not yet generated'}
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating} className="gap-2 text-xs">
+                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate))} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
                             <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
