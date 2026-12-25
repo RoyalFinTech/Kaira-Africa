@@ -241,6 +241,15 @@ function dateOnlyUtc(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
+// PostgreSQL timestamp aggregates may be returned as ISO strings by the driver.
+// Normalize them before comparing against Date boundaries; never rely on JS
+// string-vs-Date relational coercion for cohort membership.
+function aggregateTimestamp(value: Date | string | null): Date | null {
+  if (value === null) return null;
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
+}
+
 // Full-history, aggregate-only retention metrics. This intentionally does not
 // reuse /crm/overview's 100-customer preview and never returns customer PII.
 router.get("/crm/retention", requireUser, async (req, res) => {
@@ -285,15 +294,20 @@ router.get("/crm/retention", requireUser, async (req, res) => {
     )),
   ]);
 
-  const paidCustomers = customerHistory.filter((row) => row.firstPaidAt !== null);
-  const customersWithPaymentInPeriod = customerHistory.filter((row) => Number(row.paymentsInPeriod) > 0);
+  const normalizedHistory = customerHistory.map((row) => ({
+    ...row,
+    firstPaidAt: aggregateTimestamp(row.firstPaidAt),
+    lastPaidAt: aggregateTimestamp(row.lastPaidAt),
+  }));
+  const paidCustomers = normalizedHistory.filter((row) => row.firstPaidAt !== null);
+  const customersWithPaymentInPeriod = normalizedHistory.filter((row) => Number(row.paymentsInPeriod) > 0);
   const newPayingCustomers = customersWithPaymentInPeriod.filter((row) =>
     row.firstPaidAt !== null && row.firstPaidAt >= startAt && row.firstPaidAt < endExclusive,
   ).length;
   const returningCustomers = customersWithPaymentInPeriod.filter((row) =>
     row.firstPaidAt !== null && row.firstPaidAt < startAt,
   ).length;
-  const repeatPurchaseCustomers = customerHistory.filter((row) => Number(row.paymentsInPeriod) >= 2).length;
+  const repeatPurchaseCustomers = normalizedHistory.filter((row) => Number(row.paymentsInPeriod) >= 2).length;
   const inactivePayingCustomers = paidCustomers.filter((row) =>
     row.lastPaidAt !== null && row.lastPaidAt < inactivityCutoff,
   ).length;
