@@ -898,3 +898,5 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Includes currency-separated reconciliation states, risk indicators, source coverage/freshness, provenance/safeguards and SHA-256 evidence hash. Export action is logged to append-only `report_export_events` with run ID and hash.
 - UI exposes Export PDF and Export Excel for each saved audit report. Cross-business access must return not found. This is an operational evidence pack, not a statutory audit opinion or fraud verdict.
 - Pending: exact-head Work Management Build Checks and Backend CI, PostgreSQL acceptance, Docker build, PR review, both Render services LIVE on merge SHA, and authenticated signed-in owner/admin acceptance.
+
+PR #341 CI correction: the first exact-head typechecks caught Express route params typed as `string | string[]` and the existing export-history filters type lacking the audit-run metadata keys. The route now normalizes/validates the run ID, and the existing typed JSON filters now explicitly allow `auditRunId`, `scope`, and nullable `contentHash`. Re-run exact-head CI is required; the earlier failed run is not treated as passing.
