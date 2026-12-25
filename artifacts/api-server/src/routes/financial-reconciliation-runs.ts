@@ -304,6 +304,7 @@ router.get(
         "Evidence SHA-256: " + String(integrity.contentHash ?? "not recorded"),
         "Currency policy: separate ISO currency groups; no FX conversion.",
         "Source records are not modified by report generation or export.",
+        "Source counts describe records visible to business-scoped source queries at snapshot time; latest activity timestamps are source-recorded activity metadata, not proof of synchronization, completeness or reconciliation.",
         "Risk indicators are review prompts and statistical heuristics, not fraud findings or an audit opinion.",
       ],
       tables: [
@@ -325,7 +326,7 @@ router.get(
         },
         {
           name: "Source coverage and freshness",
-          columns: ["Source", "Record count", "Latest activity timestamp"],
+          columns: ["Source", "Record count observed at snapshot", "Latest recorded activity timestamp (not sync status)"],
           rows: coverage.map(source => [
             asCell(source.source), asCell(source.recordCount), asCell(source.latestRecordAt),
           ]),
@@ -342,7 +343,7 @@ router.get(
       charts: [],
       recommendations: [
         "Review exceptions and unmatched records using the owner/admin reconciliation workflow.",
-        "Check each source's latest activity timestamp against the business's expected update cadence.",
+        "Interpret source counts and latest activity timestamps in the context of each source's expected update cadence; neither proves synchronization or completeness.",
         "Retain the evidence hash with this export when sharing it through an approved private channel.",
       ],
     };
