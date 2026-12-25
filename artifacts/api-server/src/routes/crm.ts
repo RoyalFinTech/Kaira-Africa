@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "node:crypto";
-import { and, count, desc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, crmInteractions, customers, transactions, users } from "@workspace/db";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
@@ -220,6 +220,122 @@ router.delete("/crm/customers/:id/photo", requireUser, requireRole("owner", "adm
     }
   }
   res.json(await serializeCustomer(updated));
+});
+
+
+const retentionQuerySchema = z.object({
+  startDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  endDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  inactiveDays: z.coerce.number().int().min(30).max(365).default(90),
+});
+
+function utcDateBoundary(value: string, field: string): Date {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new BadRequestError(`Use a valid YYYY-MM-DD value for ${field}.`);
+  }
+  return parsed;
+}
+
+function dateOnlyUtc(value: Date): string {
+  return value.toISOString().slice(0, 10);
+}
+
+// Full-history, aggregate-only retention metrics. This intentionally does not
+// reuse /crm/overview's 100-customer preview and never returns customer PII.
+router.get("/crm/retention", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const query = retentionQuerySchema.parse(req.query);
+  const endDay = query.endDate ?? dateOnlyUtc(new Date());
+  const endAt = utcDateBoundary(endDay, "endDate");
+  const endExclusive = new Date(endAt);
+  endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+  const startDay = query.startDate ?? (() => {
+    const value = new Date(endAt);
+    value.setUTCDate(value.getUTCDate() - 89);
+    return dateOnlyUtc(value);
+  })();
+  const startAt = utcDateBoundary(startDay, "startDate");
+  if (startAt >= endExclusive) throw new BadRequestError("startDate must be on or before endDate.");
+  const inactivityCutoff = new Date(Date.now() - query.inactiveDays * 24 * 60 * 60 * 1000);
+
+  const [customerHistory, unlinkedRows] = await Promise.all([
+    db.select({
+      customerId: customers.id,
+      firstPaidAt: sql<Date | null>`min(${transactions.completedAt})`,
+      lastPaidAt: sql<Date | null>`max(${transactions.completedAt})`,
+      paymentsInPeriod: sql<number>`count(${transactions.id}) filter (where ${transactions.completedAt} >= ${startAt} and ${transactions.completedAt} < ${endExclusive})`,
+    }).from(customers).leftJoin(transactions, and(
+      eq(transactions.customerId, customers.id),
+      eq(transactions.businessId, businessId),
+      eq(transactions.status, "completed"),
+      eq(transactions.type, "payment"),
+      isNotNull(transactions.completedAt),
+    )).where(eq(customers.businessId, businessId)).groupBy(customers.id),
+    db.select({ total: count() }).from(transactions).leftJoin(customers, and(
+      eq(customers.id, transactions.customerId),
+      eq(customers.businessId, businessId),
+    )).where(and(
+      eq(transactions.businessId, businessId),
+      eq(transactions.status, "completed"),
+      eq(transactions.type, "payment"),
+      gte(transactions.completedAt, startAt),
+      lt(transactions.completedAt, endExclusive),
+      isNull(customers.id),
+    )),
+  ]);
+
+  const paidCustomers = customerHistory.filter((row) => row.firstPaidAt !== null);
+  const customersWithPaymentInPeriod = customerHistory.filter((row) => Number(row.paymentsInPeriod) > 0);
+  const newPayingCustomers = customersWithPaymentInPeriod.filter((row) =>
+    row.firstPaidAt !== null && row.firstPaidAt >= startAt && row.firstPaidAt < endExclusive,
+  ).length;
+  const returningCustomers = customersWithPaymentInPeriod.filter((row) =>
+    row.firstPaidAt !== null && row.firstPaidAt < startAt,
+  ).length;
+  const repeatPurchaseCustomers = customerHistory.filter((row) => Number(row.paymentsInPeriod) >= 2).length;
+  const inactivePayingCustomers = paidCustomers.filter((row) =>
+    row.lastPaidAt !== null && row.lastPaidAt < inactivityCutoff,
+  ).length;
+  const linkedPaymentTransactions = customerHistory.reduce((total, row) =>
+    total + Number(row.paymentsInPeriod), 0);
+  const unlinkedPaymentTransactions = Number(unlinkedRows[0]?.total ?? 0);
+  const completedPaymentTransactions = linkedPaymentTransactions + unlinkedPaymentTransactions;
+  const linkedCoveragePercent = completedPaymentTransactions === 0
+    ? null
+    : Math.round((linkedPaymentTransactions / completedPaymentTransactions) * 1000) / 10;
+
+  res.json({
+    period: { startDate: startDay, endDate: endDay, timezone: "UTC", endBoundary: "inclusive calendar date" },
+    inactivityDefinition: { inactiveDays: query.inactiveDays, cutoffAt: inactivityCutoff.toISOString(),
+      description: "A customer with at least one completed payment whose latest completed payment is older than this cutoff. This is a follow-up signal, not a churn finding." },
+    metrics: {
+      totalCustomers: customerHistory.length,
+      customersWithCompletedPayments: paidCustomers.length,
+      customersWithPaymentInPeriod: customersWithPaymentInPeriod.length,
+      newPayingCustomers,
+      returningCustomers,
+      repeatPurchaseCustomers,
+      inactivePayingCustomers,
+      customersWithoutCompletedPayments: customerHistory.length - paidCustomers.length,
+    },
+    transactionCoverage: {
+      completedPaymentTransactions,
+      linkedPaymentTransactions,
+      unlinkedPaymentTransactions,
+      linkedCoveragePercent,
+      description: "Only completed payment transactions are included. Transactions without a customer link, or whose customer is outside this business, are counted as unlinked and excluded from customer cohorts.",
+    },
+    methodology: {
+      version: "crm-retention-v1",
+      cohort: "First completed payment timestamp across the customer's full business-scoped transaction history.",
+      returningCustomer: "At least one completed payment in the selected period and a first completed payment before the period start.",
+      repeatPurchase: "At least two completed payment transactions in the selected period.",
+      exclusions: ["pending, failed and cancelled transactions", "refunds, transfers, withdrawals and deposits", "transactions with no valid customer link from customer-level cohorts"],
+      limitations: ["Customer retention is not the same as churn.", "A missing customer link can hide a repeat purchase; link coverage is reported.", "Date boundaries use UTC calendar days.", "Currency is not combined because this endpoint reports customer counts, not revenue."],
+    },
+    generatedAt: new Date().toISOString(),
+  });
 });
 
 router.get("/crm/overview", requireUser, async (req, res) => {
