@@ -1052,3 +1052,8 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - User-confirmed signed-in acceptance identified a real dark-theme readability defect in the Learning Centre: search label/input text and expanded lesson content had insufficient contrast because light surfaces inherited or used muted theme text colors.
 - Updated the tutorial search label and input to use explicit dark text on a white field. Course detail cards and lesson accordion headers/content now use consistent light surfaces with explicit high-contrast dark text, including step headings and helpful tips. This preserves the app's dark workspace shell while making the learning content readable.
 - User's screenshots confirm route access, course-card navigation and lesson expansion. Search/no-results behavior and remaining lessons still need user acceptance after the contrast-fix deployment. Exact-head CI and deployment verification are pending.
+
+
+## 2026-12-25 — Report snapshot export consistency
+
+A focused follow-up on the Reports pipeline preserves the immutable snapshot's currency filter in PDF/XLSX export metadata (rather than labelling every export `ALL`), adds captured aggregate metrics to the export summary, and returns explicit snapshot currency/date-range headers. The PostgreSQL report acceptance test checks both an unfiltered `ALL` snapshot and an `NGN`-filtered snapshot export. This does not close the broader Phase 5 gaps: Daily Ledger/inventory/savings/investment report types, chart-series parity, complete export catalogue, report sharing and final integrated QA remain outstanding until implemented and verified.
