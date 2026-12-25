@@ -73,6 +73,11 @@ export default function BusinessAnalysisPage() {
     queryFn: () => apiRequestJson<InvestmentResponse>("/investment-plans"),
     staleTime: 60_000,
   });
+  const crmRetention = useQuery({
+    queryKey: ["business-analysis", "crm-retention", startDate, endDate],
+    queryFn: () => apiRequestJson<RetentionResponse>("/crm/retention?startDate=" + startDate + "&endDate=" + endDate),
+    staleTime: 60_000,
+  });
 
   const products = inventory.data ?? [];
   const lowStock = products.filter((item) => item.quantity <= item.reorderLevel);
