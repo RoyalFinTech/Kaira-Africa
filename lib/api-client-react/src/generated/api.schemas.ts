@@ -459,6 +459,7 @@ export interface ReportRequest {
   startDate?: string;
   endDate?: string;
 }
+  currency?: string;
 
 export type ListTeamMembersParams = {
 search?: string;
