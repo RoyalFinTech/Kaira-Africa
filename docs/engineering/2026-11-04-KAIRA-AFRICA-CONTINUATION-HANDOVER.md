@@ -1092,9 +1092,21 @@ The initial mobile Business Analysis Centre is only the first read-only operatio
 Implementation order: (a) inspect and test source schemas/joins and authorization; (b) CRM retention; (c) ledger cash-flow actuals and explainable forecast; (d) transaction/inventory matching in review-only mode; (e) unified immutable audit snapshots and source-backed exports; (f) integrated mobile/desktop acceptance. Each slice needs tests for tenant isolation, role access, currency separation, date boundaries, null/ambiguous links, immutable audit history and source failure states. Phase 5 remains ACTIVE until these product capabilities and their evidence are implemented and reviewed; Phase 6 remains final integrated QA and user acceptance.
 
 
+## CRM retention analysis implementation — 25 December 2026
+
+- PR #333 Business Analysis Centre merged to main as `eaf15ad7074c69ab4507bf4e27d142a9677d9af9` after exact-head Work Management Build Checks and Backend CI passed, including the production Docker build. Render frontend and API deploys were created for that exact merge SHA; at the checkpoint both were still `build_in_progress`, so do not mark them LIVE until Render confirms success.
+- Follow-on branch: `feat/business-analysis-crm-retention`, based on the PR #333 merge commit.
+- Added a business-scoped aggregate endpoint `GET /api/crm/retention`. Unlike the CRM overview preview, it aggregates the full customer history, not the most recent 100 rows. It uses only completed payment transactions and completedAt timestamps; pending/failed/cancelled, refunds, transfers, withdrawals and deposits are excluded.
+- The response reports total customers, paying customers, customers with payments in the selected UTC date range, new paying customers (first-ever completed payment in range), returning customers (first completed payment before range plus a completed payment in range), repeat purchasers (at least two completed payments in range), and inactive paying customers (last completed payment older than a configurable 30–365 day threshold; default 90 days).
+- It reports linked and unlinked payment transaction counts and link coverage. Null links and customer IDs that do not resolve to a customer in the same business are excluded from customer cohorts and counted as unlinked. It returns aggregate metrics only, not customer names/contact details. Inactivity is a follow-up signal, not churn or a prediction.
+- Date inputs are UTC calendar dates with an inclusive end date implemented as a half-open timestamp interval. Currency is not combined because this endpoint returns customer counts rather than monetary totals.
+- Remaining acceptance gate for this slice: add and run PostgreSQL-backed tests for first-purchase cohort boundaries, repeat counts, inactivity, null/cross-business links, invalid date inputs and tenant isolation; then run exact-head Work Management and Backend CI. Do not merge until both workflows pass.
+- Next sequence remains: verified ledger cash-flow actuals and clearly-labelled forecast; review-only transaction-to-stock candidate workflow; unified immutable audit report extended from existing snapshots and export audit history; source freshness/provenance and Learning Centre coverage; integrated desktop/mobile QA. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA and user acceptance.
+
+
 ## Business Analysis multi-currency selector — 25 December 2026
 
-- The backend's shared currency registry already covers a wide range of African and international ISO currency codes, with currency-specific minor-unit precision. The Business Analysis Centre UI previously exposed only GMD, NGN and USD.
-- Follow-up branch `feat/business-analysis-multicurrency` expands the Business Analysis ledger selector to the full supported code list, African currencies first, with localized currency names where available. It keeps amounts partitioned by recorded currency and does not perform implicit FX conversion.
+- The backend's shared currency registry supports a broad range of African and international ISO currency codes, with currency-specific minor-unit precision. Business Analysis now exposes that full list instead of only GMD, NGN and USD.
+- African currencies are listed first; currency options include localized display names where available. Amounts remain partitioned by recorded currency; this selector does not perform FX conversion.
 - The current registry uses SLE for Sierra Leone's current leone and ZWG for Zimbabwe Gold. Historical SLL is not used as the current Sierra Leone currency code.
-- Exact-head CI and deployment are still required; do not describe this UI enhancement as live until both Render services are confirmed on its merge SHA.
+- Currency UI work is tracked in PR #336 and requires exact-head CI and deployment verification before being marked live.
