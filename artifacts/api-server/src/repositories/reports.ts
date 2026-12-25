@@ -184,7 +184,7 @@ export async function generateReport(
           },
         ],
       };
-      description = `${cashCount} recorded cash-activity entries and ${receivableCount} receivable entries in the selected period. Current unpaid receivable balances are reported separately and are not counted as cash received.`;
+      description = `${cashCount} recorded cash-activity entries in the selected period and ${receivableCount} current unpaid receivable entries. Receivable balances are reported separately and are not counted as cash received.`;
     } else {
       sourceTables.push("activity_logs");
       const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
