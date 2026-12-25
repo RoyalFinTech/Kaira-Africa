@@ -212,7 +212,7 @@ export default function DataIntelligencePage() {
                 <p className="font-medium text-foreground">Current phase · Phase 5</p>
                 <p className="mt-1 text-muted-foreground">Reporting and intelligence: polished PDF/Excel reporting, interactive management charts and carefully qualified AI-assisted explanations and business recommendations.</p>
               </div>
-              <p className="text-xs leading-5 text-muted-foreground">This dashboard is analytical and read-only. It does not edit transactions, certify accounts, or replace an independent audit.</p>
+              <p className="text-xs leading-5 text-muted-foreground">Business metrics and forecasts are read-only. Owner/admin review controls record explicit source links and audit decisions; they do not change ledger amounts or stock quantities. This workspace does not certify accounts or replace an independent audit.</p>
             </CardContent>
           </Card>
         </section>
