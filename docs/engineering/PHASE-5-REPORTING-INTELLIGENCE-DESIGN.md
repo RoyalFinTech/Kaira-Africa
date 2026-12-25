@@ -208,3 +208,11 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Report snapshot viewing remains authenticated and business-scoped; report definition create/archive remains owner/admin-only. This is a conservative current policy, not yet configurable per report.
 - **Still not delivered:** opt-in sharing, recipient/role grants, independent view-versus-export/download permissions, revocation and permission-change audit history. These must be implemented and tested before claiming the full 5D sharing requirement complete.
 - Exact-head CI and deployment are pending for this checkpoint. No production deployment is claimed.
+
+## Report generation date and currency filters — implementation slice (25 December 2026)
+
+- The Reports catalogue now exposes an optional inclusive start/end date range. Both dates must be supplied together; leaving both blank preserves the existing rolling 30-day default. The API normalizes date-only end dates into the persisted UTC half-open interval `[start,end)`.
+- Revenue and transaction reports accept an optional ISO currency code or `ALL`. A specific code filters source transactions before aggregation; `ALL` retains each currency as a separate group and never adds unlike currencies. Customer and activity reports reject a specific currency filter rather than silently ignoring it.
+- The selected currency is persisted with the immutable snapshot's normalized filters. PDF/XLSX exports and snapshot inspection therefore retain the same filter evidence.
+- The OpenAPI contract, generated request schema/type, Reports page controls, PostgreSQL acceptance test and repository query are updated together. The acceptance test verifies NGN-only aggregate rows and rejects currency filtering for customer reports.
+- This is the first usable end-to-end filter slice, not the complete filter programme. Reporting timezone selection, additional domain-specific filters and expanded catalogue/source coverage remain outstanding. Exact-head CI, PostgreSQL acceptance, deployment and authenticated production acceptance are required before release. Phase 5 remains ACTIVE; Phase 6 remains gated.

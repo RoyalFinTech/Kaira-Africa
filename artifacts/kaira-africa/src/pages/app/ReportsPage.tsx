@@ -155,6 +155,7 @@ function SnapshotDetails({ snapshot, loading, error }: {
       <div className="space-y-1">
         <p className="text-xs font-semibold text-muted-foreground">Reporting window (UTC boundaries)</p>
         <p className="text-xs break-all">{snapshot.filters?.startInclusive ?? 'Not recorded'} → {snapshot.filters?.endExclusive ?? 'Not recorded'} <span className="text-muted-foreground">({snapshot.filters?.rangeSemantics ?? 'range semantics not recorded'})</span></p>
+        <p className="text-xs text-muted-foreground">Currency filter: {snapshot.filters?.currency ?? 'ALL (not recorded)'}</p>
       </div>
 
       {metrics.length > 0 && (
@@ -249,6 +250,10 @@ export default function ReportsPage() {
   const { data: reports = [], isLoading } = useListReports();
   const queryClient = useQueryClient();
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [currency, setCurrency] = useState('ALL');
+  const currencyValid = /^(ALL|[A-Z]{3})$/.test(currency);
 
   const snapshotQuery = useQuery({
     queryKey: ['report-snapshot-detail', expandedReportId],
@@ -269,7 +274,7 @@ export default function ReportsPage() {
   const getReport = (type: string) => reports.find((r) => r.type === type);
 
   const handleGenerate = (type: typeof reportDefs[number]['type']) => {
-    generateReport.mutate({ data: { type, period: 'month' } });
+    generateReport.mutate({ data: { type, period: 'month', ...(startDate && endDate ? { startDate, endDate } : {}), currency: ['revenue', 'transaction'].includes(type) ? currency : 'ALL' } });
   };
 
   const handleExport = async (report: (typeof reports)[number], format: 'pdf' | 'xlsx') => {
@@ -292,6 +297,25 @@ export default function ReportsPage() {
           <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-sky-500/10 blur-2xl" aria-hidden="true" />
           <div className="relative flex items-center gap-4"><div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm"><FileText className="h-7 w-7" /></div><div><h1 className="font-display mb-1 text-3xl font-bold text-foreground">Reports</h1><p className="text-sm text-muted-foreground">Generate, inspect and export immutable, source-backed aggregate report snapshots.</p></div></div>
         </div>
+
+        <section className="rounded-xl border bg-card p-4" aria-label="Report generation filters">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-foreground">Report filters</h2>
+            <p className="text-xs text-muted-foreground">Choose an inclusive date range. Leave both dates empty to use the selected period (last 30 days).</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <label className="space-y-1 text-xs font-medium text-foreground">Start date
+              <input type="date" value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-foreground">End date
+              <input type="date" value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-foreground">Currency (revenue and transactions)
+              <input type="text" inputMode="text" autoCapitalize="characters" maxLength={3} value={currency} onChange={event => setCurrency(event.target.value.toUpperCase())} placeholder="ALL or ISO code" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
+            </label>
+          </div>
+          {Boolean(startDate) !== Boolean(endDate) && <p className="mt-2 text-xs text-destructive" role="alert">Enter both dates to use a custom range.</p>}
+        </section>
 
         {isLoading ? (
           <div className="rounded-xl border p-6 text-sm text-muted-foreground" role="status">Loading reports…</div>
@@ -322,7 +346,7 @@ export default function ReportsPage() {
                             {report?.generatedAt ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}` : 'Not yet generated'}
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating} className="gap-2 text-xs">
+                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
                             <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>

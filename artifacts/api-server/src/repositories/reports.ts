@@ -43,7 +43,7 @@ export async function listReports(businessId: string): Promise<Report[]> {
 /** Aggregate-only report evidence captured with one consistent PostgreSQL view. */
 export async function generateReport(
   businessId: string,
-  input: { type: Report["type"]; period: string; startDate?: string; endDate?: string; actorUserId?: string },
+  input: { type: Report["type"]; period: string; startDate?: string; endDate?: string; currency?: string; actorUserId?: string },
 ): Promise<Report> {
   if (input.type === "team") throw new Error("Team reports are not yet backed by an approved source dataset.");
 
@@ -53,7 +53,7 @@ export async function generateReport(
     const range = resolveRange(input, capturedAt);
     const timezone = "UTC";
     const filters: Record<string, string> = {
-      period: input.period, timezone,
+      period: input.period, timezone, currency: input.currency ?? "ALL",
       startInclusive: range.start.toISOString(),
       endExclusive: range.end.toISOString(),
       rangeSemantics: "[start,end)",
@@ -73,6 +73,7 @@ export async function generateReport(
         eq(transactions.businessId, businessId), eq(transactions.status, "completed"),
         eq(transactions.type, "payment"), gte(transactions.createdAt, range.start),
         lt(transactions.createdAt, range.end),
+        ...(input.currency && input.currency !== "ALL" ? [eq(transactions.currency, input.currency)] : []),
       )).groupBy(transactions.currency).orderBy(transactions.currency);
       const paymentCount = rows.reduce((total, row) => total + row.paymentCount, 0);
       payload = {
@@ -95,6 +96,7 @@ export async function generateReport(
       }).from(transactions).where(and(
         eq(transactions.businessId, businessId), gte(transactions.createdAt, range.start),
         lt(transactions.createdAt, range.end),
+        ...(input.currency && input.currency !== "ALL" ? [eq(transactions.currency, input.currency)] : []),
       )).groupBy(transactions.currency, transactions.type, transactions.status)
         .orderBy(transactions.currency, transactions.type, transactions.status);
       const recordCount = rows.reduce((total, row) => total + row.recordCount, 0);

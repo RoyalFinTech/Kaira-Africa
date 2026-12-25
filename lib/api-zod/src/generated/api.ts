@@ -823,7 +823,8 @@ export const GenerateReportBody = zod.object({
   "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'team']),
   "period": zod.string(),
   "startDate": zod.string().optional(),
-  "endDate": zod.string().optional()
+  "endDate": zod.string().optional(),
+  "currency": zod.string().regex(/^(ALL|[A-Z]{3})$/).optional()
 })
 
 export const GenerateReportResponse = zod.object({
