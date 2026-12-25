@@ -1110,3 +1110,13 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - African currencies are listed first; currency options reuse the shared `CurrencyPicker` labels and flags, consistent with Daily Ledger, Inventory, Savings and Investment Planner. Amounts remain partitioned by recorded currency; this selector does not perform FX conversion.
 - The current registry uses SLE for Sierra Leone's current leone and ZWG for Zimbabwe Gold. Historical SLL is not used as the current Sierra Leone currency code.
 - Currency UI work is tracked in PR #336 and requires exact-head CI and deployment verification before being marked live.
+
+
+## Business Analysis cash-flow implementation — 25 December 2026
+
+- Follow-on branch `feat/business-analysis-cashflow-after-multicurrency` starts from the merged multi-currency and CRM-retention mainline, preserving the shared currency picker and CRM panel.
+- Adds `GET /api/daily-ledger/cash-flow`: recorded sales, received debt payments and other recorded income are inflows; recorded expenses are outflows. Unpaid debt is separately reported as receivables and overdue receivables.
+- Uses Daily Ledger only. General Transactions are not added without a reliable explicit ledger link, avoiding double counting. Net cash flow is not described as profit or closing cash balance.
+- Forecast is a transparent straight-line historical baseline for 7–90 days (default 30), only when at least seven calendar days and three activity records across three distinct dates are available. Assumptions and exclusions are returned by the API.
+- Business Analysis displays actual inflows/outflows/net flow, receivables and a 30-day baseline for the selected currency. All currency amounts remain partitioned.
+- PostgreSQL acceptance covers GMD/SLE separation, tenant isolation, unpaid debt exclusion, receivable totals, baseline calculations and date validation. Do not mark complete until exact-head CI and both Render deployments are verified.
