@@ -1131,3 +1131,13 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - General payment transactions have no product/quantity columns. Use the already-existing explicit transaction-to-ledger reconciliation first; do not imply that a generic payment can independently identify a stock movement.
 - PostgreSQL-backed tests have been added for source-link creation and for owner/admin matching, tenant isolation, exact quantity, reversal and no stock mutation. Await exact-head CI; inspect and fix any failures before merge. No production deployment until both required workflows pass.
 - Remaining Phase 5 sequence after this release: unified audit/reconciliation evidence report; source freshness/provenance and Learning Centre acceptance; integrated QA. Phase 6 remains final acceptance, not started.
+
+
+## PR #344 Learning Centre refinement release — 25 December 2026
+
+- PR #344 merged to main as `5431d906765fb00ae3b02f097ae355511aa8dcb3`; exact PR head was `26452e9951718b45b8912bcc0df87eef11763442`.
+- Exact-head Backend CI and Work Management Build Checks passed. Post-merge Backend CI run `51829600068` is now fully complete and successful, including both the main typecheck/build/test job and production Docker build. Post-merge live branding browser smoke `51829600089` passed.
+- Render frontend deployment `dep-dcnbcp142hec73c11ru0` and API deployment `dep-dcnbcp142hec73c11rkg` are both LIVE on the exact merge SHA.
+- The refinement aligns Business Analysis lesson wording with the sidebar, clarifies that source coverage/latest recorded activity do not prove synchronization or completeness, includes lesson tips in search, and programmatically labels the search input. It does not add backend features or video content.
+- Written Learning Centre content is implemented. Video lessons remain planned because no reviewed video assets are supplied. Authenticated production acceptance remains outstanding: /tutorials access and sidebar navigation, search across titles/instructions/tips, course-card jump/scroll, lesson expand/collapse, no-results state, mobile/desktop readability, and accuracy against the live UI.
+- The passed branding smoke is not authenticated Tutorials acceptance. Do not mark the Learning Centre accepted from CI or deployment alone. Phase 5 remains ACTIVE; Phase 6 remains gated until signed-in acceptance and final integrated verification.
