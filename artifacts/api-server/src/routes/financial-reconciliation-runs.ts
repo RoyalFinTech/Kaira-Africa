@@ -304,7 +304,9 @@ router.get(
         "Evidence SHA-256: " + String(integrity.contentHash ?? "not recorded"),
         "Currency policy: separate ISO currency groups; no FX conversion.",
         "Source records are not modified by report generation or export.",
-        "Source counts describe records visible to business-scoped source queries at snapshot time; latest activity timestamps are source-recorded activity metadata, not proof of synchronization, completeness or reconciliation.",
+        "Source counts describe records visible to business-scoped source queries at snapshot time.",
+        "Latest activity timestamps are source-recorded metadata, not proof of synchronization.",
+        "Source counts do not prove completeness or reconciliation.",
         "Risk indicators are review prompts and statistical heuristics, not fraud findings or an audit opinion.",
       ],
       tables: [
