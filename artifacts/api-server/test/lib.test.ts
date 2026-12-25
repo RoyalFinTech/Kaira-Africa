@@ -7,6 +7,7 @@ import { validatePasswordComplexity } from "../src/lib/password";
 import { displayName } from "../src/lib/display-name";
 import { generateOtp, OTP_LENGTH } from "../src/lib/otp";
 import { generateSessionToken, tokenKind, hashToken } from "../src/lib/tokens";
+import { isProductionRuntime } from "../src/config/env";
 
 describe("normalizeGambianPhone", () => {
   test("accepts the existing 7-digit Gamcel numbering format", () => {
@@ -126,5 +127,18 @@ describe("session tokens", () => {
   test("hashToken is deterministic for the same input", () => {
     const token = generateSessionToken("usr");
     assert.equal(hashToken(token), hashToken(token));
+  });
+});
+
+
+describe("hosted authentication runtime safeguards", () => {
+  test("detects Render when NODE_ENV is accidentally development", () => {
+    assert.equal(isProductionRuntime({ NODE_ENV: "development", RENDER_SERVICE_ID: "srv-example" }), true);
+    assert.equal(isProductionRuntime({ NODE_ENV: "development", RENDER: "true" }), true);
+  });
+
+  test("does not classify local development or tests as hosted production", () => {
+    assert.equal(isProductionRuntime({ NODE_ENV: "development" }), false);
+    assert.equal(isProductionRuntime({ NODE_ENV: "test" }), false);
   });
 });
