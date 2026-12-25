@@ -848,3 +848,10 @@ The initial mobile Business Analysis Centre is only the first read-only operatio
 5. **Synchronization and provenance:** display per-source last-successful-fetch/sync timestamps, source errors, record counts, freshness and coverage. Do not label on-demand API reads as background sync. If background sync is later added, use idempotent jobs, cursor/watermark tracking, retry visibility and tenant-scoped permissions.
 
 Implementation order: (a) inspect and test source schemas/joins and authorization; (b) CRM retention; (c) ledger cash-flow actuals and explainable forecast; (d) transaction/inventory matching in review-only mode; (e) unified immutable audit snapshots and source-backed exports; (f) integrated mobile/desktop acceptance. Each slice needs tests for tenant isolation, role access, currency separation, date boundaries, null/ambiguous links, immutable audit history and source failure states. Phase 5 remains ACTIVE until these product capabilities and their evidence are implemented and reviewed; Phase 6 remains final integrated QA and user acceptance.
+
+
+## Business Analysis multi-currency selector — 25 December 2026
+
+- The API currency registry already supports a broad ISO 4217 set with African currencies first, including GMD, NGN, SLE, GHS, XOF, XAF, ZMW, KES, UGX, TZS, RWF, BIF, ETB, MZN, ZAR, BWP, NAD, LSL, SZL, MWK, AOA, CDF, DZD, EGP, MAD, TND, LYD, GNF, LRD, MRU, MGA, MUR, SCR, SOS, SSP, SDG, STN, CVE, DJF, KMF and ERN, plus USD, EUR, GBP and other international currencies including ZWG.
+- Business Analysis previously exposed only GMD, NGN and USD in its ledger filter. The follow-up UI change exposes the full registry in an Africa-first selector and displays localized currency names where the browser supports `Intl.DisplayNames`.
+- Currency totals remain partitioned by their recorded ISO code. The selector filters the ledger source; it does not convert or combine balances. The server registry remains authoritative for accepted ledger currency codes and minor-unit precision.
