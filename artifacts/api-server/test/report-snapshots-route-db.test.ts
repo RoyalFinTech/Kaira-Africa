@@ -163,6 +163,15 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.deepEqual(ledgerFilteredSnapshot.payload.tables[0].rows, [["NGN", "debt_payment", "recorded", "2000", 1]]);
   assert.deepEqual(ledgerFilteredSnapshot.payload.tables[1].rows, []);
 
+  const ledgerPdf = await request(`/api/reports/${ledgerReport.id}/export/pdf`, owner.token, "POST");
+  assert.equal(ledgerPdf.status, 200);
+  assert.equal(ledgerPdf.headers.get("x-report-currency"), "ALL");
+  assert.equal(ledgerPdf.headers.get("x-report-snapshot-hash"), ledgerSnapshotResponse.headers.get("x-report-snapshot-hash"));
+  assert.equal((await ledgerPdf.arrayBuffer()).byteLength > 100, true);
+  const ledgerXlsx = await request(`/api/reports/${ledgerReport.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(ledgerXlsx.status, 200);
+  assert.deepEqual(Array.from(new Uint8Array(await ledgerXlsx.arrayBuffer()).slice(0, 2)), [0x50, 0x4b]);
+
   const generatedResponse = await request("/api/reports/generate", owner.token, "POST", { type: "revenue", period: "month" });
   assert.equal(generatedResponse.status, 201);
   const report = await generatedResponse.json() as { id: string };
