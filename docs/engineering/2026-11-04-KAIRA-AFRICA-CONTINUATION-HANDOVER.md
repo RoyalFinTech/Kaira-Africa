@@ -1107,6 +1107,6 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 ## Business Analysis multi-currency selector — 25 December 2026
 
 - The backend's shared currency registry supports a broad range of African and international ISO currency codes, with currency-specific minor-unit precision. Business Analysis now exposes that full list instead of only GMD, NGN and USD.
-- African currencies are listed first; currency options include localized display names where available. Amounts remain partitioned by recorded currency; this selector does not perform FX conversion.
+- African currencies are listed first; currency options reuse the shared `CurrencyPicker` labels and flags, consistent with Daily Ledger, Inventory, Savings and Investment Planner. Amounts remain partitioned by recorded currency; this selector does not perform FX conversion.
 - The current registry uses SLE for Sierra Leone's current leone and ZWG for Zimbabwe Gold. Historical SLL is not used as the current Sierra Leone currency code.
 - Currency UI work is tracked in PR #336 and requires exact-head CI and deployment verification before being marked live.
