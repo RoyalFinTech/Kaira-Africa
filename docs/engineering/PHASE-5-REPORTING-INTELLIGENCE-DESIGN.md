@@ -181,3 +181,13 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - PDF/XLSX exports carry the same interpretation in the report summary and source-coverage column labels. Recommendations ask reviewers to compare observed activity with expected cadence without assigning an automatic stale/fresh classification.
 - No snapshot schema, source record, hash input, matching rule or financial calculation changes. The UI and export are explanatory only. The PostgreSQL-backed PDF acceptance test checks that the PDF includes the synchronization limitation.
 - Phase 5 remains ACTIVE. Next work is Learning Centre signed-in route/navigation/search acceptance and lesson accuracy review, followed by final integrated Phase 5 verification. Phase 6 remains gated.
+
+
+## AI Reports currency-safety hardening — 25 December 2026
+
+- Branch `fix/ai-insights-currency-safe-20261225` is based on main `b2b89e79cb87f81e794eadb6d4f719a23f850c50`.
+- The existing AI insight generator previously aggregated Daily Ledger cash activity and unpaid receivables across all currencies, then labelled the totals GMD. Inventory cost values were also summed across product currencies using a fixed two-decimal divisor. These calculations are unsafe for the platform's zero-, two- and three-decimal currencies.
+- The correction groups Daily Ledger recorded sales, expenses, debt payments and other income by currency, includes only `status=recorded` actuals, and keeps unpaid debt as a separate receivable by currency. Inventory cost value is grouped by product currency and retained as exact integer minor-unit strings. A BigInt-based ISO exponent formatter is covered for zero-, two- and three-decimal currencies and large values.
+- Existing GMD-only revenue and transaction-volume dashboard metrics are explicitly labelled as GMD-only. Model instructions and the AI Reports UI now explain the currency boundary; no unlike currencies are added, converted or relabelled. No source records or balances are modified.
+- Added formatter tests for GMD/NGN/SLE, XOF/JPY, TND/BHD, large integers, negative values and invalid input. Exact-head Work Management and Backend CI, PostgreSQL acceptance and production Docker build remain pending. Do not merge or deploy before required CI passes.
+- This hardens the existing AI Reports & Insights feature; it does not yet deliver snapshot-grounded AI explanations inside the Reports catalogue. Phase 5 remains ACTIVE and Phase 6 remains gated.
