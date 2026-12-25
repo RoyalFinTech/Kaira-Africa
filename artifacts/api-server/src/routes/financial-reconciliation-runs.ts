@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import type { PoolClient } from "pg";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
@@ -140,6 +141,18 @@ router.post(
     try {
       await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
       const snapshot = await buildSnapshot(client, businessId);
+      const sourceCoverage = await collectSourceCoverage(client, businessId);
+      const canonicalEvidence = {
+        reportType: "unified_operational_audit",
+        businessScoped: true,
+        methodVersion: snapshot.methodVersion,
+        generatedAt: snapshot.generatedAt,
+        statusByCurrency: snapshot.statusByCurrency,
+        riskFlags: snapshot.riskFlags,
+        safeguards: snapshot.safeguards,
+        sourceCoverage,
+      };
+      const contentHash = createHash("sha256").update(JSON.stringify(canonicalEvidence)).digest("hex");
       const statusSnapshot = {
         methodVersion: snapshot.methodVersion,
         generatedAt: snapshot.generatedAt,
@@ -165,10 +178,10 @@ router.post(
         `INSERT INTO financial_audit_events
            (business_id, actor_user_id, event_type, entity_type, entity_id, reason, before_state, after_state)
          VALUES ($1,$2,'reconciliation_run_created','reconciliation_run',$3,$4,NULL,$5::jsonb)`,
-        [businessId, req.user!.id, run.id, "Created immutable reconciliation and risk-indicator snapshot", JSON.stringify(run)],
+        [businessId, req.user!.id, run.id, "Created immutable unified operational audit report snapshot", JSON.stringify(run)],
       );
       await client.query("COMMIT");
-      return res.status(201).json({ run, snapshot, sourceRecordsModified: false });
+      return res.status(201).json({ run, snapshot: { ...snapshot, reportType: "unified_operational_audit", sourceCoverage, contentHash }, sourceRecordsModified: false });
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
