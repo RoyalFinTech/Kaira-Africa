@@ -4,15 +4,15 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { businesses, db, pool, reportSnapshots, transactions, users } from "@workspace/db";
+import { db, pool, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
 import reportsRouter from "../src/routes/reports";
+import reportExportsRouter from "../src/routes/report-exports";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
 import { createBusinessForUser } from "../src/repositories/businesses";
 
 const enabled = process.env.KAIRA_DB_INTEGRATION_TESTS === "true";
-const userIds: string[] = [];
 let server: Server | null = null;
 let baseUrl = "";
 
@@ -21,7 +21,6 @@ async function createOwner() {
   const [user] = await db.insert(users).values({
     phoneCountryCode: "+220", phoneNumber: phoneNumber(), role: "owner",
   }).returning({ id: users.id });
-  userIds.push(user.id);
   const business = await createBusinessForUser(user.id, {
     name: `CI report snapshots ${randomInt(100_000, 999_999)}`,
     type: "small_business", industry: "retail", country: "The Gambia", city: "Banjul",
@@ -38,6 +37,7 @@ async function startServer() {
   const app = express();
   app.use(express.json());
   app.use("/api", reportsRouter);
+  app.use("/api", reportExportsRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -63,9 +63,8 @@ after(async () => {
   try {
     if (server) await new Promise<void>((resolve, reject) =>
       server!.close(error => error ? reject(error) : resolve()));
-    for (const id of userIds) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
-    for (const id of userIds) await db.delete(businesses).where(eq(businesses.ownerId, id));
-    for (const id of userIds) await db.delete(users).where(eq(users.id, id));
+    // This integration test intentionally retains its owner/business fixture: report snapshots
+    // and export events are append-only audit records and must not be deleted during cleanup.
   } finally { await pool.end(); }
 });
 
@@ -109,6 +108,26 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.deepEqual(currencyRows, [["GMD", "12500", 1], ["NGN", "25000", 1]]);
   assert.ok(snapshot.sourceWatermarks.transactions);
   assert.doesNotMatch(JSON.stringify(snapshot.payload), /email|phone|firstName|lastName/i);
+
+
+  const pdfExport = await request(`/api/reports/${report.id}/export/pdf`, owner.token, "POST");
+  assert.equal(pdfExport.status, 200);
+  assert.equal(pdfExport.headers.get("content-type"), "application/pdf");
+  assert.equal(pdfExport.headers.get("x-report-snapshot-hash"), snapshot.contentHash);
+  assert.equal((await pdfExport.arrayBuffer()).byteLength > 100, true);
+
+  const xlsxExport = await request(`/api/reports/${report.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(xlsxExport.status, 200);
+  assert.match(xlsxExport.headers.get("content-type") ?? "", /spreadsheetml/);
+  const xlsxBytes = new Uint8Array(await xlsxExport.arrayBuffer());
+  assert.deepEqual(Array.from(xlsxBytes.slice(0, 2)), [0x50, 0x4b]);
+
+  const deniedExport = await request(`/api/reports/${report.id}/export/pdf`, outsider.token, "POST");
+  assert.equal(deniedExport.status, 404);
+  await deniedExport.body?.cancel();
+
+  const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.reportId, report.id));
+  assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "xlsx"]);
 
   const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
   assert.equal(outsiderResponse.status, 404);

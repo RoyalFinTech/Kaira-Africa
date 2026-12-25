@@ -874,3 +874,13 @@ PR #315 (“Add immutable reconciliation snapshots and Phase 4 risk review UI”
 - Supported snapshot sources in this slice: completed revenue payments by currency, transactions grouped by currency/type/status, customer counts with country small-cell suppression, and activity-log counts. No customer PII or free text is stored in snapshot payloads; financial amounts remain separated by currency and in minor-unit strings.
 - Team report generation is explicitly rejected until a real authorized source dataset exists. The Reports UI and PDF/XLSX export route are not yet snapshot-backed; no complete report catalogue, sharing workflow or snapshot-grounded AI is claimed.
 - Migration validation, exact-head CI, deployment verification and authenticated production smoke remain required. Phase 5 is ACTIVE; Phase 6 remains the final integrated QA/release-hardening phase. Phase 2/3/4 acceptance and Phase 5 user acceptance remain pending.
+
+
+## Snapshot-backed catalogue exports — PR #330 (24 December 2026)
+
+- Reports page exports no longer construct a report payload in the browser. The UI sends only the selected report ID and PDF/XLSX format.
+- Authenticated API route `POST /reports/:id/export/:format` derives business scope from the session, fetches the report and immutable snapshot in that scope, and builds PDF/XLSX from the stored aggregate tables, filters, timezone, method version, source coverage and content hash.
+- Export history now links each catalogue export to its report ID. The response is private/no-store and exposes the immutable snapshot hash for verification.
+- PostgreSQL integration tests cover valid PDF/XLSX file signatures, snapshot-hash equality, export-event linkage and cross-business denial. Exact-head CI, deployment and authenticated production smoke remain required.
+- The legacy generic client-payload endpoint remains for compatibility and is not used by the Reports catalogue. Do not call it snapshot-backed.
+- Phase 5 remains ACTIVE; Phase 6 remains final integrated QA. Report detail/drill-down, broader source catalogue, role-specific export/share permissions and snapshot-grounded AI remain outstanding.

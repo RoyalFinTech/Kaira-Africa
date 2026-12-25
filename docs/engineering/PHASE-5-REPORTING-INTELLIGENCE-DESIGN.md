@@ -121,3 +121,13 @@ Do not claim the Reports page summary export is a complete source-domain report.
 - Adds authenticated, business-scoped `GET /reports/:id/snapshot`; cross-business access returns not found. The database trigger blocks direct snapshot UPDATE/DELETE while allowing parent-lifecycle cascades.
 - Team reports now return an explicit unsupported-source response instead of persisting the previous placeholder description.
 - This is a first snapshot-storage slice, not the complete report catalogue or export integration. PDF/XLSX exports still need to consume the stored snapshot; detail/drill-down UI, role-specific export/share controls and snapshot-grounded AI remain outstanding. Exact-head CI and deployment evidence must be recorded before this slice is considered released.
+
+
+## Snapshot-backed catalogue export — PR #330 (24 December 2026)
+
+- Adds authenticated `POST /reports/:id/export/:format` for PDF and XLSX. The browser supplies only the report ID and requested format; report content, normalized range, timezone, source coverage, methodology, currency labels and hash are read from the immutable business-scoped snapshot.
+- Export events now link to the generated `reportId`; the response is private/no-store and includes the snapshot SHA-256 in `X-Report-Snapshot-Hash`.
+- Reports page PDF/Excel actions now use the snapshot-backed endpoint and no longer construct or submit client-authored report figures.
+- Integration coverage verifies PDF and XLSX file signatures, snapshot-hash linkage, append-only export events and cross-business denial.
+- The older generic client-payload export endpoint remains for existing callers and is not the path used by the Reports catalogue. It must not be described as source-backed; its eventual deprecation is separate work.
+- This slice does not yet add report detail/drill-down UI, chart series to the aggregate snapshots, role-specific export grants, sharing, full catalogue source coverage or snapshot-grounded AI. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
