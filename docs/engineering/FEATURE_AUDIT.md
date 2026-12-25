@@ -955,3 +955,10 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Explanation input is an allowlisted, bounded projection of aggregate snapshot metrics/tables, filters, method version, source coverage and watermarks. The endpoint rejects snapshots not marked complete, aggregate-only and personal-data-free. It never queries live source tables and does not modify the snapshot.
 - When OpenAI is configured, the model receives only that approved aggregate projection and must return separate observations, interpretations, suggested actions and limitations. Invalid or unavailable model output falls back to deterministic evidence-based wording. The response carries the exact snapshot SHA-256 hash and private/no-store caching.
 - PostgreSQL acceptance is extended for deterministic fallback, exact snapshot-hash binding and cross-business denial. This slice is not yet merged or deployed; exact-head CI and production verification remain required. Phase 5 remains ACTIVE; Phase 6 remains gated.
+
+
+## Learning Centre contrast correction — implementation in progress
+
+- User-confirmed signed-in acceptance identified a real dark-theme readability defect in the Learning Centre: search label/input text and expanded lesson content had insufficient contrast because light surfaces inherited or used muted theme text colors.
+- Updated the tutorial search label and input to use explicit dark text on a white field. Course detail cards and lesson accordion headers/content now use consistent light surfaces with explicit high-contrast dark text, including step headings and helpful tips. This preserves the app's dark workspace shell while making the learning content readable.
+- User's screenshots confirm route access, course-card navigation and lesson expansion. Search/no-results behavior and remaining lessons still need user acceptance after the contrast-fix deployment. Exact-head CI and deployment verification are pending.
