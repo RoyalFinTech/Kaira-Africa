@@ -865,5 +865,5 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 ## Business Analysis multi-currency selector — 25 December 2026
 
 - The API currency registry supports a broad ISO 4217 set with African currencies first, including GMD, NGN, SLE, GHS, XOF, XAF, ZMW, KES, UGX, TZS, RWF, BIF, ETB, MZN, ZAR, BWP, NAD, LSL, SZL, MWK, AOA, CDF, DZD, EGP, MAD, TND, LYD, GNF, LRD, MRU, MGA, MUR, SCR, SOS, SSP, SDG, STN, CVE, DJF, KMF and ERN, plus USD, EUR, GBP and other international currencies including ZWG.
-- Business Analysis now exposes the full registry in an Africa-first ledger selector and displays localized currency names where the browser supports `Intl.DisplayNames`.
+- Business Analysis now exposes the full registry in an Africa-first ledger selector and reuses the shared `CurrencyPicker` and `COMMON_CURRENCIES` options for the same names, flags and African-first ordering used by Daily Ledger, Inventory, Savings and Investment Planner.
 - Currency totals remain partitioned by recorded ISO code. The selector filters the ledger source; it does not convert or combine balances. The server registry remains authoritative for accepted ledger currency codes and minor-unit precision.
