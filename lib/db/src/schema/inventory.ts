@@ -39,12 +39,14 @@ export const inventoryMovements = pgTable(
     quantityDelta: integer("quantity_delta").notNull(),
     type: text("type").notNull().default("adjustment"),
     reason: text("reason"),
+    dailyLedgerEntryId: uuid("daily_ledger_entry_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("inventory_movements_business_idx").on(table.businessId),
     index("inventory_movements_product_idx").on(table.productId),
     index("inventory_movements_created_idx").on(table.businessId, table.createdAt),
+    uniqueIndex("inventory_movements_daily_ledger_entry_unique").on(table.dailyLedgerEntryId),
   ],
 );
 
