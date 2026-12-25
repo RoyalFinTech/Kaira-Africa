@@ -1110,3 +1110,13 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - African currencies are listed first; currency options include localized display names where available. Amounts remain partitioned by recorded currency; this selector does not perform FX conversion.
 - The current registry uses SLE for Sierra Leone's current leone and ZWG for Zimbabwe Gold. Historical SLL is not used as the current Sierra Leone currency code.
 - Currency UI work is tracked in PR #336 and requires exact-head CI and deployment verification before being marked live.
+
+
+## Cash-flow actuals and baseline implementation — 25 December 2026
+
+- Follow-on branch `feat/business-analysis-cashflow` is based on the multi-currency Business Analysis branch so the expanded African/global currency selector and CRM retention UI are retained.
+- Adds `GET /api/daily-ledger/cash-flow`, aggregating recorded Daily Ledger cash inflows (sale, debt_payment, other_income) and outflows (expense) by currency. Unpaid debt is separately reported as receivables and overdue receivables.
+- It does not combine the general Transactions table with Daily Ledger because no reliable universal ledger link is available. It does not label net flow as profit or closing cash balance.
+- The endpoint returns a straight-line historical-average baseline for 7–90 days (default 30) only when at least seven calendar days and three activity records across three distinct activity dates are present. Assumptions and limitations are included in the response.
+- The Business Analysis Centre displays actual inflows/outflows/net flow, receivables and a 30-day baseline for the selected currency. Currency totals remain separate.
+- PostgreSQL acceptance tests cover GMD and SLE partitions, tenant isolation, receivable treatment, baseline calculations and date validation. Exact-head CI is required; PR and Render deployment must be verified before calling this live.
