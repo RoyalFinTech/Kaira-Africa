@@ -119,6 +119,26 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.match(snapshot.contentHash, /^[a-f0-9]{64}$/);
   const currencyRows = snapshot.payload.tables[0].rows;
   assert.deepEqual(currencyRows, [["GMD", "12500", 1], ["NGN", "25000", 1]]);
+
+  const filteredResponse = await request("/api/reports/generate", owner.token, "POST", {
+    type: "revenue", period: "month", currency: "NGN",
+  });
+  assert.equal(filteredResponse.status, 201);
+  const filteredReport = await filteredResponse.json() as { id: string };
+  const filteredSnapshotResponse = await request(`/api/reports/${filteredReport.id}/snapshot`, owner.token);
+  assert.equal(filteredSnapshotResponse.status, 200);
+  const filteredSnapshot = await filteredSnapshotResponse.json() as {
+    filters: Record<string, string>;
+    payload: { tables: Array<{ rows: unknown[][] }> };
+  };
+  assert.equal(filteredSnapshot.filters.currency, "NGN");
+  assert.deepEqual(filteredSnapshot.payload.tables[0].rows, [["NGN", "25000", 1]]);
+
+  const invalidCurrencyScope = await request("/api/reports/generate", owner.token, "POST", {
+    type: "customer", period: "month", currency: "NGN",
+  });
+  assert.equal(invalidCurrencyScope.status, 400);
+  await invalidCurrencyScope.body?.cancel();
   assert.ok(snapshot.sourceWatermarks.transactions);
   assert.doesNotMatch(JSON.stringify(snapshot.payload), /email|phone|firstName|lastName/i);
 
