@@ -1120,3 +1120,14 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Forecast is a transparent straight-line historical baseline for 7–90 days (default 30), only when at least seven calendar days and three activity records across three distinct dates are available. Assumptions and exclusions are returned by the API.
 - Business Analysis displays actual inflows/outflows/net flow, receivables and a 30-day baseline for the selected currency. All currency amounts remain partitioned.
 - PostgreSQL acceptance covers GMD/SLE separation, tenant isolation, unpaid debt exclusion, receivable totals, baseline calculations and date validation. Do not mark complete until exact-head CI and both Render deployments are verified.
+
+
+## Phase 5 transaction-to-inventory matching continuation — 25 December 2026
+
+- Main baseline is `d6bfeb0722d20310e34fadbcc28cb639cc3d5bff`; PR #338 cash-flow is merged and confirmed LIVE on both frontend and API Render services at that exact SHA. Post-merge Backend CI, live API access-control smoke and live branding smoke passed.
+- Active branch: `feat/transaction-inventory-reconciliation`. This branch is a focused next Phase 5 slice; it is not merged/deployed yet.
+- Existing Daily Ledger inventory sales already update product quantity and insert a stock movement atomically. New migration 0038 adds `inventory_movements.daily_ledger_entry_id` as a nullable, unique, same-business reference to the source Daily Ledger sale. No historical movement is auto-backfilled.
+- The sale write now inserts the Daily Ledger source row and movement reference in one transaction. A database trigger validates sale type, product identity and exact negative quantity. The frontend review panel surfaces linked/unlinked records and owner/admin explicit link/reversal actions; each decision is audited, and stock and financial source values remain unchanged.
+- General payment transactions have no product/quantity columns. Use the already-existing explicit transaction-to-ledger reconciliation first; do not imply that a generic payment can independently identify a stock movement.
+- PostgreSQL-backed tests have been added for source-link creation and for owner/admin matching, tenant isolation, exact quantity, reversal and no stock mutation. Await exact-head CI; inspect and fix any failures before merge. No production deployment until both required workflows pass.
+- Remaining Phase 5 sequence after this release: unified audit/reconciliation evidence report; source freshness/provenance and Learning Centre acceptance; integrated QA. Phase 6 remains final acceptance, not started.
