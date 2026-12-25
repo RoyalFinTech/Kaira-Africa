@@ -867,3 +867,14 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - The API currency registry supports a broad ISO 4217 set with African currencies first, including GMD, NGN, SLE, GHS, XOF, XAF, ZMW, KES, UGX, TZS, RWF, BIF, ETB, MZN, ZAR, BWP, NAD, LSL, SZL, MWK, AOA, CDF, DZD, EGP, MAD, TND, LYD, GNF, LRD, MRU, MGA, MUR, SCR, SOS, SSP, SDG, STN, CVE, DJF, KMF and ERN, plus USD, EUR, GBP and other international currencies including ZWG.
 - Business Analysis now exposes the full registry in an Africa-first ledger selector and reuses the shared `CurrencyPicker` and `COMMON_CURRENCIES` options for the same names, flags and African-first ordering used by Daily Ledger, Inventory, Savings and Investment Planner.
 - Currency totals remain partitioned by recorded ISO code. The selector filters the ledger source; it does not convert or combine balances. The server registry remains authoritative for accepted ledger currency codes and minor-unit precision.
+
+
+## Daily Ledger cash-flow actuals and baseline — 25 December 2026
+
+- Added a business-scoped `GET /api/daily-ledger/cash-flow` endpoint that aggregates only recorded Daily Ledger entries and partitions results by ISO currency.
+- Actual inflows comprise recorded sales, received debt payments and other recorded income. Actual outflows comprise recorded expenses. Unpaid debt is excluded from actual inflows and shown separately as outstanding/overdue receivables.
+- The endpoint does not add unlinked `transactions` amounts, avoiding duplicate or unsupported cross-module totals. Net cash flow is not labelled profit or closing cash balance.
+- A straight-line baseline is produced only when the selected historical period spans at least seven calendar days and contains at least three cash-flow records across at least three distinct activity dates. The horizon is 7–90 days (default 30).
+- Forecast assumptions and exclusions are returned with the response. It excludes future obligations, payroll, inventory purchases, receivable collections, unrecorded activity and seasonal effects. No forecast is presented as a verified cash balance.
+- The Business Analysis Centre displays actual inflows, outflows, net cash flow, outstanding receivables and a 30-day baseline for the selected currency. Currency totals are never mixed.
+- PostgreSQL-backed acceptance covers tenant isolation, currency partitioning, unpaid debt exclusion, overdue receivables, baseline and date validation. Phase 5 remains active pending exact-head CI, deployment verification and remaining audit/matching work.

@@ -15,6 +15,13 @@ type LedgerSummary = {
   debtPayments: number; otherIncome: number; salesLessExpenses: number; totalRecords: number;
 };
 type LedgerResponse = { startDate: string; endDate: string; currency: string; summary: LedgerSummary };
+type CashFlowCurrency = {
+  currency: string;
+  actual: { cashInflows: number; cashOutflows: number; netCashFlow: number; inflowRecords: number; outflowRecords: number; daysWithCashActivity: number };
+  receivables: { outstanding: number; overdue: number; records: number; overdueRecords: number };
+  forecast: { status: "baseline" | "insufficient_data"; days: number; cashInflows: number | null; cashOutflows: number | null; netCashFlow: number | null };
+};
+type CashFlowResponse = { period: { startDate: string; endDate: string; calendarDays: number }; currencies: CashFlowCurrency[] };
 type InventoryProduct = { id: string; name: string; quantity: number; reorderLevel: number; currency: string; unitCost: number; salePrice: number };
 type SavingsOverview = {
   goals: Array<{ id: string; name: string; currency: string; targetAmount: number; savedAmount: number; progressPercent: number; status: string }>;
@@ -58,6 +65,11 @@ export default function BusinessAnalysisPage() {
     queryFn: () => apiRequestJson<LedgerResponse>("/daily-ledger?startDate=" + startDate + "&endDate=" + endDate + "&currency=" + currency + "&pageSize=1"),
     staleTime: 60_000,
   });
+  const cashFlow = useQuery({
+    queryKey: ["business-analysis", "cash-flow", startDate, endDate],
+    queryFn: () => apiRequestJson<CashFlowResponse>("/daily-ledger/cash-flow?startDate=" + startDate + "&endDate=" + endDate + "&forecastDays=30"),
+    staleTime: 60_000,
+  });
   const inventory = useQuery({
     queryKey: ["business-analysis", "inventory"],
     queryFn: () => apiRequestJson<InventoryProduct[]>("/inventory/products"),
@@ -85,7 +97,8 @@ export default function BusinessAnalysisPage() {
   const plans = investments.data?.plans ?? [];
   const retention = crmRetention.data;
   const ledgerSummary = ledger.data?.summary;
-  const sourceErrors = [ledger.isError, inventory.isError, savings.isError, investments.isError, crmRetention.isError].filter(Boolean).length;
+  const cashFlowSummary = cashFlow.data?.currencies.find((item) => item.currency === currency);
+  const sourceErrors = [ledger.isError, cashFlow.isError, inventory.isError, savings.isError, investments.isError, crmRetention.isError].filter(Boolean).length;
   const sourceReady = [ledger.isSuccess, inventory.isSuccess, savings.isSuccess, investments.isSuccess, crmRetention.isSuccess].filter(Boolean).length;
   const findings = useMemo(() => {
     const items: Array<{ title: string; detail: string; severity: "attention" | "info" }> = [];
@@ -104,14 +117,14 @@ export default function BusinessAnalysisPage() {
   }, [ledgerSummary, currency, inventory.isSuccess, lowStock.length, products.length, savings.isSuccess, savings.data, investments.isSuccess, plans, crmRetention.data, sourceReady]);
 
   const refreshAll = async () => {
-    await Promise.all([ledger.refetch(), inventory.refetch(), savings.refetch(), investments.refetch(), crmRetention.refetch()]);
+    await Promise.all([ledger.refetch(), cashFlow.refetch(), inventory.refetch(), savings.refetch(), investments.refetch(), crmRetention.refetch()]);
   };
 
   return <PageTransition><main className="mx-auto w-full max-w-7xl space-y-5 p-3 sm:space-y-6 sm:p-6 lg:p-8">
     <header className="rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-emerald-500/10 p-4 sm:p-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-3xl"><Badge variant="outline" className="mb-3">BUSINESS MANAGEMENT · READ-ONLY REVIEW</Badge><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Business Analysis Centre</h1><p className="mt-2 text-sm leading-6 text-muted-foreground">Understand day-to-day performance across your ledger, stock, savings and investment plans. This is a practical business review, separate from the statistical calculator.</p></div>
-        <Button type="button" variant="outline" onClick={() => void refreshAll()} disabled={ledger.isFetching || inventory.isFetching || savings.isFetching || investments.isFetching || crmRetention.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh sources</Button>
+        <Button type="button" variant="outline" onClick={() => void refreshAll()} disabled={ledger.isFetching || cashFlow.isFetching || inventory.isFetching || savings.isFetching || investments.isFetching || crmRetention.isFetching}><RefreshCw className="mr-2 h-4 w-4" />Refresh sources</Button>
       </div>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap gap-2" aria-label="Analysis period">{ranges.map((range) => <Button key={range.days} size="sm" variant={days === range.days ? "default" : "outline"} onClick={() => setDays(range.days)}>{range.label}</Button>)}</div><label className="flex items-center gap-2 text-sm">Ledger currency<CurrencyPicker value={currency} onValueChange={setCurrency} options={COMMON_CURRENCIES} ariaLabel="Business analysis ledger currency" className="w-full sm:w-64" /></label></div>
       <p className="mt-3 text-xs text-muted-foreground">Period: {startDate} to {endDate}. Ledger figures below use {currency}; other modules retain their own recorded currencies.</p>
@@ -122,6 +135,20 @@ export default function BusinessAnalysisPage() {
       <Metric label="Ledger expenses" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.expenses ?? 0, currency)} note="Expenses recorded in the same currency and period." icon={BarChart3} />
       <Metric label="Sales less expenses" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.salesLessExpenses ?? 0, currency)} note="A simple ledger indicator, not net profit." icon={TrendingUp} />
       <Metric label="Outstanding debt" value={ledger.isLoading ? "Loading…" : formatCurrency(ledgerSummary?.outstandingDebt ?? 0, currency)} note="Unpaid ledger debt across recorded history." icon={Wallet} />
+    </section>
+
+    <section aria-label="Cash flow analysis" className="space-y-3">
+      <div><h2 className="text-lg font-semibold">Cash-flow actuals and baseline</h2><p className="mt-1 text-sm text-muted-foreground">Recorded cash movements for {currency}, with unpaid debt kept separate from cash received.</p></div>
+      {cashFlow.isLoading ? <Card><CardContent className="p-4 text-sm text-muted-foreground">Loading cash-flow records…</CardContent></Card> : cashFlow.isError ? <Card><CardContent className="p-4 text-sm text-destructive" role="alert">Cash-flow analysis could not be loaded. Daily Ledger figures above remain available.</CardContent></Card> : cashFlowSummary ? <>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <Metric label="Actual cash inflows" value={formatCurrency(cashFlowSummary.actual.cashInflows, currency)} note="Sales, received debt payments and other recorded income." icon={TrendingUp} />
+          <Metric label="Actual cash outflows" value={formatCurrency(cashFlowSummary.actual.cashOutflows, currency)} note="Recorded Daily Ledger expenses." icon={Wallet} />
+          <Metric label="Actual net cash flow" value={formatCurrency(cashFlowSummary.actual.netCashFlow, currency)} note="Recorded inflows less recorded outflows; not profit or closing cash balance." icon={Activity} />
+          <Metric label="Outstanding receivables" value={formatCurrency(cashFlowSummary.receivables.outstanding, currency)} note={cashFlowSummary.receivables.overdueRecords + " overdue records · excluded from cash received."} icon={ClipboardCheck} />
+          <Metric label="30-day baseline net flow" value={cashFlowSummary.forecast.netCashFlow === null ? "Not enough data" : formatCurrency(cashFlowSummary.forecast.netCashFlow, currency)} note={cashFlowSummary.forecast.status === "baseline" ? "Straight-line projection, not a cash-balance forecast." : "Needs at least three activity dates and seven calendar days."} icon={BarChart3} />
+        </div>
+        <p className="rounded-xl border bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Historical window: {startDate} to {endDate} ({cashFlow.data?.period.calendarDays ?? days} calendar days). Forecast method: average daily recorded inflows/outflows × 30 days. It excludes future obligations, receivable collections, unrecorded activity and seasonal changes. It uses Daily Ledger only; no separate Transactions totals are added. Each currency is calculated independently.</p>
+      </> : <Card><CardContent className="p-4 text-sm text-muted-foreground">No cash-flow or receivable records are available for {currency} in this business yet.</CardContent></Card>}
     </section>
 
     <section aria-label="CRM retention analysis" className="space-y-3">
