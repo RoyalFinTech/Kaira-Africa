@@ -82,7 +82,7 @@ router.post("/reports/:id/export/:format", requireUser, requireRole("owner", "ad
       startDate: start.toISOString().slice(0, 10),
       endDate: endInclusive.toISOString().slice(0, 10),
       timezone: snapshot.timezone,
-      currency: "ALL",
+      currency: snapshot.filters.currency ?? "ALL",
     },
     summary: [
       storedReport.description,
@@ -90,6 +90,7 @@ router.post("/reports/:id/export/:format", requireUser, requireRole("owner", "ad
       "Method: " + snapshot.methodVersion,
       "Source coverage: " + String(snapshot.sourceCoverage.status ?? "unknown"),
       "Source tables: " + (Array.isArray(snapshot.sourceCoverage.sourceTables) ? snapshot.sourceCoverage.sourceTables.join(", ") : "not recorded"),
+      ...Object.entries(payload.metrics ?? {}).map(([key, value]) => "Metric — " + key + ": " + String(value)),
       ...(typeof payload.privacy?.minimumCellSize === "number" ? ["Privacy rule: groups smaller than " + payload.privacy.minimumCellSize + " are suppressed."] : []),
     ].slice(0, 40),
     tables,
@@ -114,6 +115,9 @@ router.post("/reports/:id/export/:format", requireUser, requireRole("owner", "ad
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Report-Snapshot-Hash", snapshot.contentHash);
+  res.setHeader("X-Report-Currency", report.filters.currency);
+  res.setHeader("X-Report-Range-Start", report.filters.startDate);
+  res.setHeader("X-Report-Range-End", report.filters.endDate);
   res.send(output);
 });
 
