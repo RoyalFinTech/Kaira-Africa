@@ -149,20 +149,20 @@ export async function generateReport(
         eq(dailyLedgerEntries.businessId, businessId),
         gte(dailyLedgerEntries.recordedDate, startDate),
         lt(dailyLedgerEntries.recordedDate, endDateExclusive),
-        sql`${dailyLedgerEntries.entryType} <> 'debt'`,
+        eq(dailyLedgerEntries.status, "recorded"),
+        sql`${dailyLedgerEntries.entryType} in ('sale','expense','debt_payment','other_income')`,
         ...currencyFilter,
       )).groupBy(dailyLedgerEntries.currency, dailyLedgerEntries.entryType, dailyLedgerEntries.status)
         .orderBy(dailyLedgerEntries.currency, dailyLedgerEntries.entryType, dailyLedgerEntries.status);
       const receivableRows = await tx.select({
         currency: dailyLedgerEntries.currency,
         status: dailyLedgerEntries.status,
-        amountMinor: sql<string>`coalesce(sum(${dailyLedgerEntries.amountMinor}), 0)::text`,
+        amountMinor: sql<string>`coalesce(sum(coalesce(${dailyLedgerEntries.balanceMinor}, ${dailyLedgerEntries.amountMinor})), 0)::text`,
         recordCount: count(),
       }).from(dailyLedgerEntries).where(and(
         eq(dailyLedgerEntries.businessId, businessId),
-        gte(dailyLedgerEntries.recordedDate, startDate),
-        lt(dailyLedgerEntries.recordedDate, endDateExclusive),
         eq(dailyLedgerEntries.entryType, "debt"),
+        eq(dailyLedgerEntries.status, "unpaid"),
         ...currencyFilter,
       )).groupBy(dailyLedgerEntries.currency, dailyLedgerEntries.status)
         .orderBy(dailyLedgerEntries.currency, dailyLedgerEntries.status);
@@ -178,13 +178,13 @@ export async function generateReport(
             rows: cashRows.map(row => [row.currency, row.entryType, row.status, row.amountMinor, row.recordCount]),
           },
           {
-            name: "Receivables (excluded from cash activity)",
+            name: "Current unpaid receivables (excluded from cash activity)",
             columns: ["Currency", "Status", "Amount (minor units)", "Records"],
             rows: receivableRows.map(row => [row.currency, row.status, row.amountMinor, row.recordCount]),
           },
         ],
       };
-      description = `${cashCount} recorded cash-activity entries and ${receivableCount} receivable entries in the selected period. Receivables are reported separately and are not counted as cash received.`;
+      description = `${cashCount} recorded cash-activity entries and ${receivableCount} receivable entries in the selected period. Current unpaid receivable balances are reported separately and are not counted as cash received.`;
     } else {
       sourceTables.push("activity_logs");
       const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
