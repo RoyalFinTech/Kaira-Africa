@@ -131,3 +131,12 @@ Do not claim the Reports page summary export is a complete source-domain report.
 - Integration coverage verifies PDF and XLSX file signatures, snapshot-hash linkage, append-only export events and cross-business denial.
 - The older generic client-payload export endpoint remains for existing callers and is not the path used by the Reports catalogue. It must not be described as source-backed; its eventual deprecation is separate work.
 - This slice does not yet add report detail/drill-down UI, chart series to the aggregate snapshots, role-specific export grants, sharing, full catalogue source coverage or snapshot-grounded AI. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
+
+
+## Snapshot inspection UI — implementation checkpoint (25 December 2026)
+
+- Branch `feat/report-snapshot-detail-view` adds a per-report **View snapshot** control to the Reports catalogue. It requests the authenticated `GET /reports/:id/snapshot` endpoint using the shared API origin and bearer-token helper.
+- The detail panel displays the captured timestamp, timezone, normalized half-open UTC boundaries, method version, aggregate metrics, stored aggregate tables, source coverage, privacy suppression metadata, source watermarks and full SHA-256 content hash.
+- The UI keeps the report snapshot business-scoped by relying on the existing authenticated API route; it does not accept a business ID from the browser. It does not expose customer/transaction rows.
+- Loading and API-error states are explicit, and tables are horizontally scrollable on narrow screens. The UI explicitly states that chart-series and record-level drill-down are not present in the current snapshot format.
+- This is an inspection view, not a chart drill-down or broader data catalogue. Exact-head frontend typecheck/build, backend tests, fresh migration validation, Docker build, deployment and authenticated production smoke remain required before release. Phase 5 remains ACTIVE; Phase 6 remains final integrated QA.
