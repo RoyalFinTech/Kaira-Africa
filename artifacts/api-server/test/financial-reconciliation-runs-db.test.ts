@@ -66,9 +66,27 @@ after(async () => {
   try {
     if (server) await new Promise<void>((resolve, reject) =>
       server!.close(error => error ? reject(error) : resolve()));
-    for (const id of userIds) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
-    for (const id of businessIds) await db.delete(businesses).where(eq(businesses.id, id));
-    for (const id of userIds) await db.delete(users).where(eq(users.id, id));
+    // Export history is intentionally append-only. Preserve the owner/business
+    // fixture that owns those events instead of attempting a cascading delete
+    // that the database correctly rejects; the CI database is ephemeral.
+    const retained = await db.select({ businessId: reportExportEvents.businessId }).from(reportExportEvents);
+    const retainedBusinessIds = new Set(retained.map(row => row.businessId));
+    const retainedUserIds = new Set<string>();
+    for (const id of businessIds) {
+      if (retainedBusinessIds.has(id)) {
+        const owner = await db.select({ id: users.id }).from(users).where(eq(users.businessId, id));
+        for (const row of owner) retainedUserIds.add(row.id);
+      }
+    }
+    for (const id of userIds) {
+      if (!retainedUserIds.has(id)) await db.update(users).set({ businessId: null }).where(eq(users.id, id));
+    }
+    for (const id of businessIds) {
+      if (!retainedBusinessIds.has(id)) await db.delete(businesses).where(eq(businesses.id, id));
+    }
+    for (const id of userIds) {
+      if (!retainedUserIds.has(id)) await db.delete(users).where(eq(users.id, id));
+    }
   } finally {
     await pool.end();
   }
