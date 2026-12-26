@@ -1034,3 +1034,10 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Both types are business-scoped, currency-filterable, backed by immutable snapshots and source watermarks, and exported from the same saved snapshot to PDF/XLSX. PostgreSQL acceptance tests exercise GMD and NGN grouping/filtering, tenant isolation, calculations and export hash parity.
 - The first attempt (PR #358) caught a missing generated API-client request union for `savings` and `investment`; the ReportType and ReportRequestType contracts have both been updated. PR #358's original branch became dirty after the inventory smoke docs follow-up merged, so this rebased branch carries the same implementation on the current mainline without that docs conflict.
 - Phase 5 remains ACTIVE. Granular report sharing/revocation/audit, chart-series parity and integrated acceptance remain open. Phase 6 is not signed off.
+
+
+### Savings/investment snapshot constraint correction — 2026-12-26
+
+- PR #359 initial Backend CI passed shared/API/frontend typechecks, frontend/API builds and fresh migration application, then PostgreSQL acceptance exposed the existing `report_snapshots_report_type_check` constraint from migration 0040. The report type enum alone did not authorize `savings`/`investment` rows.
+- Migration `0043_savings_investment_report_types.sql` now updates both layers: adds the enum values and replaces the immutable snapshot CHECK constraint with the full allowlist (`revenue`, `transaction`, `customer`, `activity`, `daily_ledger`, `inventory`, `savings`, `investment`). No historical snapshot rows are rewritten.
+- Re-run fresh migration validation and all PostgreSQL acceptance tests on the new exact head; do not merge until both required workflows pass.
