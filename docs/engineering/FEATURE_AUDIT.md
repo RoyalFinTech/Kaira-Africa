@@ -983,3 +983,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - All product and movement queries are constrained to the authenticated business, with product/business matching on the movement join. Currency filters preserve separate currencies. Snapshot watermarks cover both inventory products and movements; PDF/XLSX exports consume the immutable snapshot.
 - PostgreSQL acceptance coverage exercises GMD/NGN separation, reorder risk, movement signs, outsider business isolation and snapshot-bound exports. Exact-head CI, fresh migration validation, PostgreSQL acceptance, Docker and deployment are still pending. Do not merge before all checks pass.
 - Remaining Phase 5 work includes savings and investment reports, sharing permissions and chart/export parity; Phase 6 integrated QA remains gated.
+
+
+## Inventory report deployed and credit-payment workflow in progress — 2026-12-26
+
+- PR #353 inventory report is merged and deployed to both Render services on 5fe1026a564f2d9deb6d5d0091281ff9f1c21c8c; Work Management checks, Backend CI/PostgreSQL acceptance and production Docker build passed.
+- New Daily Ledger credit workflow is being implemented on branch feat/daily-ledger-credit-payment-details-20261226: open a credit row to inspect original amount, linked repayment entries and remaining balance; record full or partial repayment as a separate debt_payment ledger row linked to the original credit; reject overpayment and preserve the original credit entry.
+- Migration 0041_daily_ledger_credit_payment_links.sql adds a business-scoped link from repayment rows to their credit entry. A PostgreSQL route acceptance test covers partial payment, final settlement, overpayment rejection and cross-business isolation.
+- Existing historical customer-level repayments created before this link was introduced cannot be reliably assigned to a specific credit record; the detail view discloses that limitation instead of fabricating a payment history.
+- After this ledger slice passes exact-head CI and deployment, continue with Inventory movement detail/history and explicit stock-out outcomes (sold, damaged, expired, lost, returned, other), keeping non-sale write-offs distinct from revenue. Then savings/investment reports, granular report sharing, chart/export parity and full Phase 6 integrated QA remain.
