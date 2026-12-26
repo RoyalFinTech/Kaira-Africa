@@ -2024,7 +2024,7 @@ components:
           type: string
         type:
           type: string
-          enum: [revenue, transaction, customer, activity, daily_ledger, team]
+          enum: [revenue, transaction, customer, activity, daily_ledger, inventory, team]
         status:
           type: string
           enum: [available, generating, failed]

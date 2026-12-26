@@ -1066,3 +1066,12 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 - Currency filtering is supported for Daily Ledger reports and remains grouped by source currency. Date filtering uses the ledger's recorded calendar date and includes the selected end date. Snapshot watermarks identify the ledger source table.
 - The Reports page now exposes a Daily Ledger card, and PDF/XLSX exports continue to use the exact immutable snapshot tables. PostgreSQL acceptance coverage was added for cash-versus-receivable separation, cross-business isolation and NGN currency filtering.
 - This is only the first operational-domain report. Inventory valuation/movement, savings and investment reports, sharing permissions, chart parity and full integrated QA remain open. Exact-head CI, fresh-database migration validation, PostgreSQL acceptance, production Docker build and deployment are still required; do not merge or deploy before all required checks pass.
+
+
+## Inventory report catalogue slice — implementation in progress (2026-12-26)
+
+- Added the source-backed `inventory` report type and migration `0040_inventory_report_type.sql`, extending the immutable snapshot allowlist without rewriting prior report history.
+- The snapshot aggregates active inventory products by currency using current on-hand quantity, unit cost and sale price, and counts products at or below reorder level. Movement activity is separately grouped by product currency and movement type over the selected reporting window; positive and negative quantity deltas are reported as incoming/outgoing units. Movement volume is not treated as sales revenue.
+- All product and movement queries are constrained to the authenticated business, with product/business matching on the movement join. Currency filters preserve separate currencies. Snapshot watermarks cover both inventory products and movements; PDF/XLSX exports consume the immutable snapshot.
+- PostgreSQL acceptance coverage exercises GMD/NGN separation, reorder risk, movement signs, outsider business isolation and snapshot-bound exports. Exact-head CI, fresh migration validation, PostgreSQL acceptance, Docker and deployment are still pending. Do not merge before all checks pass.
+- Remaining Phase 5 work includes savings and investment reports, sharing permissions and chart/export parity; Phase 6 integrated QA remains gated.

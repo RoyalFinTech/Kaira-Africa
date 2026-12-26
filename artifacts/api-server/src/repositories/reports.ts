@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
 import {
-  db, reports, reportSnapshots, transactions, customers, activityLogs, dailyLedgerEntries, type Report,
+  db, reports, reportSnapshots, transactions, customers, activityLogs, dailyLedgerEntries, inventoryProducts, inventoryMovements, type Report,
 } from "@workspace/db";
 
 const REPORT_LABELS: Record<string, string> = {
   revenue: "Revenue Report", transaction: "Transaction Report",
-  customer: "Customer Report", activity: "Activity Report", daily_ledger: "Daily Ledger Report",
+  customer: "Customer Report", activity: "Activity Report", daily_ledger: "Daily Ledger Report", inventory: "Inventory Report",
 };
 const METHOD_VERSION = "reports.aggregate.v1";
 const MINIMUM_PRIVACY_CELL = 5;
@@ -191,6 +191,51 @@ export async function generateReport(
         ],
       };
       description = `${cashCount} recorded cash-activity entries in the selected period and ${receivableCount} current unpaid receivable entries. Receivable balances are reported separately and are not counted as cash received.`;
+    } else if (input.type === "inventory") {
+      sourceTables.push("inventory_products", "inventory_movements");
+      const currencyFilter = input.currency && input.currency !== "ALL"
+        ? [eq(inventoryProducts.currency, input.currency)] : [];
+      const stockRows = await tx.select({
+        currency: inventoryProducts.currency,
+        productCount: count(),
+        totalUnits: sql<string>`coalesce(sum(${inventoryProducts.quantity}), 0)::text`,
+        costValueMinor: sql<string>`coalesce(sum(${inventoryProducts.quantity}::numeric * ${inventoryProducts.unitCostMinor}::numeric), 0)::text`,
+        retailValueMinor: sql<string>`coalesce(sum(${inventoryProducts.quantity}::numeric * ${inventoryProducts.salePriceMinor}::numeric), 0)::text`,
+        reorderRiskCount: sql<number>`count(*) filter (where ${inventoryProducts.quantity} <= ${inventoryProducts.reorderLevel})::int`,
+      }).from(inventoryProducts).where(and(
+        eq(inventoryProducts.businessId, businessId), eq(inventoryProducts.active, true), ...currencyFilter,
+      )).groupBy(inventoryProducts.currency).orderBy(inventoryProducts.currency);
+      const movementRows = await tx.select({
+        currency: inventoryProducts.currency,
+        movementType: inventoryMovements.type,
+        movementCount: count(),
+        netQuantityDelta: sql<string>`coalesce(sum(${inventoryMovements.quantityDelta}), 0)::text`,
+        incomingUnits: sql<string>`coalesce(sum(greatest(${inventoryMovements.quantityDelta}, 0)), 0)::text`,
+        outgoingUnits: sql<string>`coalesce(sum(abs(least(${inventoryMovements.quantityDelta}, 0))), 0)::text`,
+      }).from(inventoryMovements).innerJoin(inventoryProducts, and(
+        eq(inventoryMovements.productId, inventoryProducts.id),
+        eq(inventoryMovements.businessId, inventoryProducts.businessId),
+      )).where(and(
+        eq(inventoryMovements.businessId, businessId),
+        gte(inventoryMovements.createdAt, range.start), lt(inventoryMovements.createdAt, range.end),
+        ...currencyFilter,
+      )).groupBy(inventoryProducts.currency, inventoryMovements.type)
+        .orderBy(inventoryProducts.currency, inventoryMovements.type);
+      const productCount = stockRows.reduce((n, row) => n + row.productCount, 0);
+      const reorderRiskCount = stockRows.reduce((n, row) => n + row.reorderRiskCount, 0);
+      payload = {
+        schemaVersion: 1,
+        metrics: { activeProductCount: productCount, reorderRiskCount, movementGroupCount: movementRows.length },
+        tables: [
+          { name: "Current active stock by currency (valuation uses current unit cost and sale price)",
+            columns: ["Currency", "Products", "Units on hand", "Cost value (minor units)", "Retail value (minor units)", "At/below reorder level"],
+            rows: stockRows.map(row => [row.currency, row.productCount, row.totalUnits, row.costValueMinor, row.retailValueMinor, row.reorderRiskCount]) },
+          { name: "Inventory movements in selected period",
+            columns: ["Currency", "Movement type", "Movements", "Incoming units", "Outgoing units", "Net quantity change"],
+            rows: movementRows.map(row => [row.currency, row.movementType, row.movementCount, row.incomingUnits, row.outgoingUnits, row.netQuantityDelta]) },
+        ],
+      };
+      description = `${productCount} active products across ${stockRows.length} currencies; ${reorderRiskCount} products are at or below reorder level. Movement activity is reported separately from stock valuation.`;
     } else {
       sourceTables.push("activity_logs");
       const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
@@ -209,6 +254,12 @@ export async function generateReport(
     if (sourceTables.includes("transactions")) {
       const [watermark] = await tx.select({ value: max(transactions.createdAt) }).from(transactions).where(eq(transactions.businessId, businessId));
       sourceWatermarks.transactions = watermark.value?.toISOString() ?? null;
+    }
+    if (sourceTables.includes("inventory_products")) {
+      const [watermark] = await tx.select({ value: max(inventoryProducts.updatedAt) }).from(inventoryProducts).where(eq(inventoryProducts.businessId, businessId));
+      sourceWatermarks.inventory_products = watermark.value?.toISOString() ?? null;
+      const [movementWatermark] = await tx.select({ value: max(inventoryMovements.createdAt) }).from(inventoryMovements).where(eq(inventoryMovements.businessId, businessId));
+      sourceWatermarks.inventory_movements = movementWatermark.value?.toISOString() ?? null;
     }
     if (sourceTables.includes("daily_ledger_entries")) {
       const [watermark] = await tx.select({ value: max(dailyLedgerEntries.createdAt) }).from(dailyLedgerEntries).where(eq(dailyLedgerEntries.businessId, businessId));

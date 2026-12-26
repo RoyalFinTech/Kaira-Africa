@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { db, pool, dailyLedgerEntries, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
+import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
 import reportsRouter from "../src/routes/reports";
 import reportExportsRouter from "../src/routes/report-exports";
 import { errorHandler } from "../src/middlewares/error-handler";
@@ -127,6 +127,20 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
       amountMinor: 999999, currency: "USD", status: "recorded", recordedDate: ledgerDate,
     },
   ]);
+  await db.insert(inventoryProducts).values([
+    { businessId: owner.business.id, name: "CI low stock GMD", sku: `CI-INV-GMD-${owner.business.id}`, currency: "GMD", quantity: 3, reorderLevel: 5, unitCostMinor: 100, salePriceMinor: 200, active: true },
+    { businessId: owner.business.id, name: "CI healthy stock NGN", sku: `CI-INV-NGN-${owner.business.id}`, currency: "NGN", quantity: 10, reorderLevel: 2, unitCostMinor: 300, salePriceMinor: 500, active: true },
+    { businessId: outsider.business.id, name: "Outsider stock", sku: `CI-INV-OUT-${outsider.business.id}`, currency: "USD", quantity: 999, reorderLevel: 1, unitCostMinor: 1000, salePriceMinor: 2000, active: true },
+  ]);
+  const ownerProducts = await db.select({ id: inventoryProducts.id, currency: inventoryProducts.currency }).from(inventoryProducts).where(eq(inventoryProducts.businessId, owner.business.id));
+  const gmdProduct = ownerProducts.find(row => row.currency === "GMD")!;
+  const ngnProduct = ownerProducts.find(row => row.currency === "NGN")!;
+  await db.insert(inventoryMovements).values([
+    { businessId: owner.business.id, productId: gmdProduct.id, quantityDelta: 5, type: "purchase" },
+    { businessId: owner.business.id, productId: gmdProduct.id, quantityDelta: -2, type: "sale" },
+    { businessId: owner.business.id, productId: ngnProduct.id, quantityDelta: -1, type: "sale" },
+    { businessId: outsider.business.id, productId: (await db.select({ id: inventoryProducts.id }).from(inventoryProducts).where(eq(inventoryProducts.businessId, outsider.business.id)))[0]!.id, quantityDelta: 999, type: "purchase" },
+  ]);
   await startServer();
   const ledgerResponse = await request("/api/reports/generate", owner.token, "POST", { type: "daily_ledger", period: "month" });
   assert.equal(ledgerResponse.status, 201);
@@ -172,6 +186,46 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const ledgerXlsx = await request(`/api/reports/${ledgerReport.id}/export/xlsx`, owner.token, "POST");
   assert.equal(ledgerXlsx.status, 200);
   assert.deepEqual(Array.from(new Uint8Array(await ledgerXlsx.arrayBuffer()).slice(0, 2)), [0x50, 0x4b]);
+
+  const inventoryResponse = await request("/api/reports/generate", owner.token, "POST", { type: "inventory", period: "month" });
+  assert.equal(inventoryResponse.status, 201);
+  const inventoryReport = await inventoryResponse.json() as { id: string };
+  const inventorySnapshotResponse = await request(`/api/reports/${inventoryReport.id}/snapshot`, owner.token);
+  assert.equal(inventorySnapshotResponse.status, 200);
+  const inventorySnapshot = await inventorySnapshotResponse.json() as {
+    reportType: string; contentHash: string; sourceWatermarks: Record<string, unknown>;
+    payload: { metrics: Record<string, number>; tables: Array<{ rows: unknown[][] }> };
+  };
+  assert.equal(inventorySnapshot.reportType, "inventory");
+  assert.ok(inventorySnapshot.sourceWatermarks.inventory_products);
+  assert.ok(inventorySnapshot.sourceWatermarks.inventory_movements);
+  assert.equal(inventorySnapshot.payload.metrics.activeProductCount, 2);
+  assert.equal(inventorySnapshot.payload.metrics.reorderRiskCount, 1);
+  assert.deepEqual(inventorySnapshot.payload.tables[0].rows, [
+    ["GMD", 1, "3", "300", "600", 1],
+    ["NGN", 1, "10", "3000", "5000", 0],
+  ]);
+  assert.deepEqual(inventorySnapshot.payload.tables[1].rows, [
+    ["GMD", "purchase", 1, "5", "0", "5"],
+    ["GMD", "sale", 1, "0", "2", "-2"],
+    ["NGN", "sale", 1, "0", "1", "-1"],
+  ]);
+  const inventoryFilteredResponse = await request("/api/reports/generate", owner.token, "POST", {
+    type: "inventory", period: "month", currency: "NGN",
+  });
+  assert.equal(inventoryFilteredResponse.status, 201);
+  const inventoryFilteredReport = await inventoryFilteredResponse.json() as { id: string };
+  const inventoryFilteredSnapshot = await request(`/api/reports/${inventoryFilteredReport.id}/snapshot`, owner.token);
+  const inventoryFiltered = await inventoryFilteredSnapshot.json() as { filters: Record<string, string>; payload: { tables: Array<{ rows: unknown[][] }> } };
+  assert.equal(inventoryFiltered.filters.currency, "NGN");
+  assert.deepEqual(inventoryFiltered.payload.tables[0].rows, [["NGN", 1, "10", "3000", "5000", 0]]);
+  assert.deepEqual(inventoryFiltered.payload.tables[1].rows, [["NGN", "sale", 1, "0", "1", "-1"]]);
+  const inventoryPdf = await request(`/api/reports/${inventoryReport.id}/export/pdf`, owner.token, "POST");
+  assert.equal(inventoryPdf.status, 200);
+  assert.equal(inventoryPdf.headers.get("x-report-snapshot-hash"), inventorySnapshot.contentHash);
+  const inventoryXlsx = await request(`/api/reports/${inventoryReport.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(inventoryXlsx.status, 200);
+  assert.deepEqual(Array.from(new Uint8Array(await inventoryXlsx.arrayBuffer()).slice(0, 2)), [0x50, 0x4b]);
 
   const generatedResponse = await request("/api/reports/generate", owner.token, "POST", { type: "revenue", period: "month" });
   assert.equal(generatedResponse.status, 201);
