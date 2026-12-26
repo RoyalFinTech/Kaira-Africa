@@ -28,6 +28,7 @@ export const dailyLedgerEntries = pgTable(
     recordedTime: text("recorded_time"),
     paymentMethod: text("payment_method"),
     remarks: text("remarks"),
+    relatedEntryId: uuid("related_entry_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -35,6 +36,7 @@ export const dailyLedgerEntries = pgTable(
     index("daily_ledger_business_date_idx").on(table.businessId, table.recordedDate),
     index("daily_ledger_business_type_date_idx").on(table.businessId, table.entryType, table.recordedDate),
     index("daily_ledger_business_status_idx").on(table.businessId, table.status),
+    index("daily_ledger_related_entry_idx").on(table.businessId, table.relatedEntryId),
   ],
 );
 
