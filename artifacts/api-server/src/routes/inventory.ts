@@ -407,8 +407,10 @@ router.post("/inventory/products/:id/image", requireUser, requireRole("owner", "
 router.post("/inventory/products/:id/adjust", requireUser, requireRole("owner", "admin", "manager", "staff"), async (req, res) => {
   const input = adjustmentInput.parse(req.body);
   const businessId = requireBusiness(req);
-  if (input.type === "sale") {
-    throw new BadRequestError("Record a sale through Daily Ledger so revenue, stock and the linked movement are saved together.");
+  if (input.type === "sale" || input.type === "return") {
+    throw new BadRequestError(input.type === "sale"
+      ? "Record a sale through Daily Ledger so revenue, stock and the linked movement are saved together."
+      : "Record a return through the product movement details so it can be linked to the original sale.");
   }
 
   // Lock the product row and write the new quantity + movement in one transaction.
