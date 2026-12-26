@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, inventoryProducts, inventoryMovements, dailyLedgerEntries } from "@workspace/db";
+import { db, inventoryProducts, inventoryMovements, dailyLedgerEntries, users } from "@workspace/db";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { displayName } from "../lib/display-name";
 import { recordActivitySafely } from "../repositories/activity-logs";
@@ -164,12 +164,13 @@ router.get("/inventory/products/:id/details", requireUser, async (req, res) => {
     eq(inventoryProducts.id, productId), eq(inventoryProducts.businessId, businessId),
   )).limit(1);
   if (!product) throw new NotFoundError("Inventory product not found");
-  const rows = await db.select({ movement: inventoryMovements, linkedSale: dailyLedgerEntries })
+  const rows = await db.select({ movement: inventoryMovements, linkedSale: dailyLedgerEntries, recordedBy: users })
     .from(inventoryMovements)
     .leftJoin(dailyLedgerEntries, and(
       eq(dailyLedgerEntries.id, inventoryMovements.dailyLedgerEntryId),
       eq(dailyLedgerEntries.businessId, businessId),
     ))
+    .leftJoin(users, eq(users.id, inventoryMovements.userId))
     .where(and(
       eq(inventoryMovements.businessId, businessId),
       eq(inventoryMovements.productId, productId),
@@ -194,8 +195,9 @@ router.get("/inventory/products/:id/details", requireUser, async (req, res) => {
   }
   res.json({
     product: await serializeWithImage(product),
-    movements: rows.map(({ movement, linkedSale }) => ({
+    movements: rows.map(({ movement, linkedSale, recordedBy }) => ({
       ...movement,
+      recordedByName: recordedBy ? [recordedBy.firstName, recordedBy.lastName].filter(Boolean).join(" ").trim() || recordedBy.phoneNumber : null,
       linkedSale: linkedSale ? {
         id: linkedSale.id, description: linkedSale.description,
         amount: fromMinorUnits(Number(linkedSale.amountMinor), linkedSale.currency),
