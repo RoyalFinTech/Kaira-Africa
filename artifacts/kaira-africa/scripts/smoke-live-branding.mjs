@@ -1607,7 +1607,8 @@ try {
       await pinPage.getByLabel('Movement type').selectOption('purchase');
       await pinPage.getByLabel('Quantity (bag)').fill('1');
       await pinPage.getByRole('button', { name: 'Save stock movement' }).click();
-      await pinPage.getByText('13 bag', { exact: true }).first().waitFor({ state: 'visible', timeout: 10_000 });
+      await pinPage.getByText('Current quantity: 13 bag. Each movement keeps its own date, reason and staff record.', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+      await pinPage.getByText('Purchase movement recorded for Rice 25 kg bag.', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
       assert.equal(inventoryAdjustmentRequests.length, 1, 'Stock movement form should send one intercepted movement request');
       assert.equal(inventoryAdjustmentRequests[0].type, 'purchase', 'Stock receive should use the purchase movement type');
       assert.equal(inventoryAdjustmentRequests[0].quantity, 1, 'Stock receive should add exactly one unit');
