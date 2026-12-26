@@ -70,7 +70,7 @@ test("inventory movement history records write-offs and linked returns without i
   const outsider = await makeOwner();
   const [product] = await db.insert(inventoryProducts).values({
     businessId: owner.business.id, name: "Rice 25kg", sku: "RICE-MOVE-CI",
-    quantity: 10, currency: "GMD", unit: "bag", reorderLevel: 2,
+    quantity: 6, currency: "GMD", unit: "bag", reorderLevel: 2,
     unitCostMinor: 50000, salePriceMinor: 65000,
   }).returning();
   const today = new Date().toISOString().slice(0, 10);
@@ -89,7 +89,7 @@ test("inventory movement history records write-offs and linked returns without i
   const details = await call(`/api/inventory/products/${product.id}/details`, owner.token);
   assert.equal(details.status, 200);
   const initial = await details.json() as { product: { quantity: number }; returnableSales: Array<{ id: string; remainingQuantity: number }> };
-  assert.equal(initial.product.quantity, 10);
+  assert.equal(initial.product.quantity, 6);
   assert.equal(initial.returnableSales[0]?.id, sale.id);
   assert.equal(initial.returnableSales[0]?.remainingQuantity, 4);
 
@@ -147,7 +147,7 @@ test("inventory movement history records write-offs and linked returns without i
     movements: Array<{ type: string; quantityDelta: number; recordedByName: string | null }>;
     returnableSales: Array<{ remainingQuantity: number }>;
   };
-  assert.equal(finalBody.product.quantity, 9, "10 opening - 2 damaged - 1 expired - 1 lost + 3 returned = 9");
+  assert.equal(finalBody.product.quantity, 5, "6 remaining after sale - 2 damaged - 1 expired - 1 lost + 3 returned = 5");
   assert.equal(finalBody.returnableSales[0]?.remainingQuantity, 1);
   assert.ok(finalBody.movements.some(item => item.type === "damaged" && item.quantityDelta === -2));
   assert.ok(finalBody.movements.some(item => item.type === "expired" && item.quantityDelta === -1));
