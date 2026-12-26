@@ -1002,3 +1002,18 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - Direct sales remain in Daily Ledger, where stock decrement, revenue and the linked inventory sale movement are already committed in one transaction. Inventory movement endpoints reject direct sale creation to prevent revenue duplication. Non-sale write-offs reduce stock and do not create cash revenue.
 - Migration 0042_inventory_movement_history.sql adds event date and original-sale reference. Existing movement dates are backfilled from linked ledger sale dates where available, otherwise movement creation dates. PostgreSQL acceptance tests are being added for write-offs, returns, over-return prevention, direct-sale rejection, staff attribution and tenant isolation. PR/CI/deployment are still pending.
 - Remaining Phase 5 work: finish Inventory movement acceptance and deploy; savings and investment reports; granular report sharing/view/export/download permissions and revocation/audit; chart/export parity and immutable snapshot consistency. Phase 6 integrated QA remains the final release gate and is not signed off.
+
+
+## PR #355 inventory release and live smoke follow-up — 2026-12-26
+
+- PR #355 merged as `d73c19ade15ba7e70dbafa8ae1cd6ca06f135c5e`; frontend deployment `dep-dco0370m7kps738r2l4g` and API deployment `dep-dco0370m7kps738r2krg` are both confirmed LIVE on that exact SHA.
+- Exact-head Work Management checks, Backend CI (including migration validation and PostgreSQL acceptance), production Docker build, and anonymous business-data access check passed. The PostgreSQL suite covers stock write-offs, linked returns and over-return prevention, no-negative stock, direct-sale rejection, staff attribution and tenant isolation.
+- The first post-merge real-browser branding smoke verified the exact deployed commit, official logo, social preview, PWA assets, splash/onboarding, phone/PIN login, dashboard, profile and CRM flows, then failed at the inventory assertion because the smoke script still expected the retired quick-action button `Receive one bag of Rice 25 kg bag`. The current product UI correctly uses **Details & movements**, a movement-type selector and **Save stock movement**.
+- A focused follow-up branch updates only the browser fixture and assertions to exercise the current product details GET endpoint and POST movement endpoint. It records a purchase movement and verifies the returned quantity/history. This is a test-harness correction, not a production behavior change. Re-run exact-head CI and the live browser smoke before calling the full release smoke green.
+- Phase 5 remains ACTIVE. Savings and investment source-backed reports, report-sharing grants/revocation/audit, chart/export parity, and final integrated acceptance remain open. Phase 6 is not signed off.
+
+
+### PR #356 validation correction — 2026-12-26
+
+- Initial exact-head CI caught an over-escaped slash in the two new inventory route-matcher regex literals during the smoke script syntax check. No production code was affected; the script syntax check stopped before builds or API tests ran.
+- Corrected both regex literals on follow-up head `d15f46e1e1d4723bc8e7ac8d7d4332d54ef500a9`. The new exact-head Work Management and Backend CI runs must pass before merge; the post-deploy browser smoke must then confirm the current stock-movement workflow end to end.
