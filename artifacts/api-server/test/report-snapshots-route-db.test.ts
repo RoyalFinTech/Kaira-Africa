@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
+import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, savingsGoals, savingsEntries, investmentPlans, investmentDailyRecords, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
 import reportsRouter from "../src/routes/reports";
 import reportExportsRouter from "../src/routes/report-exports";
 import { errorHandler } from "../src/middlewares/error-handler";
@@ -226,6 +226,77 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const inventoryXlsx = await request(`/api/reports/${inventoryReport.id}/export/xlsx`, owner.token, "POST");
   assert.equal(inventoryXlsx.status, 200);
   assert.deepEqual(Array.from(new Uint8Array(await inventoryXlsx.arrayBuffer()).slice(0, 2)), [0x50, 0x4b]);
+
+  const savedDate = new Date().toISOString().slice(0, 10);
+  const [goal] = await db.insert(savingsGoals).values({
+    businessId: owner.business.id, name: "CI emergency savings", currency: "GMD",
+    targetMinor: 50000, savingFrequency: "weekly", status: "active",
+  }).returning({ id: savingsGoals.id });
+  await db.insert(savingsEntries).values([
+    { businessId: owner.business.id, goalId: goal.id, entryType: "deposit", amountMinor: 10000, currency: "GMD", savedDate, destinationType: "mobile_money", provider: "CI fixture" },
+    { businessId: owner.business.id, goalId: goal.id, entryType: "withdrawal", amountMinor: 2500, currency: "GMD", savedDate, destinationType: "mobile_money", provider: "CI fixture" },
+    { businessId: outsider.business.id, entryType: "deposit", amountMinor: 999999, currency: "USD", savedDate, destinationType: "mobile_money", provider: "CI outsider" },
+  ]);
+  const [plan] = await db.insert(investmentPlans).values({
+    businessId: owner.business.id, name: "CI market stall", businessCategory: "retail",
+    currency: "GMD", initialInvestmentMinor: 20000, additionalCostsMinor: 5000,
+    expectedRevenueMinor: 50000, expectedProfitMinor: 15000, status: "active",
+  }).returning({ id: investmentPlans.id });
+  const [outsiderPlan] = await db.insert(investmentPlans).values({
+    businessId: outsider.business.id, name: "Outsider plan", businessCategory: "retail",
+    currency: "USD", initialInvestmentMinor: 90000, additionalCostsMinor: 0,
+    expectedRevenueMinor: 200000, expectedProfitMinor: 110000, status: "active",
+  }).returning({ id: investmentPlans.id });
+  await db.insert(investmentDailyRecords).values([
+    { businessId: owner.business.id, planId: plan.id, recordDate: savedDate, salesMinor: 8000, expensesMinor: 3000 },
+    { businessId: outsider.business.id, planId: outsiderPlan.id, recordDate: savedDate, salesMinor: 999999, expensesMinor: 0 },
+  ]);
+
+  const savingsResponse = await request("/api/reports/generate", owner.token, "POST", { type: "savings", period: "month" });
+  assert.equal(savingsResponse.status, 201);
+  const savingsReport = await savingsResponse.json() as { id: string };
+  const savingsSnapshotResponse = await request(`/api/reports/${savingsReport.id}/snapshot`, owner.token);
+  assert.equal(savingsSnapshotResponse.status, 200);
+  const savingsSnapshot = await savingsSnapshotResponse.json() as {
+    reportType: string; contentHash: string; sourceWatermarks: Record<string, unknown>;
+    payload: { metrics: Record<string, number>; tables: Array<{ rows: unknown[][] }> };
+  };
+  assert.equal(savingsSnapshot.reportType, "savings");
+  assert.ok(savingsSnapshot.sourceWatermarks.savings_entries);
+  assert.ok(savingsSnapshot.sourceWatermarks.savings_goals);
+  assert.equal(savingsSnapshot.payload.metrics.periodEntryCount, 2);
+  assert.equal(savingsSnapshot.payload.metrics.currentGoalCount, 1);
+  assert.deepEqual(savingsSnapshot.payload.tables[0].rows, [["GMD", "deposit", "10000", 1], ["GMD", "withdrawal", "2500", 1]]);
+  assert.deepEqual(savingsSnapshot.payload.tables[1].rows, [["GMD", 1, "50000", "10000", "2500", "7500"]]);
+  const savingsPdf = await request(`/api/reports/${savingsReport.id}/export/pdf`, owner.token, "POST");
+  assert.equal(savingsPdf.status, 200);
+  assert.equal(savingsPdf.headers.get("x-report-snapshot-hash"), savingsSnapshot.contentHash);
+  const savingsXlsx = await request(`/api/reports/${savingsReport.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(savingsXlsx.status, 200);
+  assert.deepEqual(Array.from(new Uint8Array(await savingsXlsx.arrayBuffer()).slice(0, 2)), [0x50, 0x4b]);
+
+  const investmentResponse = await request("/api/reports/generate", owner.token, "POST", { type: "investment", period: "month" });
+  assert.equal(investmentResponse.status, 201);
+  const investmentReport = await investmentResponse.json() as { id: string };
+  const investmentSnapshotResponse = await request(`/api/reports/${investmentReport.id}/snapshot`, owner.token);
+  assert.equal(investmentSnapshotResponse.status, 200);
+  const investmentSnapshot = await investmentSnapshotResponse.json() as {
+    reportType: string; contentHash: string; sourceWatermarks: Record<string, unknown>;
+    payload: { metrics: Record<string, number>; tables: Array<{ rows: unknown[][] }> };
+  };
+  assert.equal(investmentSnapshot.reportType, "investment");
+  assert.ok(investmentSnapshot.sourceWatermarks.investment_plans);
+  assert.ok(investmentSnapshot.sourceWatermarks.investment_daily_records);
+  assert.equal(investmentSnapshot.payload.metrics.actualRecordCount, 1);
+  assert.equal(investmentSnapshot.payload.metrics.currentPlanCount, 1);
+  assert.deepEqual(investmentSnapshot.payload.tables[0].rows, [["GMD", 1, "8000", "3000", "5000"]]);
+  assert.deepEqual(investmentSnapshot.payload.tables[1].rows, [["GMD", 1, "20000", "5000", "50000", "15000"]]);
+  const investmentPdf = await request(`/api/reports/${investmentReport.id}/export/pdf`, owner.token, "POST");
+  assert.equal(investmentPdf.status, 200);
+  assert.equal(investmentPdf.headers.get("x-report-snapshot-hash"), investmentSnapshot.contentHash);
+  const investmentXlsx = await request(`/api/reports/${investmentReport.id}/export/xlsx`, owner.token, "POST");
+  assert.equal(investmentXlsx.status, 200);
+  assert.deepEqual(Array.from(new Uint8Array(await investmentXlsx.arrayBuffer()).slice(0, 2)), [0x50, 0x4b]);
 
   const generatedResponse = await request("/api/reports/generate", owner.token, "POST", { type: "revenue", period: "month" });
   assert.equal(generatedResponse.status, 201);
