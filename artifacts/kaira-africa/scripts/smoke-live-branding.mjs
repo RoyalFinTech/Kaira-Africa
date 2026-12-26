@@ -1603,7 +1603,7 @@ try {
       assert.ok(inventoryImageRequests[0].imageBytes > 0 && inventoryImageRequests[0].imageBytes <= 200 * 1024, 'Compressed JPEG upload must be 200 KB or smaller after base64 decoding');
       assert.equal(await pinPage.getByRole('button', { name: 'Print / Save PDF' }).count(), 1, 'Inventory should expose a print/save PDF action');
       await pinPage.getByRole('button', { name: 'Details & movements' }).click();
-      await pinPage.getByRole('heading', { name: 'Rice 25 kg bag · Stock details' }).waitFor({ state: 'visible', timeout: 10_000 });
+      await pinPage.getByText('Rice 25 kg bag · Stock details', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
       await pinPage.getByLabel('Movement type').selectOption('purchase');
       await pinPage.getByLabel('Quantity (bag)').fill('1');
       await pinPage.getByRole('button', { name: 'Save stock movement' }).click();
