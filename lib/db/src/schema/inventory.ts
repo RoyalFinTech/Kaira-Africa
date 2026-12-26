@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, bigint, boolean, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, bigint, boolean, timestamp, date, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { businesses } from "./businesses";
@@ -40,6 +40,8 @@ export const inventoryMovements = pgTable(
     type: text("type").notNull().default("adjustment"),
     reason: text("reason"),
     dailyLedgerEntryId: uuid("daily_ledger_entry_id"),
+    relatedDailyLedgerEntryId: uuid("related_daily_ledger_entry_id"),
+    movementDate: date("movement_date", { mode: "string" }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -47,6 +49,8 @@ export const inventoryMovements = pgTable(
     index("inventory_movements_product_idx").on(table.productId),
     index("inventory_movements_created_idx").on(table.businessId, table.createdAt),
     uniqueIndex("inventory_movements_daily_ledger_entry_unique").on(table.dailyLedgerEntryId),
+    index("inventory_movements_product_date_idx").on(table.businessId, table.productId, table.movementDate),
+    index("inventory_movements_related_ledger_idx").on(table.businessId, table.relatedDailyLedgerEntryId),
   ],
 );
 
