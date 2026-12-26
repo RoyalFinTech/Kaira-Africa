@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import {
-  FileText, TrendingUp, Users, Activity, Download, RefreshCw, Package, PiggyBank, BriefcaseBusiness,
+  FileText, TrendingUp, Users, Activity, Download, RefreshCw, Package, PiggyBank, Briefcase,
   CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
   Database, ShieldCheck, ClipboardList
 } from 'lucide-react';
@@ -106,7 +106,7 @@ const reportDefs = [
     type: 'investment' as const,
     name: 'Investment Report',
     description: 'Recorded daily sales and expenses alongside separate investment-plan forecasts, grouped by currency.',
-    icon: BriefcaseBusiness,
+    icon: Briefcase,
     color: 'text-indigo-600',
     bg: 'bg-indigo-50 dark:bg-indigo-950/20',
   },
