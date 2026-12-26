@@ -10,7 +10,7 @@ import { KairaLogo } from "@/components/common/KairaLogo";
 import { PaginationControls } from "@/components/common/PaginationControls";
 import { PageTransition } from "@/components/common/PageTransition";
 import { PrintableBusinessDocument, printKairaDocument } from "@/components/common/PrintableBusinessDocument";
-import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, updateDailyLedgerStatus, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
+import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, updateDailyLedgerStatus, getDailyLedgerEntryDetails, recordDailyLedgerPayment, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
 import { formatCurrency, formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 import { INVENTORY_CATEGORIES } from "@/lib/inventory-categories";
@@ -64,6 +64,11 @@ export default function DailyLedgerPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethodForDebt, setPaymentMethodForDebt] = useState<"cash" | "bank_transfer" | "mobile_money" | "card" | "other">("cash");
+  const [paymentRemarks, setPaymentRemarks] = useState("");
+  const [savingPayment, setSavingPayment] = useState(false);
   const [printingPeriod, setPrintingPeriod] = useState(false);
   const [printPending, setPrintPending] = useState(false);
   const [printError, setPrintError] = useState<string | null>(null);
@@ -87,6 +92,11 @@ export default function DailyLedgerPage() {
   const stockLinkedSale = entryType === "sale" && Boolean(selectedProduct);
   const productSaleTotal = selectedProduct ? selectedProduct.salePrice * Number(quantity || 0) : 0;
   const response = ledgerQuery.data;
+  const detailsQuery = useQuery({
+    queryKey: ["daily-ledger-details", selectedEntryId],
+    queryFn: () => getDailyLedgerEntryDetails(selectedEntryId!),
+    enabled: Boolean(selectedEntryId),
+  });
   const summary = response?.summary;
   const activeCurrency = response?.currency ?? currency;
 
@@ -226,6 +236,31 @@ export default function DailyLedgerPage() {
     link.download = "kaira-ledger-" + currency.toLowerCase() + "-" + startDate + "-to-" + endDate + ".csv";
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const submitDebtPayment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedEntryId) return;
+    const amountValue = parseMoneyInput(paymentAmount);
+    if (!Number.isFinite(amountValue) || amountValue <= 0) {
+      setFormError("Enter a payment amount greater than zero.");
+      return;
+    }
+    setSavingPayment(true); setFormError(null); setNotice(null);
+    try {
+      await recordDailyLedgerPayment(selectedEntryId, {
+        amount: amountValue, paymentMethod: paymentMethodForDebt,
+        recordedDate: todayDate(), remarks: paymentRemarks.trim() || undefined,
+      });
+      setPaymentAmount(""); setPaymentRemarks("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["daily-ledger"] }),
+        queryClient.invalidateQueries({ queryKey: ["daily-ledger-details", selectedEntryId] }),
+      ]);
+      setNotice("Payment recorded and applied to this credit entry.");
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not record this payment.");
+    } finally { setSavingPayment(false); }
   };
 
   const markDebtPaid = async (id: string) => {
@@ -428,7 +463,7 @@ export default function DailyLedgerPage() {
                       <div><dt className="text-xs text-muted-foreground">Balance left</dt><dd>{entry.entryType === "debt" ? formatCurrency(entry.balance ?? entry.amount, entry.currency) : "—"}</dd></div>
                     </dl>
                     {entry.remarks && <p className="mt-2 break-words text-xs text-muted-foreground">Note: {entry.remarks}</p>}
-                    {entry.entryType === "debt" && entry.status !== "paid" && <Button type="button" size="sm" variant="outline" className="mt-3 w-full gap-1" disabled={updatingId === entry.id} onClick={() => void markDebtPaid(entry.id)}><CheckCircle2 className="h-3.5 w-3.5" />{updatingId === entry.id ? "Saving…" : "Mark paid"}</Button>}
+                    {entry.entryType === "debt" && <Button type="button" size="sm" variant="outline" className="mt-3 w-full gap-1" onClick={() => { setSelectedEntryId(entry.id); setPaymentAmount(""); setFormError(null); }}><WalletCards className="h-3.5 w-3.5" />Open credit details / record payment</Button>}
                   </article>
                 ))}
               </div>
@@ -445,7 +480,7 @@ export default function DailyLedgerPage() {
                     <td className="px-3 py-3 capitalize text-muted-foreground">{(entry.paymentMethod || "—").replace("_", " ")}</td><td className="max-w-[200px] whitespace-normal px-3 py-3 text-muted-foreground">{entry.remarks || "—"}</td>
                     <td className="px-3 py-3">{entry.entryType === "debt" ? <Badge variant={entry.status === "paid" ? "default" : "destructive"}>{entry.status === "paid" ? "Paid" : "Unpaid"}</Badge> : <span className="text-xs text-muted-foreground">Recorded</span>}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{formatCurrency(entry.amount, entry.currency)}</td><td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{entry.entryType === "debt" ? formatCurrency(entry.balance ?? entry.amount, entry.currency) : "—"}</td>
-                    <td className="px-3 py-3 text-right">{entry.entryType === "debt" && entry.status !== "paid" ? <Button type="button" size="sm" variant="outline" disabled={updatingId === entry.id} onClick={() => void markDebtPaid(entry.id)} className="gap-1 whitespace-nowrap"><CheckCircle2 className="h-3.5 w-3.5" />{updatingId === entry.id ? "Saving…" : "Mark paid"}</Button> : <span className="text-xs text-muted-foreground">—</span>}</td>
+                    <td className="px-3 py-3 text-right">{entry.entryType === "debt" ? <Button type="button" size="sm" variant="outline" onClick={() => { setSelectedEntryId(entry.id); setPaymentAmount(""); setFormError(null); }} className="gap-1 whitespace-nowrap"><WalletCards className="h-3.5 w-3.5" />Open / pay</Button> : <span className="text-xs text-muted-foreground">—</span>}</td>
                   </tr>)}</tbody>
                 </table>
               </div>
@@ -460,6 +495,50 @@ export default function DailyLedgerPage() {
             )}
           </CardContent>
         </Card>
+        {selectedEntryId && (
+          <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Credit entry details">
+            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-background p-5 shadow-2xl sm:rounded-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div><h2 className="text-lg font-semibold">Credit entry details</h2><p className="text-sm text-muted-foreground">Review payments and record a full or partial settlement.</p></div>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedEntryId(null)}>Close</Button>
+              </div>
+              {detailsQuery.isLoading ? <p className="py-8 text-sm text-muted-foreground">Loading credit details…</p> : detailsQuery.isError ? <p className="py-4 text-sm text-destructive">Could not load this credit entry. Close and try again.</p> : detailsQuery.data && (
+                <div className="mt-4 space-y-4">
+                  <div className="rounded-xl border bg-muted/30 p-4">
+                    <p className="font-semibold">{detailsQuery.data.entry.description}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{detailsQuery.data.entry.customerName || "Customer not named"} · {detailsQuery.data.entry.recordedDate}</p>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                      <div><p className="text-xs text-muted-foreground">Original credit</p><p className="font-semibold">{formatCurrency(detailsQuery.data.entry.amount, detailsQuery.data.entry.currency)}</p></div>
+                      <div><p className="text-xs text-muted-foreground">Paid so far</p><p className="font-semibold">{formatCurrency(detailsQuery.data.paid, detailsQuery.data.entry.currency)}</p></div>
+                      <div><p className="text-xs text-muted-foreground">Balance left</p><p className="font-semibold">{formatCurrency(detailsQuery.data.outstanding ?? 0, detailsQuery.data.entry.currency)}</p></div>
+                    </div>
+                    <Badge className="mt-3" variant={detailsQuery.data.entry.status === "paid" ? "default" : "destructive"}>{detailsQuery.data.entry.status === "paid" ? "Fully paid" : detailsQuery.data.paid > 0 ? "Partially paid" : "Unpaid"}</Badge>
+                  </div>
+                  <div><h3 className="mb-2 text-sm font-semibold">Payment history</h3>
+                    {detailsQuery.data.payments.length ? <div className="space-y-2">{detailsQuery.data.payments.map((payment) => <div key={payment.id} className="flex items-start justify-between gap-3 rounded-lg border p-3 text-sm"><div><p className="font-medium">{payment.recordedDate} · {(payment.paymentMethod || "payment").replace(/_/g, " ")}</p>{payment.remarks && <p className="text-xs text-muted-foreground">{payment.remarks}</p>}</div><p className="font-semibold">{formatCurrency(payment.amount, payment.currency)}</p></div>)}</div> : <p className="text-sm text-muted-foreground">No payments have been recorded against this credit yet.</p>}
+                  </div>
+                  {detailsQuery.data.entry.status !== "paid" && (
+                    <form onSubmit={submitDebtPayment} className="space-y-3 rounded-xl border p-4">
+                      <h3 className="font-semibold">Record a payment</h3>
+                      <label className="block space-y-1 text-sm">Amount received
+                        <Input value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} inputMode="decimal" placeholder={"Outstanding: " + formatCurrency(detailsQuery.data.outstanding ?? 0, detailsQuery.data.entry.currency)} required />
+                      </label>
+                      <label className="block space-y-1 text-sm">Payment method
+                        <select className="h-10 w-full rounded-md border bg-background px-3" value={paymentMethodForDebt} onChange={(event) => setPaymentMethodForDebt(event.target.value as typeof paymentMethodForDebt)}>
+                          <option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option>
+                        </select>
+                      </label>
+                      <label className="block space-y-1 text-sm">Note / reference (optional)
+                        <Input value={paymentRemarks} onChange={(event) => setPaymentRemarks(event.target.value)} placeholder="Receipt number or short note" />
+                      </label>
+                      <Button type="submit" className="w-full" disabled={savingPayment}>{savingPayment ? "Saving payment…" : "Save payment"}</Button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
         <PrintableBusinessDocument id="daily-ledger-print" title={`Daily Ledger Report · ${printSnapshot?.response.currency ?? activeCurrency}`} documentNumber={(printSnapshot?.startDate ?? startDate) + " to " + (printSnapshot?.endDate ?? endDate)} issuedAt={new Date().toLocaleString()}>
           <p><strong>Reporting period:</strong> {printSnapshot?.startDate ?? startDate} through {printSnapshot?.endDate ?? endDate}</p>
           <p><strong>Entries included:</strong> {printSnapshot?.entries.length ?? response?.entries.length ?? 0} of {printSnapshot?.response.pagination.total ?? response?.pagination.total ?? 0} records in the period.</p>
