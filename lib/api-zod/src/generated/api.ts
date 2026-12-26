@@ -806,7 +806,7 @@ export const ListReportsResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "description": zod.string(),
-  "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'daily_ledger', 'team']),
+  "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'daily_ledger', 'inventory', 'team']),
   "status": zod.enum(['available', 'generating', 'failed']),
   "period": zod.string().nullish(),
   "generatedAt": zod.string().nullish(),
@@ -820,7 +820,7 @@ export const ListReportsResponse = zod.array(ListReportsResponseItem)
  * @summary Generate a report
  */
 export const GenerateReportBody = zod.object({
-  "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'daily_ledger', 'team']),
+  "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'daily_ledger', 'inventory', 'team']),
   "period": zod.string(),
   "startDate": zod.string().optional(),
   "endDate": zod.string().optional(),
@@ -831,7 +831,7 @@ export const GenerateReportResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "description": zod.string(),
-  "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'daily_ledger', 'team']),
+  "type": zod.enum(['revenue', 'transaction', 'customer', 'activity', 'daily_ledger', 'inventory', 'team']),
   "status": zod.enum(['available', 'generating', 'failed']),
   "period": zod.string().nullish(),
   "generatedAt": zod.string().nullish(),
