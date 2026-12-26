@@ -44,7 +44,9 @@ router.get("/daily-ledger/:id/details", requireUser, async (req, res) => {
         eq(dailyLedgerEntries.entryType, "debt_payment"),
       )).orderBy(desc(dailyLedgerEntries.recordedDate), desc(dailyLedgerEntries.createdAt))
     : [];
-  const paidMinor = payments.reduce((sum, payment) => sum + Number(payment.amountMinor), 0);
+  const paidMinor = entry.entryType === "debt"
+    ? Math.max(0, Number(entry.amountMinor) - Number(entry.balanceMinor ?? entry.amountMinor))
+    : 0;
   res.json({
     entry: serialize(entry),
     payments: payments.map(serialize),
