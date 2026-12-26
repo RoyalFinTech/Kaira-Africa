@@ -871,7 +871,7 @@ try {
       return;
     }
 
-    const inventoryDetailsRoute = pathname.match(/\\/api\\/inventory\\/products\\/([^/]+)\\/details$/);
+    const inventoryDetailsRoute = pathname.match(/\/api\/inventory\/products\/([^/]+)\/details$/);
     if (inventoryDetailsRoute && method === 'GET') {
       const product = inventoryFixtureProducts.find((item) => item.id === inventoryDetailsRoute[1]);
       if (!product) {
@@ -891,7 +891,7 @@ try {
       return;
     }
 
-    const movementRoute = pathname.match(/\\/api\\/inventory\\/products\\/([^/]+)\\/movements$/);
+    const movementRoute = pathname.match(/\/api\/inventory\/products\/([^/]+)\/movements$/);
     if (movementRoute && method === 'POST') {
       const input = JSON.parse(request.postData() || '{}');
       inventoryAdjustmentRequests.push({ productId: movementRoute[1], ...input });
