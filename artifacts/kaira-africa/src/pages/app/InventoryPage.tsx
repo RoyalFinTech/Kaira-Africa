@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, ArrowDown, ArrowUp, AlertTriangle, ImagePlus, Package, Boxes, CircleHelp, X, LoaderCircle, Camera, Upload, Printer, Pencil } from "lucide-react";
+import { Plus, AlertTriangle, ImagePlus, Package, Boxes, CircleHelp, X, LoaderCircle, Camera, Upload, Printer, Pencil } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
