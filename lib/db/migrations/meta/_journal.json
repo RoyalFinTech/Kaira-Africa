@@ -288,6 +288,13 @@
       "when": 1798245000000,
       "tag": "0040_inventory_report_type",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798246800000,
+      "tag": "0041_daily_ledger_payment_links",
+      "breakpoints": true
     }
   ]
 }
