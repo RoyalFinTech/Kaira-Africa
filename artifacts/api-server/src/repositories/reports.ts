@@ -12,6 +12,13 @@ const REPORT_LABELS: Record<string, string> = {
 const METHOD_VERSION = "reports.aggregate.v1";
 const MINIMUM_PRIVACY_CELL = 5;
 
+function timestampToIso(value: unknown): string | null {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+}
+
 function resolveRange(input: { period: string; startDate?: string; endDate?: string }, capturedAt: Date) {
   if (input.startDate && input.endDate) {
     const start = new Date(input.startDate);
@@ -380,15 +387,15 @@ export async function generateReport(
     }
     if (sourceTables.includes("savings_entries")) {
       const [watermark] = await tx.select({ value: max(savingsEntries.createdAt) }).from(savingsEntries).where(eq(savingsEntries.businessId, businessId));
-      sourceWatermarks.savings_entries = watermark.value?.toISOString() ?? null;
+      sourceWatermarks.savings_entries = timestampToIso(watermark.value);
       const [goalWatermark] = await tx.select({ value: max(savingsGoals.updatedAt) }).from(savingsGoals).where(eq(savingsGoals.businessId, businessId));
-      sourceWatermarks.savings_goals = goalWatermark.value?.toISOString() ?? null;
+      sourceWatermarks.savings_goals = timestampToIso(goalWatermark.value);
     }
     if (sourceTables.includes("investment_plans")) {
       const [watermark] = await tx.select({ value: max(investmentPlans.updatedAt) }).from(investmentPlans).where(eq(investmentPlans.businessId, businessId));
-      sourceWatermarks.investment_plans = watermark.value?.toISOString() ?? null;
+      sourceWatermarks.investment_plans = timestampToIso(watermark.value);
       const [recordWatermark] = await tx.select({ value: max(investmentDailyRecords.createdAt) }).from(investmentDailyRecords).where(eq(investmentDailyRecords.businessId, businessId));
-      sourceWatermarks.investment_daily_records = recordWatermark.value?.toISOString() ?? null;
+      sourceWatermarks.investment_daily_records = timestampToIso(recordWatermark.value);
     }
     if (sourceTables.includes("activity_logs")) {
       const [watermark] = await tx.select({ value: max(activityLogs.createdAt) }).from(activityLogs).where(eq(activityLogs.businessId, businessId));
