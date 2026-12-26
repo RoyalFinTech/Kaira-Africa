@@ -255,7 +255,13 @@ export async function generateReport(
       const [watermark] = await tx.select({ value: max(transactions.createdAt) }).from(transactions).where(eq(transactions.businessId, businessId));
       sourceWatermarks.transactions = watermark.value?.toISOString() ?? null;
     }
-    if (sourceTables.includes("inventory_products")) {\n      const [watermark] = await tx.select({ value: max(inventoryProducts.updatedAt) }).from(inventoryProducts).where(eq(inventoryProducts.businessId, businessId));\n      sourceWatermarks.inventory_products = watermark.value?.toISOString() ?? null;\n      const [movementWatermark] = await tx.select({ value: max(inventoryMovements.createdAt) }).from(inventoryMovements).where(eq(inventoryMovements.businessId, businessId));\n      sourceWatermarks.inventory_movements = movementWatermark.value?.toISOString() ?? null;\n    }\n    if (sourceTables.includes("daily_ledger_entries")) {
+    if (sourceTables.includes("inventory_products")) {
+      const [watermark] = await tx.select({ value: max(inventoryProducts.updatedAt) }).from(inventoryProducts).where(eq(inventoryProducts.businessId, businessId));
+      sourceWatermarks.inventory_products = watermark.value?.toISOString() ?? null;
+      const [movementWatermark] = await tx.select({ value: max(inventoryMovements.createdAt) }).from(inventoryMovements).where(eq(inventoryMovements.businessId, businessId));
+      sourceWatermarks.inventory_movements = movementWatermark.value?.toISOString() ?? null;
+    }
+    if (sourceTables.includes("daily_ledger_entries")) {
       const [watermark] = await tx.select({ value: max(dailyLedgerEntries.createdAt) }).from(dailyLedgerEntries).where(eq(dailyLedgerEntries.businessId, businessId));
       sourceWatermarks.daily_ledger_entries = watermark.value?.toISOString() ?? null;
     }
