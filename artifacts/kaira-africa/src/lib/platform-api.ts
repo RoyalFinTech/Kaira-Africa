@@ -150,7 +150,7 @@ export interface InventoryMovementRecord {
   id: string; businessId: string; productId: string; userId: string | null;
   quantityDelta: number; type: string; reason: string | null;
   dailyLedgerEntryId: string | null; relatedDailyLedgerEntryId: string | null;
-  movementDate: string; createdAt: string;
+  movementDate: string; createdAt: string; recordedByName: string | null;
   linkedSale: { id: string; description: string; amount: number; currency: string; recordedDate: string } | null;
 }
 export interface InventoryReturnableSale {
