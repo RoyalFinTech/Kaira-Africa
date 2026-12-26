@@ -1,15 +1,23 @@
 import { createHash } from "node:crypto";
 import { and, count, desc, eq, gte, lt, max, sql } from "drizzle-orm";
 import {
-  db, reports, reportSnapshots, transactions, customers, activityLogs, dailyLedgerEntries, inventoryProducts, inventoryMovements, type Report,
+  db, reports, reportSnapshots, transactions, customers, activityLogs, dailyLedgerEntries, inventoryProducts, inventoryMovements, savingsGoals, savingsEntries, investmentPlans, investmentDailyRecords, type Report,
 } from "@workspace/db";
 
 const REPORT_LABELS: Record<string, string> = {
   revenue: "Revenue Report", transaction: "Transaction Report",
   customer: "Customer Report", activity: "Activity Report", daily_ledger: "Daily Ledger Report", inventory: "Inventory Report",
+  savings: "Savings Report", investment: "Investment Report",
 };
 const METHOD_VERSION = "reports.aggregate.v1";
 const MINIMUM_PRIVACY_CELL = 5;
+
+function timestampToIso(value: unknown): string | null {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : null;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+}
 
 function resolveRange(input: { period: string; startDate?: string; endDate?: string }, capturedAt: Date) {
   if (input.startDate && input.endDate) {
@@ -243,6 +251,107 @@ export async function generateReport(
         ],
       };
       description = `${productCount} active products across ${stockRows.length} currencies; ${reorderRiskCount} products are at or below reorder level. Movement activity is reported separately from stock valuation.`;
+    } else if (input.type === "savings") {
+      sourceTables.push("savings_goals", "savings_entries");
+      const startDate = range.start.toISOString().slice(0, 10);
+      const endBoundary = range.end;
+      const hasTimeComponent = endBoundary.getUTCHours() !== 0 || endBoundary.getUTCMinutes() !== 0
+        || endBoundary.getUTCSeconds() !== 0 || endBoundary.getUTCMilliseconds() !== 0;
+      const endDateExclusive = hasTimeComponent
+        ? new Date(Date.UTC(endBoundary.getUTCFullYear(), endBoundary.getUTCMonth(), endBoundary.getUTCDate() + 1)).toISOString().slice(0, 10)
+        : endBoundary.toISOString().slice(0, 10);
+      const currencyFilter = input.currency && input.currency !== "ALL"
+        ? [eq(savingsEntries.currency, input.currency)] : [];
+      const periodRows = await tx.select({
+        currency: savingsEntries.currency, entryType: savingsEntries.entryType,
+        amountMinor: sql<string>`coalesce(sum(${savingsEntries.amountMinor}::numeric), 0)::text`,
+        recordCount: count(),
+      }).from(savingsEntries).where(and(
+        eq(savingsEntries.businessId, businessId), gte(savingsEntries.savedDate, startDate),
+        lt(savingsEntries.savedDate, endDateExclusive), ...currencyFilter,
+      )).groupBy(savingsEntries.currency, savingsEntries.entryType)
+        .orderBy(savingsEntries.currency, savingsEntries.entryType);
+      const goalRows = await tx.select({
+        currency: savingsGoals.currency, goalCount: count(),
+        targetMinor: sql<string>`coalesce(sum(${savingsGoals.targetMinor}::numeric), 0)::text`,
+      }).from(savingsGoals).where(and(
+        eq(savingsGoals.businessId, businessId),
+        ...(input.currency && input.currency !== "ALL" ? [eq(savingsGoals.currency, input.currency)] : []),
+      )).groupBy(savingsGoals.currency).orderBy(savingsGoals.currency);
+      const lifetimeRows = await tx.select({
+        currency: savingsEntries.currency, entryType: savingsEntries.entryType,
+        amountMinor: sql<string>`coalesce(sum(${savingsEntries.amountMinor}::numeric), 0)::text`,
+      }).from(savingsEntries).where(and(
+        eq(savingsEntries.businessId, businessId),
+        ...(input.currency && input.currency !== "ALL" ? [eq(savingsEntries.currency, input.currency)] : []),
+      )).groupBy(savingsEntries.currency, savingsEntries.entryType)
+        .orderBy(savingsEntries.currency, savingsEntries.entryType);
+      const balances = new Map<string, { deposits: bigint; withdrawals: bigint }>();
+      for (const row of lifetimeRows) {
+        const current = balances.get(row.currency) ?? { deposits: 0n, withdrawals: 0n };
+        if (row.entryType === "deposit") current.deposits += BigInt(row.amountMinor);
+        else if (row.entryType === "withdrawal") current.withdrawals += BigInt(row.amountMinor);
+        balances.set(row.currency, current);
+      }
+      const balanceCurrencies = new Set([...goalRows.map(row => row.currency), ...balances.keys()]);
+      const goalBalanceRows = [...balanceCurrencies].sort().map(currency => {
+        const goal = goalRows.find(row => row.currency === currency);
+        const balance = balances.get(currency) ?? { deposits: 0n, withdrawals: 0n };
+        return [currency, goal?.goalCount ?? 0, goal?.targetMinor ?? "0", balance.deposits.toString(), balance.withdrawals.toString(), (balance.deposits - balance.withdrawals).toString()];
+      });
+      const entryCount = periodRows.reduce((total, row) => total + row.recordCount, 0);
+      const goalCount = goalRows.reduce((total, row) => total + row.goalCount, 0);
+      payload = {
+        schemaVersion: 1, metrics: { periodEntryCount: entryCount, currentGoalCount: goalCount, currencyCount: balanceCurrencies.size },
+        tables: [
+          { name: "Recorded savings activity in selected period", columns: ["Currency", "Entry type", "Amount (minor units)", "Entries"], rows: periodRows.map(row => [row.currency, row.entryType, row.amountMinor, row.recordCount]) },
+          { name: "Current goals and lifetime recorded balances (not external wallet balances)", columns: ["Currency", "Goals", "Target (minor units)", "Lifetime deposits", "Lifetime withdrawals", "Net recorded savings"], rows: goalBalanceRows },
+        ],
+      };
+      description = `${entryCount} recorded savings entries in the selected period across ${periodRows.length} currency/type groups; ${goalCount} current savings goals. Goal balances use the full recorded savings ledger and remain separated by currency.`;
+    } else if (input.type === "investment") {
+      sourceTables.push("investment_plans", "investment_daily_records");
+      const currencyFilter = input.currency && input.currency !== "ALL"
+        ? [eq(investmentPlans.currency, input.currency)] : [];
+      const planRows = await tx.select({
+        currency: investmentPlans.currency, planCount: count(),
+        initialInvestmentMinor: sql<string>`coalesce(sum(${investmentPlans.initialInvestmentMinor}::numeric), 0)::text`,
+        additionalCostsMinor: sql<string>`coalesce(sum(${investmentPlans.additionalCostsMinor}::numeric), 0)::text`,
+        expectedRevenueMinor: sql<string>`coalesce(sum(${investmentPlans.expectedRevenueMinor}::numeric), 0)::text`,
+        expectedProfitMinor: sql<string>`coalesce(sum(${investmentPlans.expectedProfitMinor}::numeric), 0)::text`,
+      }).from(investmentPlans).where(and(
+        eq(investmentPlans.businessId, businessId), ...currencyFilter,
+      )).groupBy(investmentPlans.currency).orderBy(investmentPlans.currency);
+      const startDate = range.start.toISOString().slice(0, 10);
+      const endBoundary = range.end;
+      const hasTimeComponent = endBoundary.getUTCHours() !== 0 || endBoundary.getUTCMinutes() !== 0
+        || endBoundary.getUTCSeconds() !== 0 || endBoundary.getUTCMilliseconds() !== 0;
+      const endDateExclusive = hasTimeComponent
+        ? new Date(Date.UTC(endBoundary.getUTCFullYear(), endBoundary.getUTCMonth(), endBoundary.getUTCDate() + 1)).toISOString().slice(0, 10)
+        : endBoundary.toISOString().slice(0, 10);
+      const actualRows = await tx.select({
+        currency: investmentPlans.currency, recordCount: count(),
+        salesMinor: sql<string>`coalesce(sum(${investmentDailyRecords.salesMinor}::numeric), 0)::text`,
+        expensesMinor: sql<string>`coalesce(sum(${investmentDailyRecords.expensesMinor}::numeric), 0)::text`,
+      }).from(investmentDailyRecords).innerJoin(investmentPlans, and(
+        eq(investmentDailyRecords.planId, investmentPlans.id),
+        eq(investmentDailyRecords.businessId, investmentPlans.businessId),
+      )).where(and(
+        eq(investmentDailyRecords.businessId, businessId), gte(investmentDailyRecords.recordDate, startDate),
+        lt(investmentDailyRecords.recordDate, endDateExclusive),
+        ...(input.currency && input.currency !== "ALL" ? [eq(investmentPlans.currency, input.currency)] : []),
+      )).groupBy(investmentPlans.currency).orderBy(investmentPlans.currency);
+      const actualCount = actualRows.reduce((total, row) => total + row.recordCount, 0);
+      const planCount = planRows.reduce((total, row) => total + row.planCount, 0);
+      payload = {
+        schemaVersion: 1,
+        metrics: { actualRecordCount: actualCount, currentPlanCount: planCount, currencyCount: new Set([...planRows, ...actualRows].map(row => row.currency)).size },
+        tables: [
+          { name: "Recorded investment actuals in selected period (not forecasts)", columns: ["Currency", "Daily records", "Recorded sales", "Recorded expenses", "Recorded net result (minor units)"], rows: actualRows.map(row => [row.currency, row.recordCount, row.salesMinor, row.expensesMinor, (BigInt(row.salesMinor) - BigInt(row.expensesMinor)).toString()]) },
+          { name: "Current investment plan forecasts (not achieved actuals)", columns: ["Currency", "Plans", "Initial investment", "Additional costs", "Expected revenue", "Expected profit"], rows: planRows.map(row => [row.currency, row.planCount, row.initialInvestmentMinor, row.additionalCostsMinor, row.expectedRevenueMinor, row.expectedProfitMinor]) },
+        ],
+      };
+      description = `${actualCount} recorded daily investment actuals in the selected period and ${planCount} current plans. Recorded sales/expenses are separate from forecasts; expected revenue and profit are not treated as achieved results.`;
     } else {
       sourceTables.push("activity_logs");
       const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
@@ -275,6 +384,18 @@ export async function generateReport(
     if (sourceTables.includes("customers")) {
       const [watermark] = await tx.select({ value: max(customers.createdAt) }).from(customers).where(eq(customers.businessId, businessId));
       sourceWatermarks.customers = watermark.value?.toISOString() ?? null;
+    }
+    if (sourceTables.includes("savings_entries")) {
+      const [watermark] = await tx.select({ value: max(savingsEntries.createdAt) }).from(savingsEntries).where(eq(savingsEntries.businessId, businessId));
+      sourceWatermarks.savings_entries = timestampToIso(watermark.value);
+      const [goalWatermark] = await tx.select({ value: max(savingsGoals.updatedAt) }).from(savingsGoals).where(eq(savingsGoals.businessId, businessId));
+      sourceWatermarks.savings_goals = timestampToIso(goalWatermark.value);
+    }
+    if (sourceTables.includes("investment_plans")) {
+      const [watermark] = await tx.select({ value: max(investmentPlans.updatedAt) }).from(investmentPlans).where(eq(investmentPlans.businessId, businessId));
+      sourceWatermarks.investment_plans = timestampToIso(watermark.value);
+      const [recordWatermark] = await tx.select({ value: max(investmentDailyRecords.createdAt) }).from(investmentDailyRecords).where(eq(investmentDailyRecords.businessId, businessId));
+      sourceWatermarks.investment_daily_records = timestampToIso(recordWatermark.value);
     }
     if (sourceTables.includes("activity_logs")) {
       const [watermark] = await tx.select({ value: max(activityLogs.createdAt) }).from(activityLogs).where(eq(activityLogs.businessId, businessId));

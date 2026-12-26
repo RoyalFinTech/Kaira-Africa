@@ -16,5 +16,7 @@ export const ReportType = {
   activity: 'activity',
   daily_ledger: 'daily_ledger',
   inventory: 'inventory',
+  savings: 'savings',
+  investment: 'investment',
   team: 'team',
 } as const;

@@ -1122,3 +1122,19 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 - PR #357 merged as `191607f99d0e73c4b470729ec6986239e8ddc13b`; frontend and API Render deployments are both LIVE on that exact SHA.
 - The post-merge real-browser smoke now opens the inventory details card, submits a purchase movement and reaches the updated stock assertion. It fails because the previous assertion selected a responsive product-list badge (`13 bag`) that is hidden at the desktop viewport; the movement form itself had submitted. A new focused test-only branch `fix/smoke-inventory-visible-quantity-check-20261226` asserts the visible details-panel quantity text and explicit purchase-success notice, while retaining the request type/quantity and movement-history checks.
 - Browser smoke remains not green until this locator-only correction passes the exact-head CI and a new post-merge production browser run.
+
+
+## Savings and investment report implementation — 2026-12-26
+
+- Phase 5 implementation branch `feat/savings-investment-report-snapshots-rebased-20261226` is based on current mainline after PR #360 merge `fd515a57baff6690daaefda6b5ae445a02e65826` (inventory smoke visible-state assertion correction). PR #360 is deployed to frontend and API; the new live browser smoke run is still in progress.
+- Savings snapshots aggregate selected-period deposits/withdrawals and current goal targets plus lifetime recorded deposits, withdrawals and net balances by currency. They query the full savings ledger, not the 500-row activity preview, and do not claim external wallet balances.
+- Investment snapshots separate selected-period recorded daily sales/expenses/net result from current plan forecasts (initial capital, additional costs, expected revenue and expected profit). Forecasts are not reported as achieved actuals.
+- Both types are business-scoped, currency-filterable, backed by immutable snapshots and source watermarks, and exported from the same saved snapshot to PDF/XLSX. PostgreSQL acceptance tests exercise GMD and NGN grouping/filtering, tenant isolation, calculations and export hash parity.
+- Migration `0043_savings_investment_report_types.sql` adds the enum values and updates the existing `report_snapshots_report_type_check` allowlist. On the prior exact head, shared/API/frontend typechecks, frontend/API builds, fresh migration validation, PostgreSQL acceptance and `/health` all passed after this correction. The production Docker build also completed successfully; its job was finishing cleanup at the last poll.
+- PR #359 remains open pending fresh exact-head CI after this docs rebase. Phase 5 remains ACTIVE; granular report sharing/revocation/audit, chart-series parity and integrated acceptance remain open. Phase 6 is not signed off.
+
+
+### Inventory smoke acceptance completed — 2026-12-26
+
+- Superseding the earlier pending-smoke notes: PR #360 merged as `fd515a57baff6690daaefda6b5ae445a02e65826`; both frontend deployment `dep-dco3u0q9lscs73cfqof0` and API deployment `dep-dco3u0q9lscs73cfqo60` are confirmed LIVE on the exact SHA.
+- Post-merge Live Kaira Branding Smoke Test run `52017939600` completed successfully. The browser test verified the inventory product details panel, purchase movement submission, visible updated quantity, success notice and refreshed movement history, alongside the prior branding, splash/onboarding, login/PIN, PWA, dashboard, profile and CRM checks.
