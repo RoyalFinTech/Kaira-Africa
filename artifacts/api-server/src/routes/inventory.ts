@@ -138,7 +138,7 @@ router.get("/inventory/products", requireUser, async (req, res) => {
 const movementInput = z.object({
   type: z.enum(["purchase", "damaged", "expired", "lost", "return", "adjustment"]),
   quantity: z.number().int().positive().max(1_000_000),
-  movementDate: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  movementDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reason: z.string().trim().max(200).optional(),
   adjustmentDirection: z.enum(["increase", "decrease"]).optional(),
   relatedDailyLedgerEntryId: z.string().uuid().optional(),
