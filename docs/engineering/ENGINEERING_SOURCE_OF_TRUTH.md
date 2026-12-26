@@ -1108,3 +1108,13 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 
 - Initial exact-head CI caught an over-escaped slash in the two new inventory route-matcher regex literals during the smoke script syntax check. No production code was affected; the script syntax check stopped before builds or API tests ran.
 - Corrected both regex literals on follow-up head `d15f46e1e1d4723bc8e7ac8d7d4332d54ef500a9`. The new exact-head Work Management and Backend CI runs must pass before merge; the post-deploy browser smoke must then confirm the current stock-movement workflow end to end.
+
+
+## Savings and investment report implementation — 2026-12-26
+
+- Phase 5 implementation branch `feat/savings-investment-report-snapshots-20261226` is based on main `5f10279a257b91c0e4c9cc4313be19a499ca0682`.
+- Savings snapshots aggregate selected-period deposits/withdrawals and current goal targets plus lifetime recorded deposits, withdrawals and net balances by currency. They query the full savings ledger, not the 500-row activity preview, and do not claim external wallet balances.
+- Investment snapshots separate selected-period recorded daily sales/expenses/net result from current plan forecasts (initial capital, additional costs, expected revenue and expected profit). Forecasts are not reported as achieved actuals.
+- Both types are business-scoped, currency-filterable, backed by immutable snapshots and source watermarks, and exported from the same saved snapshot to PDF/XLSX. PostgreSQL acceptance tests cover tenant separation, calculations and export hash parity.
+- PR #356 main SHA `5f10279a257b91c0e4c9cc4313be19a499ca0682`: frontend deployment LIVE; API deployment and real-browser smoke still running at this checkpoint.
+- Phase 5 remains ACTIVE. Granular report sharing/revocation/audit, chart-series parity and integrated acceptance remain open. Phase 6 is not signed off.
