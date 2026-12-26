@@ -33,7 +33,7 @@ const productUpdateInput = z.object({
 
 const adjustmentInput = z.object({
   quantityDelta: z.number().int().refine((v) => v !== 0, "Quantity change cannot be zero"),
-  type: z.enum(["purchase", "adjustment"]).default("adjustment"),
+  type: z.enum(["purchase", "sale", "return", "adjustment"]).default("adjustment"),
   reason: z.string().trim().max(200).optional(),
 });
 function serialize(p: typeof inventoryProducts.$inferSelect) {
