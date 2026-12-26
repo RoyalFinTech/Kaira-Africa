@@ -414,6 +414,74 @@ router.post("/daily-ledger", requireUser, requireRole("owner", "admin", "manager
   res.status(201).json(serialize(entry));
 });
 
+router.get("/daily-ledger/:id/details", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const entryId = z.string().uuid().parse(req.params.id);
+  const [debt] = await db.select().from(dailyLedgerEntries).where(and(
+    eq(dailyLedgerEntries.id, entryId), eq(dailyLedgerEntries.businessId, businessId),
+  )).limit(1);
+  if (!debt) throw new NotFoundError("Daily Ledger entry not found");
+  if (debt.entryType !== "debt") throw new BadRequestError("Payment details are available only for credit entries");
+  const payments = await db.select().from(dailyLedgerEntries).where(and(
+    eq(dailyLedgerEntries.businessId, businessId),
+    eq(dailyLedgerEntries.relatedDebtEntryId, debt.id),
+    eq(dailyLedgerEntries.entryType, "debt_payment"),
+  )).orderBy(asc(dailyLedgerEntries.recordedDate), asc(dailyLedgerEntries.createdAt));
+  const paidMinor = payments.reduce((sum, payment) => sum + Number(payment.amountMinor), 0);
+  res.json({
+    debt: serialize(debt),
+    payments: payments.map(serialize),
+    linkedPaymentsTotal: fromMinorUnits(paidMinor, debt.currency),
+    remainingBalance: fromMinorUnits(Number(debt.balanceMinor ?? debt.amountMinor), debt.currency),
+    historyNote: "Only payments recorded directly against this credit entry appear in its linked payment history. Older customer-level repayments may not have a direct link.",
+  });
+});
+
+router.post("/daily-ledger/:id/payments", requireUser, requireRole("owner", "admin", "manager", "staff"), async (req, res) => {
+  const businessId = requireBusiness(req);
+  const entryId = z.string().uuid().parse(req.params.id);
+  const input = z.object({
+    amount: z.number().finite().positive().max(1_000_000_000),
+    paymentMethod: z.enum(["cash", "bank_transfer", "mobile_money", "card", "other"]),
+    recordedDate: z.string().regex(datePattern).optional(),
+    remarks: z.string().trim().max(500).optional(),
+  }).parse(req.body);
+  const payment = await db.transaction(async (tx) => {
+    const [debt] = await tx.select().from(dailyLedgerEntries).where(and(
+      eq(dailyLedgerEntries.id, entryId), eq(dailyLedgerEntries.businessId, businessId),
+    )).limit(1).for("update");
+    if (!debt) throw new NotFoundError("Credit entry not found");
+    if (debt.entryType !== "debt") throw new BadRequestError("Payments can only be applied to a credit entry");
+    if (debt.status === "paid") throw new BadRequestError("This credit entry is already fully paid");
+    const amountMinor = toMinorUnits(input.amount, debt.currency);
+    const remainingMinor = Number(debt.balanceMinor ?? debt.amountMinor);
+    if (amountMinor > remainingMinor) {
+      throw new BadRequestError("Payment exceeds the remaining balance of " +
+        fromMinorUnits(remainingMinor, debt.currency).toLocaleString("en", { maximumFractionDigits: CURRENCY_MINOR_UNIT_EXPONENTS[debt.currency] ?? 2 }) + " " + debt.currency + ".");
+    }
+    const nextBalance = remainingMinor - amountMinor;
+    const [created] = await tx.insert(dailyLedgerEntries).values({
+      businessId, createdBy: req.user!.id, relatedDebtEntryId: debt.id,
+      entryType: "debt_payment", description: "Payment for credit: " + debt.description,
+      category: "Customer repayment", amountMinor, balanceMinor: null, currency: debt.currency,
+      customerName: debt.customerName, productId: null, quantity: null, dueDate: null,
+      status: "recorded", recordedDate: input.recordedDate ?? dateOnlyNow(),
+      paymentMethod: input.paymentMethod, remarks: input.remarks?.trim() || null,
+    }).returning();
+    await tx.update(dailyLedgerEntries).set({
+      balanceMinor: nextBalance, status: nextBalance === 0 ? "paid" : "unpaid", updatedAt: new Date(),
+    }).where(and(eq(dailyLedgerEntries.id, debt.id), eq(dailyLedgerEntries.businessId, businessId)));
+    return created;
+  });
+  await recordActivitySafely({
+    businessId, userId: req.user!.id, userName: displayName(req.user!), action: "created",
+    entityType: "daily_ledger_entry", entityId: payment.id, entityName: payment.description,
+    description: displayName(req.user!) + " recorded a " + input.amount + " " + "payment against " + payment.customerName + "'s credit",
+    status: "success",
+  });
+  res.status(201).json(serialize(payment));
+});
+
 router.patch("/daily-ledger/:id/status", requireUser, requireRole("owner", "admin", "manager", "staff"), async (req, res) => {
   const businessId = requireBusiness(req);
   const input = z.object({ status: z.enum(["paid", "unpaid"]) }).parse(req.body);
