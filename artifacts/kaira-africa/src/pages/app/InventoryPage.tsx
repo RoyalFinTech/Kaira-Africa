@@ -253,22 +253,24 @@ export default function InventoryPage() {
     setMovementError(null);
     setNotice(null);
     try {
-      await recordInventoryMovement(selectedProduct.id, {
+      const saved = await recordInventoryMovement(selectedProduct.id, {
         type: movementType, quantity, movementDate,
         reason: movementReason.trim() || undefined,
         ...(movementType === "adjustment" ? { adjustmentDirection } : {}),
         ...(movementType === "return" ? { relatedDailyLedgerEntryId: relatedSaleId } : {}),
       });
-      const refreshed = await getInventoryProductDetails(selectedProduct.id);
-      setProductDetails(refreshed);
-      setSelectedProduct(refreshed.product);
+      setSelectedProduct(saved.product);
+      setProductDetails(current => current ? { ...current, product: saved.product } : current);
       setMovementQuantity("1");
       setMovementReason("");
       setRelatedSaleId("");
-      setNotice(`${movementType.charAt(0).toUpperCase() + movementType.slice(1)} movement recorded for ${refreshed.product.name}.`);
-      void qc.invalidateQueries({ queryKey: ["inventory-products"] }).catch(() => {
-        setNotice("Movement saved, but the stock list could not refresh. Reload the page to see the latest quantity.");
-      });
+      setNotice(`${movementType.charAt(0).toUpperCase() + movementType.slice(1)} movement recorded for ${saved.product.name}.`);
+      void qc.invalidateQueries({ queryKey: ["inventory-products"] }).catch(() => undefined);
+      try {
+        setProductDetails(await getInventoryProductDetails(selectedProduct.id));
+      } catch {
+        setMovementError("The movement was saved, but its history could not refresh. Reload this product to see the new movement; do not submit it again.");
+      }
     } catch (cause) {
       setMovementError(cause instanceof Error ? cause.message : "The stock movement could not be saved.");
     } finally {
