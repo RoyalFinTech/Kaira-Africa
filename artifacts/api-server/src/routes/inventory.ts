@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db, inventoryProducts, inventoryMovements } from "@workspace/db";
+import { db, inventoryProducts, inventoryMovements, dailyLedgerEntries, users } from "@workspace/db";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { displayName } from "../lib/display-name";
 import { recordActivitySafely } from "../repositories/activity-logs";
@@ -135,6 +135,148 @@ router.get("/inventory/products", requireUser, async (req, res) => {
   res.json(await Promise.all(products.map(serializeWithImage)));
 });
 
+const movementInput = z.object({
+  type: z.enum(["purchase", "damaged", "expired", "lost", "return", "adjustment"]),
+  quantity: z.number().int().positive().max(1_000_000),
+  movementDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  reason: z.string().trim().max(200).optional(),
+  adjustmentDirection: z.enum(["increase", "decrease"]).optional(),
+  relatedDailyLedgerEntryId: z.string().uuid().optional(),
+}).superRefine((value, context) => {
+  if (["damaged", "expired", "lost", "adjustment"].includes(value.type) && !value.reason?.trim()) {
+    context.addIssue({ code: "custom", path: ["reason"], message: "Add a reason for this stock movement." });
+  }
+  if (value.type === "adjustment" && !value.adjustmentDirection) {
+    context.addIssue({ code: "custom", path: ["adjustmentDirection"], message: "Choose whether the adjustment increases or decreases stock." });
+  }
+  if (value.type === "return" && !value.relatedDailyLedgerEntryId) {
+    context.addIssue({ code: "custom", path: ["relatedDailyLedgerEntryId"], message: "Select the original Daily Ledger sale for this return." });
+  }
+  if (value.type !== "return" && value.relatedDailyLedgerEntryId) {
+    context.addIssue({ code: "custom", path: ["relatedDailyLedgerEntryId"], message: "Only returns can reference an original sale." });
+  }
+});
+
+router.get("/inventory/products/:id/details", requireUser, async (req, res) => {
+  const businessId = requireBusiness(req);
+  const productId = z.string().uuid().parse(req.params.id);
+  const [product] = await db.select().from(inventoryProducts).where(and(
+    eq(inventoryProducts.id, productId), eq(inventoryProducts.businessId, businessId),
+  )).limit(1);
+  if (!product) throw new NotFoundError("Inventory product not found");
+  const rows = await db.select({ movement: inventoryMovements, linkedSale: dailyLedgerEntries, recordedBy: users })
+    .from(inventoryMovements)
+    .leftJoin(dailyLedgerEntries, and(
+      eq(dailyLedgerEntries.id, inventoryMovements.dailyLedgerEntryId),
+      eq(dailyLedgerEntries.businessId, businessId),
+    ))
+    .leftJoin(users, and(eq(users.id, inventoryMovements.userId), eq(users.businessId, businessId)))
+    .where(and(
+      eq(inventoryMovements.businessId, businessId),
+      eq(inventoryMovements.productId, productId),
+    ))
+    .orderBy(desc(inventoryMovements.movementDate), desc(inventoryMovements.createdAt));
+  const sales = await db.select().from(dailyLedgerEntries).where(and(
+    eq(dailyLedgerEntries.businessId, businessId),
+    eq(dailyLedgerEntries.productId, productId),
+    eq(dailyLedgerEntries.entryType, "sale"),
+  )).orderBy(desc(dailyLedgerEntries.recordedDate), desc(dailyLedgerEntries.createdAt));
+  const returns = await db.select().from(inventoryMovements).where(and(
+    eq(inventoryMovements.businessId, businessId),
+    eq(inventoryMovements.productId, productId),
+    eq(inventoryMovements.type, "return"),
+  ));
+  const returnedBySale = new Map<string, number>();
+  for (const movement of returns) {
+    if (movement.relatedDailyLedgerEntryId) {
+      returnedBySale.set(movement.relatedDailyLedgerEntryId,
+        (returnedBySale.get(movement.relatedDailyLedgerEntryId) ?? 0) + Math.max(0, movement.quantityDelta));
+    }
+  }
+  res.json({
+    product: await serializeWithImage(product),
+    movements: rows.map(({ movement, linkedSale, recordedBy }) => ({
+      ...movement,
+      recordedByName: recordedBy ? [recordedBy.firstName, recordedBy.lastName].filter(Boolean).join(" ").trim() || recordedBy.phoneNumber : null,
+      linkedSale: linkedSale ? {
+        id: linkedSale.id, description: linkedSale.description,
+        amount: fromMinorUnits(Number(linkedSale.amountMinor), linkedSale.currency),
+        currency: linkedSale.currency, recordedDate: linkedSale.recordedDate,
+      } : null,
+    })),
+    returnableSales: sales.filter((sale) => Number(sale.quantity ?? 0) > (returnedBySale.get(sale.id) ?? 0)).map((sale) => ({
+      id: sale.id, description: sale.description, recordedDate: sale.recordedDate,
+      quantity: sale.quantity ?? 0, returnedQuantity: returnedBySale.get(sale.id) ?? 0,
+      remainingQuantity: Number(sale.quantity ?? 0) - (returnedBySale.get(sale.id) ?? 0),
+      customerName: sale.customerName,
+    })),
+  });
+});
+
+router.post("/inventory/products/:id/movements", requireUser, requireRole("owner", "admin", "manager", "staff"), async (req, res) => {
+  const input = movementInput.parse(req.body);
+  const businessId = requireBusiness(req);
+  const productId = z.string().uuid().parse(req.params.id);
+  const movementDate = input.movementDate ?? new Date().toISOString().slice(0, 10);
+  const parsedDate = new Date(movementDate + "T00:00:00.000Z");
+  if (!Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== movementDate) {
+    throw new BadRequestError("Enter a valid stock movement date.");
+  }
+  const result = await db.transaction(async (tx) => {
+    const [product] = await tx.select().from(inventoryProducts).where(and(
+      eq(inventoryProducts.id, productId), eq(inventoryProducts.businessId, businessId),
+    )).limit(1).for("update");
+    if (!product) throw new NotFoundError("Inventory product not found");
+
+    let quantityDelta = input.quantity;
+    if (["damaged", "expired", "lost"].includes(input.type) || (input.type === "adjustment" && input.adjustmentDirection === "decrease")) {
+      quantityDelta = -input.quantity;
+    }
+    let relatedDailyLedgerEntryId: string | null = null;
+    if (input.type === "return") {
+      const [sale] = await tx.select().from(dailyLedgerEntries).where(and(
+        eq(dailyLedgerEntries.id, input.relatedDailyLedgerEntryId!),
+        eq(dailyLedgerEntries.businessId, businessId),
+        eq(dailyLedgerEntries.productId, product.id),
+        eq(dailyLedgerEntries.entryType, "sale"),
+      )).limit(1).for("update");
+      if (!sale || !sale.quantity) throw new BadRequestError("The original sale was not found for this product and business.");
+      const priorReturns = await tx.select().from(inventoryMovements).where(and(
+        eq(inventoryMovements.businessId, businessId),
+        eq(inventoryMovements.productId, product.id),
+        eq(inventoryMovements.type, "return"),
+        eq(inventoryMovements.relatedDailyLedgerEntryId, sale.id),
+      ));
+      const alreadyReturned = priorReturns.reduce((sum, movement) => sum + Math.max(0, movement.quantityDelta), 0);
+      if (alreadyReturned + input.quantity > sale.quantity) {
+        throw new BadRequestError("This return exceeds the quantity remaining from the original sale.");
+      }
+      relatedDailyLedgerEntryId = sale.id;
+    }
+
+    const nextQuantity = product.quantity + quantityDelta;
+    if (nextQuantity < 0) throw new BadRequestError("Stock cannot fall below zero.");
+    const [updated] = await tx.update(inventoryProducts).set({ quantity: nextQuantity, updatedAt: new Date() })
+      .where(and(eq(inventoryProducts.id, product.id), eq(inventoryProducts.businessId, businessId))).returning();
+    const [movement] = await tx.insert(inventoryMovements).values({
+      businessId, productId: product.id, userId: req.user!.id,
+      quantityDelta, type: input.type,
+      reason: input.reason?.trim() || (input.type === "return" ? "Customer return" : input.type === "purchase" ? "Stock received" : null),
+      movementDate, relatedDailyLedgerEntryId,
+    }).returning();
+    return { product: updated, movement };
+  });
+
+  await recordActivitySafely({
+    businessId, userId: req.user!.id, userName: displayName(req.user!), action: "updated",
+    entityType: "inventory_product", entityId: result.product.id, entityName: result.product.name,
+    description: displayName(req.user!) + " recorded " + input.type + " stock movement for " + result.product.name +
+      " (" + (result.movement.quantityDelta > 0 ? "+" : "") + result.movement.quantityDelta + " " + result.product.unit + ")",
+    status: "success",
+  });
+  res.status(201).json({ product: await serializeWithImage(result.product), movement: result.movement });
+});
+
 router.post("/inventory/products", requireUser, requireRole("owner", "admin", "manager"), async (req, res) => {
   const input = productInput.parse(req.body); const businessId = requireBusiness(req);
   try {
@@ -265,6 +407,11 @@ router.post("/inventory/products/:id/image", requireUser, requireRole("owner", "
 router.post("/inventory/products/:id/adjust", requireUser, requireRole("owner", "admin", "manager", "staff"), async (req, res) => {
   const input = adjustmentInput.parse(req.body);
   const businessId = requireBusiness(req);
+  if (input.type === "sale" || input.type === "return") {
+    throw new BadRequestError(input.type === "sale"
+      ? "Record a sale through Daily Ledger so revenue, stock and the linked movement are saved together."
+      : "Record a return through the product movement details so it can be linked to the original sale.");
+  }
 
   // Lock the product row and write the new quantity + movement in one transaction.
   // This prevents concurrent stock adjustments from overwriting each other and
