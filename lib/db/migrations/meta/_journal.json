@@ -281,6 +281,13 @@
       "when": 1798194600000,
       "tag": "0039_daily_ledger_report_type",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798245000000,
+      "tag": "0040_inventory_report_type",
+      "breakpoints": true
     }
   ]
 }
