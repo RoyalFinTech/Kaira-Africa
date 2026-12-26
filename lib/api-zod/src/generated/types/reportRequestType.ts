@@ -14,6 +14,7 @@ export const ReportRequestType = {
   transaction: 'transaction',
   customer: 'customer',
   activity: 'activity',
-  daily_ledger: 'daily_ledger',\n  inventory: 'inventory',
+  daily_ledger: 'daily_ledger',
+  inventory: 'inventory',
   team: 'team',
 } as const;
