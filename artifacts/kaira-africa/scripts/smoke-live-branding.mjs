@@ -871,18 +871,44 @@ try {
       return;
     }
 
-    const adjustRoute = pathname.match(/\/api\/inventory\/products\/([^/]+)\/adjust$/);
-    if (adjustRoute && method === 'POST') {
-      const input = JSON.parse(request.postData() || '{}');
-      inventoryAdjustmentRequests.push({ productId: adjustRoute[1], ...input });
-      const product = inventoryFixtureProducts.find((item) => item.id === adjustRoute[1]);
+    const inventoryDetailsRoute = pathname.match(/\\/api\\/inventory\\/products\\/([^/]+)\\/details$/);
+    if (inventoryDetailsRoute && method === 'GET') {
+      const product = inventoryFixtureProducts.find((item) => item.id === inventoryDetailsRoute[1]);
       if (!product) {
         await route.fulfill({ status: 404, headers: corsHeaders, body: JSON.stringify({ message: 'Fixture product not found' }) });
         return;
       }
-      const updated = { ...product, quantity: product.quantity + Number(input.quantityDelta || 0) };
+      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify({
+        product,
+        movements: inventoryAdjustmentRequests.map((movement, index) => ({
+          id: 'movement_visual_smoke_' + index, type: movement.type,
+          quantityDelta: ['damaged', 'expired', 'lost'].includes(movement.type) ? -movement.quantity : movement.quantity,
+          movementDate: movement.movementDate, reason: movement.reason || 'Stock received',
+          recordedByName: 'Fatou Jallow', linkedSale: null, relatedDailyLedgerEntryId: null,
+        })),
+        returnableSales: [],
+      }) });
+      return;
+    }
+
+    const movementRoute = pathname.match(/\\/api\\/inventory\\/products\\/([^/]+)\\/movements$/);
+    if (movementRoute && method === 'POST') {
+      const input = JSON.parse(request.postData() || '{}');
+      inventoryAdjustmentRequests.push({ productId: movementRoute[1], ...input });
+      const product = inventoryFixtureProducts.find((item) => item.id === movementRoute[1]);
+      if (!product) {
+        await route.fulfill({ status: 404, headers: corsHeaders, body: JSON.stringify({ message: 'Fixture product not found' }) });
+        return;
+      }
+      const quantityDelta = ['damaged', 'expired', 'lost'].includes(input.type)
+        || (input.type === 'adjustment' && input.adjustmentDirection === 'decrease')
+        ? -Number(input.quantity) : Number(input.quantity);
+      const updated = { ...product, quantity: product.quantity + quantityDelta };
       inventoryFixtureProducts.splice(inventoryFixtureProducts.indexOf(product), 1, updated);
-      await route.fulfill({ status: 200, headers: corsHeaders, body: JSON.stringify(updated) });
+      await route.fulfill({ status: 201, headers: corsHeaders, body: JSON.stringify({
+        product: updated,
+        movement: { id: 'movement_visual_smoke', type: input.type, quantityDelta, movementDate: input.movementDate, reason: input.reason || null },
+      }) });
       return;
     }
 
@@ -1576,10 +1602,16 @@ try {
       assert.equal(inventoryImageRequests[0].jpegDataUrl, true, 'Product photo should be converted to JPEG before upload');
       assert.ok(inventoryImageRequests[0].imageBytes > 0 && inventoryImageRequests[0].imageBytes <= 200 * 1024, 'Compressed JPEG upload must be 200 KB or smaller after base64 decoding');
       assert.equal(await pinPage.getByRole('button', { name: 'Print / Save PDF' }).count(), 1, 'Inventory should expose a print/save PDF action');
-       await pinPage.getByRole('button', { name: 'Receive one bag of Rice 25 kg bag' }).click();
-      await pinPage.getByText('13 bag', { exact: true }).last().waitFor({ state: 'visible', timeout: 10_000 });
-      assert.equal(inventoryAdjustmentRequests.length, 1, 'Stock receive button should send one intercepted stock-movement request');
-      assert.equal(inventoryAdjustmentRequests[0].quantityDelta, 1, 'Stock receive button should add one unit');
+      await pinPage.getByRole('button', { name: 'Details & movements' }).click();
+      await pinPage.getByRole('heading', { name: 'Rice 25 kg bag · Stock details' }).waitFor({ state: 'visible', timeout: 10_000 });
+      await pinPage.getByLabel('Movement type').selectOption('purchase');
+      await pinPage.getByLabel('Quantity (bag)').fill('1');
+      await pinPage.getByRole('button', { name: 'Save stock movement' }).click();
+      await pinPage.getByText('13 bag', { exact: true }).first().waitFor({ state: 'visible', timeout: 10_000 });
+      assert.equal(inventoryAdjustmentRequests.length, 1, 'Stock movement form should send one intercepted movement request');
+      assert.equal(inventoryAdjustmentRequests[0].type, 'purchase', 'Stock receive should use the purchase movement type');
+      assert.equal(inventoryAdjustmentRequests[0].quantity, 1, 'Stock receive should add exactly one unit');
+      await pinPage.getByText('purchase', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
 
       // Confirm the uploaded inventory photo is also shown when that product is selected for a sale.
       await pinPage.locator('a[href="/daily-ledger"]').first().click();
