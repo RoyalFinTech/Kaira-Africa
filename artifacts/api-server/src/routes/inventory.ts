@@ -170,7 +170,7 @@ router.get("/inventory/products/:id/details", requireUser, async (req, res) => {
       eq(dailyLedgerEntries.id, inventoryMovements.dailyLedgerEntryId),
       eq(dailyLedgerEntries.businessId, businessId),
     ))
-    .leftJoin(users, eq(users.id, inventoryMovements.userId))
+    .leftJoin(users, and(eq(users.id, inventoryMovements.userId), eq(users.businessId, businessId)))
     .where(and(
       eq(inventoryMovements.businessId, businessId),
       eq(inventoryMovements.productId, productId),
