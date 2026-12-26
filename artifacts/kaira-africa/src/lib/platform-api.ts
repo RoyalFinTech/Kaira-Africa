@@ -168,7 +168,7 @@ export const recordInventoryMovement = (id: string, input: {
   type: "purchase" | "damaged" | "expired" | "lost" | "return" | "adjustment";
   quantity: number; movementDate?: string; reason?: string;
   adjustmentDirection?: "increase" | "decrease"; relatedDailyLedgerEntryId?: string;
-}) => request<{ product: InventoryProduct; movement: InventoryMovementRecord }>(
+}) => request<{ product: InventoryProduct; movement: Omit<InventoryMovementRecord, "recordedByName" | "linkedSale"> }>(
   "/api/inventory/products/" + encodeURIComponent(id) + "/movements",
   { method: "POST", body: JSON.stringify(input) },
 );
