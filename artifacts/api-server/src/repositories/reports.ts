@@ -205,6 +205,13 @@ export async function generateReport(
       }).from(inventoryProducts).where(and(
         eq(inventoryProducts.businessId, businessId), eq(inventoryProducts.active, true), ...currencyFilter,
       )).groupBy(inventoryProducts.currency).orderBy(inventoryProducts.currency);
+      const movementStartDate = range.start.toISOString().slice(0, 10);
+      const movementEndBoundary = range.end;
+      const movementEndHasTime = movementEndBoundary.getUTCHours() !== 0 || movementEndBoundary.getUTCMinutes() !== 0
+        || movementEndBoundary.getUTCSeconds() !== 0 || movementEndBoundary.getUTCMilliseconds() !== 0;
+      const movementEndDateExclusive = movementEndHasTime
+        ? new Date(Date.UTC(movementEndBoundary.getUTCFullYear(), movementEndBoundary.getUTCMonth(), movementEndBoundary.getUTCDate() + 1)).toISOString().slice(0, 10)
+        : movementEndBoundary.toISOString().slice(0, 10);
       const movementRows = await tx.select({
         currency: inventoryProducts.currency,
         movementType: inventoryMovements.type,
@@ -217,7 +224,7 @@ export async function generateReport(
         eq(inventoryMovements.businessId, inventoryProducts.businessId),
       )).where(and(
         eq(inventoryMovements.businessId, businessId),
-        gte(inventoryMovements.createdAt, range.start), lt(inventoryMovements.createdAt, range.end),
+        gte(inventoryMovements.movementDate, movementStartDate), lt(inventoryMovements.movementDate, movementEndDateExclusive),
         ...currencyFilter,
       )).groupBy(inventoryProducts.currency, inventoryMovements.type)
         .orderBy(inventoryProducts.currency, inventoryMovements.type);
