@@ -105,6 +105,8 @@ export const reportTypeEnum = pgEnum("report_type", [
   "activity",
   "daily_ledger",
   "inventory",
+  "savings",
+  "investment",
   "team",
 ]);
 
