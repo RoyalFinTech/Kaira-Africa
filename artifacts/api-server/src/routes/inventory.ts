@@ -271,7 +271,7 @@ router.post("/inventory/products/:id/movements", requireUser, requireRole("owner
     businessId, userId: req.user!.id, userName: displayName(req.user!), action: "updated",
     entityType: "inventory_product", entityId: result.product.id, entityName: result.product.name,
     description: displayName(req.user!) + " recorded " + input.type + " stock movement for " + result.product.name +
-      " (" + (quantityDelta > 0 ? "+" : "") + quantityDelta + " " + result.product.unit + ")",
+      " (" + (result.movement.quantityDelta > 0 ? "+" : "") + result.movement.quantityDelta + " " + result.product.unit + ")",
     status: "success",
   });
   res.status(201).json({ product: await serializeWithImage(result.product), movement: result.movement });
