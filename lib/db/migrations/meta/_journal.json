@@ -302,6 +302,13 @@
       "when": 1798307700000,
       "tag": "0042_inventory_movement_history",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798324200000,
+      "tag": "0043_savings_investment_report_types",
+      "breakpoints": true
     }
   ]
 }
