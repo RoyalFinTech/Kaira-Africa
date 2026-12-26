@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import {
-  FileText, TrendingUp, Users, Activity, Download, RefreshCw, Package,
+  FileText, TrendingUp, Users, Activity, Download, RefreshCw, Package, PiggyBank, Briefcase,
   CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
   Database, ShieldCheck, ClipboardList
 } from 'lucide-react';
@@ -93,6 +93,22 @@ const reportDefs = [
     icon: Package,
     color: 'text-orange-600',
     bg: 'bg-orange-50 dark:bg-orange-950/20',
+  },
+  {
+    type: 'savings' as const,
+    name: 'Savings Report',
+    description: 'Period savings deposits and withdrawals, current goals, and lifetime recorded balances by currency. Not external wallet balances.',
+    icon: PiggyBank,
+    color: 'text-emerald-600',
+    bg: 'bg-emerald-50 dark:bg-emerald-950/20',
+  },
+  {
+    type: 'investment' as const,
+    name: 'Investment Report',
+    description: 'Recorded daily sales and expenses alongside separate investment-plan forecasts, grouped by currency.',
+    icon: Briefcase,
+    color: 'text-indigo-600',
+    bg: 'bg-indigo-50 dark:bg-indigo-950/20',
   },
   {
     type: 'activity' as const,
@@ -290,7 +306,7 @@ export default function ReportsPage() {
   const getReport = (type: string) => reports.find((r) => r.type === type);
 
   const handleGenerate = (type: typeof reportDefs[number]['type']) => {
-    generateReport.mutate({ data: { type, period: 'month', ...(startDate && endDate ? { startDate, endDate } : {}), currency: ['revenue', 'transaction', 'daily_ledger', 'inventory'].includes(type) ? currency : 'ALL' } });
+    generateReport.mutate({ data: { type, period: 'month', ...(startDate && endDate ? { startDate, endDate } : {}), currency: ['revenue', 'transaction', 'daily_ledger', 'inventory', 'savings', 'investment'].includes(type) ? currency : 'ALL' } });
   };
 
   const handleExport = async (report: (typeof reports)[number], format: 'pdf' | 'xlsx') => {
@@ -362,7 +378,7 @@ export default function ReportsPage() {
                             {report?.generatedAt ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}` : 'Not yet generated'}
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction', 'daily_ledger', 'inventory'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
+                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction', 'daily_ledger', 'inventory', 'savings', 'investment'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
                             <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
@@ -386,7 +402,7 @@ export default function ReportsPage() {
 
         <div className="flex items-start gap-3 rounded-xl border border-muted bg-muted/30 p-4">
           <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
-          <p className="text-xs text-muted-foreground">PDF and Excel downloads are generated from the same immutable snapshot shown above. Values remain grouped by original currency; Daily Ledger receivables are separate from cash activity; inventory stock valuation and movements are separate; customer snapshots contain aggregate counts only. Transaction-level, CRM-detail, chart-series and team-performance drill-downs are not offered here yet.</p>
+          <p className="text-xs text-muted-foreground">PDF and Excel downloads are generated from the same immutable snapshot shown above. Values remain grouped by original currency; Daily Ledger receivables are separate from cash activity; inventory stock valuation and movements are separate; customer snapshots contain aggregate counts only; savings balances use recorded entries rather than external wallet data; investment forecasts are separate from recorded actuals. Transaction-level, CRM-detail, chart-series and team-performance drill-downs are not offered here yet.</p>
         </div>
       </div>
     </PageTransition>
