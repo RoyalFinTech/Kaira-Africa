@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useGetMe } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ArrowDown, ArrowUp, AlertTriangle, ImagePlus, Package, Boxes, CircleHelp, X, LoaderCircle, Camera, Upload, Printer, Pencil } from "lucide-react";
@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { PageTransition } from "@/components/common/PageTransition";
-import { getInventoryProducts, createInventoryProduct, updateInventoryProduct, adjustInventory, uploadInventoryProductImage } from "@/lib/platform-api";
-import type { InventoryProduct } from "@/lib/platform-api";
+import { getInventoryProducts, createInventoryProduct, updateInventoryProduct, uploadInventoryProductImage, getInventoryProductDetails, recordInventoryMovement } from "@/lib/platform-api";
+import type { InventoryProduct, InventoryProductDetails } from "@/lib/platform-api";
 import { INVENTORY_CATEGORIES, INVENTORY_UNITS } from "@/lib/inventory-categories";
 import { formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
@@ -77,7 +77,17 @@ export default function InventoryPage() {
   const [pendingPhotoProductId, setPendingPhotoProductId] = useState<string | null>(null);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [adjustingId, setAdjustingId] = useState<string | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<InventoryProduct | null>(null);
+  const [productDetails, setProductDetails] = useState<InventoryProductDetails | null>(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [movementType, setMovementType] = useState<"purchase" | "damaged" | "expired" | "lost" | "return" | "adjustment">("damaged");
+  const [movementQuantity, setMovementQuantity] = useState("1");
+  const [movementDate, setMovementDate] = useState(new Date().toISOString().slice(0, 10));
+  const [movementReason, setMovementReason] = useState("");
+  const [adjustmentDirection, setAdjustmentDirection] = useState<"increase" | "decrease">("decrease");
+  const [relatedSaleId, setRelatedSaleId] = useState("");
+  const [movementSaving, setMovementSaving] = useState(false);
+  const [movementError, setMovementError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -206,21 +216,65 @@ export default function InventoryPage() {
       setSaving(false);
     }
   };
-  const adjust = async (product: InventoryProduct, delta: number) => {
-    setAdjustingId(product.id); setFormError(null); setNotice(null);
+  const productCurrency = (p: InventoryProduct) => (p.currency || "GMD") as Currency;
+  const openProductDetails = async (product: InventoryProduct) => {
+    setSelectedProduct(product);
+    setProductDetails(null);
+    setDetailsLoading(true);
+    setMovementError(null);
+    setMovementQuantity("1");
+    setMovementDate(new Date().toISOString().slice(0, 10));
+    setRelatedSaleId("");
     try {
-      await adjustInventory(product.id, { quantityDelta: delta, type: delta > 0 ? "purchase" : "sale", reason: delta > 0 ? "Stock received" : "Stock sold/removed" });
-      setNotice(delta > 0 ? `One ${product.unit} added to ${product.name}.` : `One ${product.unit} removed from ${product.name}.`);
-      void qc.invalidateQueries({ queryKey: ["inventory-products"] }).catch(() => {
-        setNotice("Stock adjustment saved successfully, but the inventory list could not refresh. Reload the page to see the latest quantity.");
-      });
+      setProductDetails(await getInventoryProductDetails(product.id));
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : "Stock could not be updated.");
+      setMovementError(cause instanceof Error ? cause.message : "Could not load this product's movement history.");
     } finally {
-      setAdjustingId(null);
+      setDetailsLoading(false);
     }
   };
-  const productCurrency = (p: InventoryProduct) => (p.currency || "GMD") as Currency;
+  const submitMovement = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!selectedProduct || !productDetails) return;
+    const quantity = Number(movementQuantity);
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      setMovementError("Enter a whole quantity greater than zero.");
+      return;
+    }
+    if (movementType === "return" && !relatedSaleId) {
+      setMovementError("Choose the original sale for this return.");
+      return;
+    }
+    if (["damaged", "expired", "lost", "adjustment"].includes(movementType) && !movementReason.trim()) {
+      setMovementError("Add a reason so the stock change can be audited.");
+      return;
+    }
+    setMovementSaving(true);
+    setMovementError(null);
+    setNotice(null);
+    try {
+      await recordInventoryMovement(selectedProduct.id, {
+        type: movementType, quantity, movementDate,
+        reason: movementReason.trim() || undefined,
+        ...(movementType === "adjustment" ? { adjustmentDirection } : {}),
+        ...(movementType === "return" ? { relatedDailyLedgerEntryId: relatedSaleId } : {}),
+      });
+      const refreshed = await getInventoryProductDetails(selectedProduct.id);
+      setProductDetails(refreshed);
+      setSelectedProduct(refreshed.product);
+      setMovementQuantity("1");
+      setMovementReason("");
+      setRelatedSaleId("");
+      setNotice(`${movementType.charAt(0).toUpperCase() + movementType.slice(1)} movement recorded for ${refreshed.product.name}.`);
+      void qc.invalidateQueries({ queryKey: ["inventory-products"] }).catch(() => {
+        setNotice("Movement saved, but the stock list could not refresh. Reload the page to see the latest quantity.");
+      });
+    } catch (cause) {
+      setMovementError(cause instanceof Error ? cause.message : "The stock movement could not be saved.");
+    } finally {
+      setMovementSaving(false);
+    }
+  };
 
   return <PageTransition><style>{`@media print { @page { margin: 12mm; } body * { visibility: hidden !important; } .inventory-print-area, .inventory-print-area * { visibility: visible !important; } .inventory-print-area { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: #fff !important; color: #111827 !important; } .inventory-print-area .inventory-mobile-list { display: none !important; } .inventory-print-area .inventory-print-table-wrap { display: block !important; overflow: visible !important; } .inventory-print-area table { display: table !important; width: 100% !important; min-width: 0 !important; border-collapse: collapse !important; font-size: 9pt !important; } .inventory-print-area th, .inventory-print-area td { padding: 5px !important; border-bottom: 1px solid #d1d5db !important; color: #111827 !important; vertical-align: middle !important; } .inventory-print-area img { width: 44px !important; height: 44px !important; object-fit: contain !important; print-color-adjust: exact; } .inventory-print-area .inventory-movement-actions { display: none !important; } .inventory-print-area .inventory-print-heading { display: block !important; } .inventory-print-area .overflow-x-auto { overflow: visible !important; } }`}</style><div className="mx-auto max-w-7xl space-y-5 pb-8 sm:space-y-6">
     <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-r from-primary/10 via-background to-emerald-500/10 p-5 sm:p-6">
@@ -267,9 +321,43 @@ export default function InventoryPage() {
       <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={() => { if (pendingPhotoProductId) setOpen(false); else { resetForm(); setOpen(false); } }}>{pendingPhotoProductId ? "Close for now" : "Cancel"}</Button><Button type="button" disabled={saving || (!pendingPhotoProductId && (!form.name.trim() || !form.sku.trim() || !form.unit.trim())) || (Boolean(pendingPhotoProductId) && !photoPreview)} onClick={() => void add()} className="gap-2">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{saving ? (pendingPhotoProductId ? "Retrying photo…" : "Saving product…") : pendingPhotoProductId ? "Retry photo upload" : editingProductId ? "Save changes" : "Save product"}</Button></div>
     </CardContent></Card>}
 
-    <Card className="inventory-print-area"><CardHeader className="pb-3"><CardTitle className="text-lg">Your stock ledger</CardTitle><p className="inventory-print-heading hidden text-xs text-muted-foreground">Kaira Africa · Inventory and stock report</p><p className="text-sm text-muted-foreground">Each row is an item you keep in stock. Use the plus button to record stock received and the minus button to correct/remove stock. To record a real sale and revenue, use Daily Sales & Expense Book and select a GMD-priced inventory product.</p></CardHeader><CardContent className="p-0 sm:px-6 sm:pb-5">
-      {isLoading ? <div className="m-5 h-48 animate-pulse rounded-xl bg-muted" /> : data.length === 0 ? <div className="px-5 py-10 text-center sm:py-14"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Package className="h-7 w-7" /></div><h3 className="mt-4 font-semibold">Your stock book is ready</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Add your first product to start tracking how many you have, what it costs, and when it is time to restock.</p><Button className="mt-4 gap-2" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add your first product</Button></div> : <><div className="inventory-mobile-list space-y-3 p-4 sm:hidden">{data.map((p) => <div key={p.id} className="rounded-xl border p-3"><div className="flex items-start gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-lg border object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-5 w-5" /></div>}<div className="min-w-0 flex-1"><p className="break-words font-semibold">{p.name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">Item code: {p.sku}</p><p className="mt-1 text-xs text-muted-foreground">{p.category || "No category"} · {money(p.salePrice, productCurrency(p))} selling price</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : ""}>{p.quantity} {p.unit}{p.quantity <= p.reorderLevel ? " · Restock soon" : ""}</Badge><div className="flex gap-2">{canEditProducts && <Button size="icon" variant="outline" title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`} onClick={() => editProduct(p)}><Pencil className="h-4 w-4" /></Button>}<Button size="icon" variant="outline" title={`Receive one ${p.unit}`} aria-label={`Receive one ${p.unit} of ${p.name}`} disabled={adjustingId === p.id} onClick={() => void adjust(p, 1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Remove one ${p.unit} from stock without recording a sale`} aria-label={`Remove one ${p.unit} of ${p.name} from stock; this does not record revenue`} disabled={!p.quantity || adjustingId === p.id} onClick={() => void adjust(p, -1)}><ArrowDown className="h-4 w-4" /></Button></div></div></div>)}</div><div className="inventory-print-table-wrap hidden overflow-x-auto sm:block"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-3 pr-3 font-medium">Photo / product / item code</th><th className="py-3 px-3 font-medium">In stock</th><th className="py-3 px-3 font-medium">Buying cost</th><th className="py-3 px-3 font-medium">Selling price</th><th className="py-3 px-3 font-medium">Stock status</th><th className="inventory-movement-actions py-3 pl-3 font-medium">Record movement</th></tr></thead><tbody>{data.map((p) => <tr key={p.id} className="border-b last:border-0"><td className="py-3 pr-3"><div className="flex items-center gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} className="h-11 w-11 rounded-lg border object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-4 w-4" /></div>}<div className="min-w-0"><p className="font-semibold">{p.name}</p><p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">{p.sku} · {p.category || "No category"}</p></div></div></td><td className="px-3 py-3 font-semibold">{p.quantity} {p.unit}</td><td className="px-3 py-3">{money(p.unitCost, productCurrency(p))}</td><td className="px-3 py-3">{money(p.salePrice, productCurrency(p))}</td><td className="px-3 py-3"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : "border-emerald-300 text-emerald-700"}>{p.quantity <= p.reorderLevel ? "Restock soon" : "In stock"}</Badge><p className="mt-1 text-xs text-muted-foreground">Alert at {p.reorderLevel}</p></td><td className="inventory-movement-actions pl-3 py-3"><div className="flex gap-2"><Button size="icon" variant="outline" title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`} onClick={() => editProduct(p)}><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Receive one ${p.unit}`} aria-label={`Receive one ${p.unit} of ${p.name}`} disabled={adjustingId === p.id} onClick={() => void adjust(p, 1)}><ArrowUp className="h-4 w-4" /></Button><Button size="icon" variant="outline" title={`Remove one ${p.unit} from stock without recording a sale`} aria-label={`Remove one ${p.unit} of ${p.name} from stock; this does not record revenue`} disabled={!p.quantity || adjustingId === p.id} onClick={() => void adjust(p, -1)}><ArrowDown className="h-4 w-4" /></Button></div></td></tr>)}</tbody></table></div></>}
+    <Card className="inventory-print-area"><CardHeader className="pb-3"><CardTitle className="text-lg">Your stock ledger</CardTitle><p className="inventory-print-heading hidden text-xs text-muted-foreground">Kaira Africa · Inventory and stock report</p><p className="text-sm text-muted-foreground">Each row is an item you keep in stock. Open an item to review its movement history and record stock received, damaged, expired, lost, returned or adjusted. Record sales in Daily Sales & Expense Book so revenue and stock stay linked.</p></CardHeader><CardContent className="p-0 sm:px-6 sm:pb-5">
+      {isLoading ? <div className="m-5 h-48 animate-pulse rounded-xl bg-muted" /> : data.length === 0 ? <div className="px-5 py-10 text-center sm:py-14"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Package className="h-7 w-7" /></div><h3 className="mt-4 font-semibold">Your stock book is ready</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Add your first product to start tracking how many you have, what it costs, and when it is time to restock.</p><Button className="mt-4 gap-2" onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add your first product</Button></div> : <><div className="inventory-mobile-list space-y-3 p-4 sm:hidden">{data.map((p) => <div key={p.id} className="rounded-xl border p-3"><div className="flex items-start gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-14 w-14 shrink-0 rounded-lg border object-cover" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-5 w-5" /></div>}<div className="min-w-0 flex-1"><p className="break-words font-semibold">{p.name}</p><p className="mt-0.5 break-all text-xs text-muted-foreground">Item code: {p.sku}</p><p className="mt-1 text-xs text-muted-foreground">{p.category || "No category"} · {money(p.salePrice, productCurrency(p))} selling price</p></div></div><div className="mt-3 flex items-center justify-between gap-2"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : ""}>{p.quantity} {p.unit}{p.quantity <= p.reorderLevel ? " · Restock soon" : ""}</Badge><div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" onClick={() => void openProductDetails(p)}>Details & movements</Button>{canEditProducts && <Button size="icon" variant="outline" title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`} onClick={() => editProduct(p)}><Pencil className="h-4 w-4" /></Button>}</div></div></div>)}</div><div className="inventory-print-table-wrap hidden overflow-x-auto sm:block"><table className="w-full min-w-[780px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="py-3 pr-3 font-medium">Photo / product / item code</th><th className="py-3 px-3 font-medium">In stock</th><th className="py-3 px-3 font-medium">Buying cost</th><th className="py-3 px-3 font-medium">Selling price</th><th className="py-3 px-3 font-medium">Stock status</th><th className="inventory-movement-actions py-3 pl-3 font-medium">Record movement</th></tr></thead><tbody>{data.map((p) => <tr key={p.id} className="border-b last:border-0"><td className="py-3 pr-3"><div className="flex items-center gap-3">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} className="h-11 w-11 rounded-lg border object-cover" /> : <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Package className="h-4 w-4" /></div>}<div className="min-w-0"><p className="font-semibold">{p.name}</p><p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">{p.sku} · {p.category || "No category"}</p></div></div></td><td className="px-3 py-3 font-semibold">{p.quantity} {p.unit}</td><td className="px-3 py-3">{money(p.unitCost, productCurrency(p))}</td><td className="px-3 py-3">{money(p.salePrice, productCurrency(p))}</td><td className="px-3 py-3"><Badge variant="outline" className={p.quantity <= p.reorderLevel ? "border-amber-300 text-amber-700" : "border-emerald-300 text-emerald-700"}>{p.quantity <= p.reorderLevel ? "Restock soon" : "In stock"}</Badge><p className="mt-1 text-xs text-muted-foreground">Alert at {p.reorderLevel}</p></td><td className="inventory-movement-actions pl-3 py-3"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => void openProductDetails(p)}>Details & movements</Button>{canEditProducts && <Button size="icon" variant="outline" title={`Edit ${p.name}`} aria-label={`Edit ${p.name}`} onClick={() => editProduct(p)}><Pencil className="h-4 w-4" /></Button>}</div></td></tr>)}</tbody></table></div></>}
     </CardContent></Card>
+    {selectedProduct && (
+      <Card className="border-primary/30">
+        <CardHeader className="flex flex-row items-start justify-between gap-3">
+          <div><CardTitle className="text-base">{selectedProduct.name} · Stock details</CardTitle><p className="text-sm text-muted-foreground">Current quantity: {productDetails?.product.quantity ?? selectedProduct.quantity} {selectedProduct.unit}. Each movement keeps its own date, reason and staff record.</p></div>
+          <Button type="button" size="sm" variant="outline" onClick={() => { setSelectedProduct(null); setProductDetails(null); setMovementError(null); }}>Close</Button>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {detailsLoading ? <div className="h-24 animate-pulse rounded-lg bg-muted" /> : movementError && !productDetails ? <p className="text-sm text-destructive">{movementError}</p> : productDetails && <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">In stock</p><p className="text-lg font-semibold">{productDetails.product.quantity} {productDetails.product.unit}</p></div>
+              <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Reorder alert</p><p className="text-lg font-semibold">{productDetails.product.reorderLevel} {productDetails.product.unit}</p></div>
+              <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Movement records</p><p className="text-lg font-semibold">{productDetails.movements.length}</p></div>
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Stock movement history</h3>
+              {productDetails.movements.length ? <div className="overflow-x-auto rounded-lg border"><table className="w-full min-w-[640px] text-sm"><thead className="bg-muted/50"><tr><th className="px-3 py-2 text-left">Movement date</th><th className="px-3 py-2 text-left">Type</th><th className="px-3 py-2 text-right">Quantity change</th><th className="px-3 py-2 text-left">Reason / linked sale</th><th className="px-3 py-2 text-left">Recorded by</th></tr></thead><tbody>{productDetails.movements.map(movement => <tr key={movement.id} className="border-t"><td className="px-3 py-2 whitespace-nowrap">{movement.movementDate}</td><td className="px-3 py-2 capitalize">{movement.type.replace(/_/g, " ")}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{movement.quantityDelta > 0 ? "+" : ""}{movement.quantityDelta} {selectedProduct.unit}</td><td className="px-3 py-2 whitespace-normal">{movement.reason || movement.linkedSale?.description || (movement.relatedDailyLedgerEntryId ? "Return linked to sale " + movement.relatedDailyLedgerEntryId.slice(0, 8) : "—")}{movement.linkedSale && <span className="block text-xs text-muted-foreground">{movement.linkedSale.recordedDate} · {movement.linkedSale.amount.toLocaleString("en")} {movement.linkedSale.currency}</span>}</td><td className="px-3 py-2">{movement.recordedByName || "Former / unavailable account"}</td></tr>)}</tbody></table></div> : <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No stock movements have been recorded for this item yet.</p>}
+            </div>
+            <form onSubmit={submitMovement} className="space-y-3 rounded-xl border p-4">
+              <div><h3 className="text-sm font-semibold">Record a stock movement</h3><p className="mt-1 text-xs text-muted-foreground">Sales must be entered in Daily Ledger. This form records stock received, write-offs, returns and corrections only.</p></div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="space-y-1 text-xs font-medium">Movement type<select value={movementType} onChange={event => { setMovementType(event.target.value as typeof movementType); setMovementError(null); }} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="purchase">Stock received</option><option value="damaged">Damaged</option><option value="expired">Expired</option><option value="lost">Lost / missing</option><option value="return">Customer return</option><option value="adjustment">Other adjustment</option></select></label>
+                <label className="space-y-1 text-xs font-medium">Quantity ({selectedProduct.unit})<Input type="number" min="1" step="1" value={movementQuantity} onChange={event => setMovementQuantity(event.target.value)} required /></label>
+                <label className="space-y-1 text-xs font-medium">Movement date<Input type="date" value={movementDate} onChange={event => setMovementDate(event.target.value)} required /></label>
+                {movementType === "adjustment" ? <label className="space-y-1 text-xs font-medium">Adjustment direction<select value={adjustmentDirection} onChange={event => setAdjustmentDirection(event.target.value as typeof adjustmentDirection)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="decrease">Reduce stock</option><option value="increase">Increase stock</option></select></label> : null}
+                {movementType === "return" ? <label className="space-y-1 text-xs font-medium sm:col-span-2">Original sale<select value={relatedSaleId} onChange={event => setRelatedSaleId(event.target.value)} required className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="">Choose the original sale</option>{productDetails.returnableSales.map(sale => <option key={sale.id} value={sale.id}>{sale.recordedDate} · {sale.description} · {sale.remainingQuantity} {selectedProduct.unit} returnable</option>)}</select>{productDetails.returnableSales.length === 0 && <span className="block text-xs text-muted-foreground">No unreturned linked sales were found for this product.</span>}</label> : null}
+                <label className="space-y-1 text-xs font-medium sm:col-span-2">Reason / note{movementType === "damaged" || movementType === "expired" || movementType === "lost" || movementType === "adjustment" ? " (required)" : " (optional)"}<Input value={movementReason} onChange={event => setMovementReason(event.target.value)} maxLength={200} placeholder={movementType === "damaged" ? "e.g. Broken during handling" : movementType === "expired" ? "e.g. Expiry date passed" : movementType === "lost" ? "e.g. Missing after stock count" : movementType === "return" ? "e.g. Customer returned unopened item" : movementType === "purchase" ? "e.g. Supplier delivery / invoice" : "Explain the stock correction"} required={["damaged", "expired", "lost", "adjustment"].includes(movementType)} /></label>
+              </div>
+              {movementError && <p className="text-sm text-destructive" role="alert">{movementError}</p>}
+              <Button type="submit" disabled={movementSaving || (movementType === "return" && productDetails.returnableSales.length === 0)}>{movementSaving ? "Saving movement…" : "Save stock movement"}</Button>
+            </form>
+          </>}
+        </CardContent>
+      </Card>
+    )}
     <p className="text-xs leading-5 text-muted-foreground">Tip: use the same item code every time you refer to a product. Stock changes are saved to your business account, not just this screen. Currency totals are shown separately and are not converted using guessed exchange rates.</p>
   </div></PageTransition>;
 }
