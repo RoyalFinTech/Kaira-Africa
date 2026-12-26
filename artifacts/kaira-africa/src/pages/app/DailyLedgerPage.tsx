@@ -67,7 +67,7 @@ export default function DailyLedgerPage() {
   const [debtDetailsLoading, setDebtDetailsLoading] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(todayDate());
-  const [paymentMethod, setDebtPaymentMethod] = useState<"cash" | "bank_transfer" | "mobile_money" | "card" | "other">("cash");
+  const [debtPaymentMethod, setDebtPaymentMethod] = useState<"cash" | "bank_transfer" | "mobile_money" | "card" | "other">("cash");
   const [paymentRemarks, setPaymentRemarks] = useState("");
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [printingPeriod, setPrintingPeriod] = useState(false);
@@ -264,7 +264,7 @@ export default function DailyLedgerPage() {
     setNotice(null);
     try {
       await recordDailyLedgerDebtPayment(debtDetails.debt.id, {
-        amount: parsedAmount, paymentMethod, recordedDate: paymentDate, remarks: paymentRemarks.trim() || undefined,
+        amount: parsedAmount, paymentMethod: debtPaymentMethod, recordedDate: paymentDate, remarks: paymentRemarks.trim() || undefined,
       });
       const refreshed = await getDailyLedgerDebtDetails(debtDetails.debt.id);
       setDebtDetails(refreshed);
@@ -520,7 +520,7 @@ export default function DailyLedgerPage() {
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <label className="space-y-1 text-xs font-medium">Amount ({debtDetails.debt.currency})<Input value={paymentAmount} onChange={event => setPaymentAmount(formatMoneyInput(event.target.value, debtDetails.debt.currency))} inputMode="decimal" placeholder="Payment amount" required /></label>
                         <label className="space-y-1 text-xs font-medium">Payment date<Input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} required /></label>
-                        <label className="space-y-1 text-xs font-medium">Payment method<select value={paymentMethod} onChange={event => setDebtPaymentMethod(event.target.value as typeof paymentMethod)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option></select></label>
+                        <label className="space-y-1 text-xs font-medium">Payment method<select value={debtPaymentMethod} onChange={event => setDebtPaymentMethod(event.target.value as typeof debtPaymentMethod)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option></select></label>
                         <label className="space-y-1 text-xs font-medium">Reference / note<Input value={paymentRemarks} onChange={event => setPaymentRemarks(event.target.value)} maxLength={500} placeholder="Optional receipt or note" /></label>
                       </div>
                       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={paymentSaving}>{paymentSaving ? "Saving payment…" : "Record payment"}</Button><Button type="button" variant="outline" onClick={() => setPaymentAmount(String(debtDetails.remainingBalance))}>Use full remaining balance</Button></div>
