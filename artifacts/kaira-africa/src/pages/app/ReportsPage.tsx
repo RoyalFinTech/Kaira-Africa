@@ -87,7 +87,15 @@ const reportDefs = [
     bg: 'bg-cyan-50 dark:bg-cyan-950/20',
   },
   {
-    type: 'inventory' as const,\n    name: 'Inventory Report',\n    description: 'Current stock, cost and retail valuation by currency, reorder risks, and period movement activity.',\n    icon: Package,\n    color: 'text-orange-600',\n    bg: 'bg-orange-50 dark:bg-orange-950/20',\n  },\n  {\n    type: 'activity' as const,
+    type: 'inventory' as const,
+    name: 'Inventory Report',
+    description: 'Current stock, cost and retail valuation by currency, reorder risks, and period movement activity.',
+    icon: Package,
+    color: 'text-orange-600',
+    bg: 'bg-orange-50 dark:bg-orange-950/20',
+  },
+  {
+    type: 'activity' as const,
     name: 'Activity Summary',
     description: 'Count of activity log entries recorded for this business. This is not a complete immutable audit export.',
     icon: Activity,
