@@ -1115,3 +1115,10 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 - PR #356 merged as `5f10279a257b91c0e4c9cc4313be19a499ca0682`; both Render services are LIVE on the exact SHA and Backend CI passed.
 - The updated browser smoke now reaches the inventory details card but the assertion used `getByRole('heading')`; the shared CardTitle component renders the visible title without exposing the expected heading role. The UI itself is present. A follow-up test-only branch `fix/smoke-inventory-panel-selector-20261226` changes this locator to exact visible text, retaining the strict title check and movement workflow assertions.
 - The smoke run passed splash/logo, onboarding, returning-user PIN routing, phone login, mobile login layout, PWA registration/install prompts, authenticated footer, dashboard, profile/PIN and CRM create/search/edit/photo/activity/CSV checks. It failed only at this inventory title locator before exercising movement submission. Re-run the exact-head smoke after the focused locator correction; do not mark full browser acceptance green until it passes.
+
+
+### Inventory movement smoke visible-state assertion — 2026-12-26
+
+- PR #357 merged as `191607f99d0e73c4b470729ec6986239e8ddc13b`; frontend and API Render deployments are both LIVE on that exact SHA.
+- The post-merge real-browser smoke now opens the inventory details card, submits a purchase movement and reaches the updated stock assertion. It fails because the previous assertion selected a responsive product-list badge (`13 bag`) that is hidden at the desktop viewport; the movement form itself had submitted. A new focused test-only branch `fix/smoke-inventory-visible-quantity-check-20261226` asserts the visible details-panel quantity text and explicit purchase-success notice, while retaining the request type/quantity and movement-history checks.
+- Browser smoke remains not green until this locator-only correction passes the exact-head CI and a new post-merge production browser run.
