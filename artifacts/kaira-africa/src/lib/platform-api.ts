@@ -146,6 +146,20 @@ export const uploadInventoryProductImage = (id: string, dataUrl: string) =>
 export const adjustInventory = (id: string, input: { quantityDelta: number; type: string; reason?: string }) =>
   request<InventoryProduct>("/api/inventory/products/" + id + "/adjust", { method: "POST", body: JSON.stringify(input) });
 
+export interface InventoryMovement {
+  id: string; type: string; quantityDelta: number; reason: string | null;
+  dailyLedgerEntryId: string | null; recordedAt: string; userId: string | null;
+}
+export const getInventoryMovements = (id: string) =>
+  request<InventoryMovement[]>("/api/inventory/products/" + encodeURIComponent(id) + "/movements");
+export const recordInventoryMovement = (id: string, input: {
+  type: "purchase" | "return" | "damaged" | "expired" | "lost" | "adjustment_in" | "adjustment_out";
+  quantity: number; reason?: string; recordedDate?: string;
+}) => request<{ product: { id: string; quantity: number }; movement: InventoryMovement }>(
+  "/api/inventory/products/" + encodeURIComponent(id) + "/movements",
+  { method: "POST", body: JSON.stringify(input) },
+);
+
 export interface AiInsight {
   id: string; kind: string; title: string; summary: string;
   payload: Record<string, unknown> | null; generatedAt: string; createdAt: string;
