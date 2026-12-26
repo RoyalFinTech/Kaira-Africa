@@ -198,10 +198,10 @@ export async function generateReport(
       const stockRows = await tx.select({
         currency: inventoryProducts.currency,
         productCount: count(),
-        totalUnits: sql<string>\`coalesce(sum(\${inventoryProducts.quantity}), 0)::text\`,
-        costValueMinor: sql<string>\`coalesce(sum(\${inventoryProducts.quantity}::numeric * \${inventoryProducts.unitCostMinor}::numeric), 0)::text\`,
-        retailValueMinor: sql<string>\`coalesce(sum(\${inventoryProducts.quantity}::numeric * \${inventoryProducts.salePriceMinor}::numeric), 0)::text\`,
-        reorderRiskCount: sql<number>\`count(*) filter (where \${inventoryProducts.quantity} <= \${inventoryProducts.reorderLevel})::int\`,
+        totalUnits: sql<string>`coalesce(sum(${inventoryProducts.quantity}), 0)::text`,
+        costValueMinor: sql<string>`coalesce(sum(${inventoryProducts.quantity}::numeric * ${inventoryProducts.unitCostMinor}::numeric), 0)::text`,
+        retailValueMinor: sql<string>`coalesce(sum(${inventoryProducts.quantity}::numeric * ${inventoryProducts.salePriceMinor}::numeric), 0)::text`,
+        reorderRiskCount: sql<number>`count(*) filter (where ${inventoryProducts.quantity} <= ${inventoryProducts.reorderLevel})::int`,
       }).from(inventoryProducts).where(and(
         eq(inventoryProducts.businessId, businessId), eq(inventoryProducts.active, true), ...currencyFilter,
       )).groupBy(inventoryProducts.currency).orderBy(inventoryProducts.currency);
@@ -209,9 +209,9 @@ export async function generateReport(
         currency: inventoryProducts.currency,
         movementType: inventoryMovements.type,
         movementCount: count(),
-        netQuantityDelta: sql<string>\`coalesce(sum(\${inventoryMovements.quantityDelta}), 0)::text\`,
-        incomingUnits: sql<string>\`coalesce(sum(greatest(\${inventoryMovements.quantityDelta}, 0)), 0)::text\`,
-        outgoingUnits: sql<string>\`coalesce(sum(abs(least(\${inventoryMovements.quantityDelta}, 0))), 0)::text\`,
+        netQuantityDelta: sql<string>`coalesce(sum(${inventoryMovements.quantityDelta}), 0)::text`,
+        incomingUnits: sql<string>`coalesce(sum(greatest(${inventoryMovements.quantityDelta}, 0)), 0)::text`,
+        outgoingUnits: sql<string>`coalesce(sum(abs(least(${inventoryMovements.quantityDelta}, 0))), 0)::text`,
       }).from(inventoryMovements).innerJoin(inventoryProducts, and(
         eq(inventoryMovements.productId, inventoryProducts.id),
         eq(inventoryMovements.businessId, inventoryProducts.businessId),
@@ -235,7 +235,7 @@ export async function generateReport(
             rows: movementRows.map(row => [row.currency, row.movementType, row.movementCount, row.incomingUnits, row.outgoingUnits, row.netQuantityDelta]) },
         ],
       };
-      description = \`\${productCount} active products across \${stockRows.length} currencies; \${reorderRiskCount} products are at or below reorder level. Movement activity is reported separately from stock valuation.\`;
+      description = `${productCount} active products across ${stockRows.length} currencies; ${reorderRiskCount} products are at or below reorder level. Movement activity is reported separately from stock valuation.`;
     } else {
       sourceTables.push("activity_logs");
       const [totals] = await tx.select({ activityCount: count() }).from(activityLogs).where(and(
