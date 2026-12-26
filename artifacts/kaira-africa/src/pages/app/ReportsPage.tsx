@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import {
   FileText, TrendingUp, Users, Activity, Download, RefreshCw,
   CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
-  Database, ShieldCheck
+  Database, ShieldCheck, ClipboardList
 } from 'lucide-react';
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -77,6 +77,14 @@ const reportDefs = [
     icon: Users,
     color: 'text-purple-600',
     bg: 'bg-purple-50 dark:bg-purple-950/20',
+  },
+  {
+    type: 'daily_ledger' as const,
+    name: 'Daily Ledger Report',
+    description: 'Recorded cash activity by currency, entry type and status, with receivables shown separately and never counted as cash received.',
+    icon: ClipboardList,
+    color: 'text-cyan-600',
+    bg: 'bg-cyan-50 dark:bg-cyan-950/20',
   },
   {
     type: 'activity' as const,
@@ -310,7 +318,7 @@ export default function ReportsPage() {
             <label className="space-y-1 text-xs font-medium text-foreground">End date
               <input type="date" value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
-            <label className="space-y-1 text-xs font-medium text-foreground">Currency (revenue and transactions)
+            <label className="space-y-1 text-xs font-medium text-foreground">Currency (revenue, transactions and Daily Ledger)
               <input type="text" inputMode="text" autoCapitalize="characters" maxLength={3} value={currency} onChange={event => setCurrency(event.target.value.toUpperCase())} placeholder="ALL or ISO code" className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
             </label>
           </div>
@@ -346,7 +354,7 @@ export default function ReportsPage() {
                             {report?.generatedAt ? `Last generated: ${formatDate(new Date(report.generatedAt), 'MMM dd, yyyy HH:mm')}` : 'Not yet generated'}
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
-                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
+                            <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction', 'daily_ledger'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
                             <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
@@ -370,7 +378,7 @@ export default function ReportsPage() {
 
         <div className="flex items-start gap-3 rounded-xl border border-muted bg-muted/30 p-4">
           <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-muted-foreground" />
-          <p className="text-xs text-muted-foreground">PDF and Excel downloads are generated from the same immutable snapshot shown above. Values remain grouped by original currency; customer snapshots contain aggregate counts only. Transaction-level, CRM-detail, chart-series and team-performance drill-downs are not offered here yet.</p>
+          <p className="text-xs text-muted-foreground">PDF and Excel downloads are generated from the same immutable snapshot shown above. Values remain grouped by original currency; Daily Ledger receivables are separate from cash activity, and customer snapshots contain aggregate counts only. Transaction-level, CRM-detail, chart-series and team-performance drill-downs are not offered here yet.</p>
         </div>
       </div>
     </PageTransition>

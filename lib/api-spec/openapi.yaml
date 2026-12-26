@@ -2024,7 +2024,7 @@ components:
           type: string
         type:
           type: string
-          enum: [revenue, transaction, customer, activity, team]
+          enum: [revenue, transaction, customer, activity, daily_ledger, team]
         status:
           type: string
           enum: [available, generating, failed]
@@ -2086,7 +2086,7 @@ components:
       properties:
         type:
           type: string
-          enum: [revenue, transaction, customer, activity, team]
+          enum: [revenue, transaction, customer, activity, daily_ledger, team]
         period:
           type: string
         startDate:

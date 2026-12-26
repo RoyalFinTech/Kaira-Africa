@@ -1057,3 +1057,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 ## 2026-12-25 — Report snapshot export consistency
 
 A focused follow-up on the Reports pipeline preserves the immutable snapshot's currency filter in PDF/XLSX export metadata (rather than labelling every export `ALL`), adds captured aggregate metrics to the export summary, and returns explicit snapshot currency/date-range headers. The PostgreSQL report acceptance test checks both an unfiltered `ALL` snapshot and an `NGN`-filtered snapshot export. This does not close the broader Phase 5 gaps: Daily Ledger/inventory/savings/investment report types, chart-series parity, complete export catalogue, report sharing and final integrated QA remain outstanding until implemented and verified.
+
+
+## Daily Ledger report catalogue slice — implementation in progress (2026-12-25)
+
+- Added a first source-backed operational report type, `daily_ledger`, to the database enum, OpenAPI contract and generated request/response validators. Migration `0039_daily_ledger_report_type.sql` also expands the immutable snapshot type constraint without rewriting existing snapshots.
+- The report is generated from business-scoped `daily_ledger_entries` inside the existing repeatable-read snapshot transaction. It groups actual recorded cash activity by currency, entry type and status, and presents `debt` receivables in a separate table. Receivables are never included in cash activity; customer names, descriptions and other row-level personal details are not exported.
+- Currency filtering is supported for Daily Ledger reports and remains grouped by source currency. Date filtering uses the ledger's recorded calendar date and includes the selected end date. Snapshot watermarks identify the ledger source table.
+- The Reports page now exposes a Daily Ledger card, and PDF/XLSX exports continue to use the exact immutable snapshot tables. PostgreSQL acceptance coverage was added for cash-versus-receivable separation, cross-business isolation and NGN currency filtering.
+- This is only the first operational-domain report. Inventory valuation/movement, savings and investment reports, sharing permissions, chart parity and full integrated QA remain open. Exact-head CI, fresh-database migration validation, PostgreSQL acceptance, production Docker build and deployment are still required; do not merge or deploy before all required checks pass.

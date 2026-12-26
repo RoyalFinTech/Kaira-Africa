@@ -965,3 +965,12 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 
 
 **Report export parity hardening (2026-12-25; PR in progress):** The snapshot-backed PDF/XLSX export path now carries the immutable snapshot's actual currency filter instead of hard-coding `ALL`, includes captured aggregate metrics in the export summary, and exposes the snapshot currency and inclusive date range as response metadata. PostgreSQL acceptance coverage verifies the `ALL` and `NGN` export metadata against their saved snapshots. This is a focused consistency fix; it does not yet add the missing Daily Ledger, inventory, savings or investment report catalogue entries, chart-series exports, or report sharing. Exact-head CI and deployment evidence pending.
+
+
+## Daily Ledger report catalogue slice — implementation in progress (2026-12-25)
+
+- Added a first source-backed operational report type, `daily_ledger`, to the database enum, OpenAPI contract and generated request/response validators. Migration `0039_daily_ledger_report_type.sql` also expands the immutable snapshot type constraint without rewriting existing snapshots.
+- The report is generated from business-scoped `daily_ledger_entries` inside the existing repeatable-read snapshot transaction. It groups actual recorded cash activity by currency, entry type and status, and presents `debt` receivables in a separate table. Receivables are never included in cash activity; customer names, descriptions and other row-level personal details are not exported.
+- Currency filtering is supported for Daily Ledger reports and remains grouped by source currency. Date filtering uses the ledger's recorded calendar date and includes the selected end date. Snapshot watermarks identify the ledger source table.
+- The Reports page now exposes a Daily Ledger card, and PDF/XLSX exports continue to use the exact immutable snapshot tables. PostgreSQL acceptance coverage was added for cash-versus-receivable separation, cross-business isolation and NGN currency filtering.
+- This is only the first operational-domain report. Inventory valuation/movement, savings and investment reports, sharing permissions, chart parity and full integrated QA remain open. Exact-head CI, fresh-database migration validation, PostgreSQL acceptance, production Docker build and deployment are still required; do not merge or deploy before all required checks pass.
