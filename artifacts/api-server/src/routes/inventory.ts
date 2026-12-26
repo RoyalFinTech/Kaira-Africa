@@ -175,6 +175,23 @@ router.get("/inventory/products/:id/details", requireUser, async (req, res) => {
       eq(inventoryMovements.productId, productId),
     ))
     .orderBy(desc(inventoryMovements.movementDate), desc(inventoryMovements.createdAt));
+  const sales = await db.select().from(dailyLedgerEntries).where(and(
+    eq(dailyLedgerEntries.businessId, businessId),
+    eq(dailyLedgerEntries.productId, productId),
+    eq(dailyLedgerEntries.entryType, "sale"),
+  )).orderBy(desc(dailyLedgerEntries.recordedDate), desc(dailyLedgerEntries.createdAt));
+  const returns = await db.select().from(inventoryMovements).where(and(
+    eq(inventoryMovements.businessId, businessId),
+    eq(inventoryMovements.productId, productId),
+    eq(inventoryMovements.type, "return"),
+  ));
+  const returnedBySale = new Map<string, number>();
+  for (const movement of returns) {
+    if (movement.relatedDailyLedgerEntryId) {
+      returnedBySale.set(movement.relatedDailyLedgerEntryId,
+        (returnedBySale.get(movement.relatedDailyLedgerEntryId) ?? 0) + Math.max(0, movement.quantityDelta));
+    }
+  }
   res.json({
     product: await serializeWithImage(product),
     movements: rows.map(({ movement, linkedSale }) => ({
@@ -184,6 +201,12 @@ router.get("/inventory/products/:id/details", requireUser, async (req, res) => {
         amount: fromMinorUnits(Number(linkedSale.amountMinor), linkedSale.currency),
         currency: linkedSale.currency, recordedDate: linkedSale.recordedDate,
       } : null,
+    })),
+    returnableSales: sales.filter((sale) => Number(sale.quantity ?? 0) > (returnedBySale.get(sale.id) ?? 0)).map((sale) => ({
+      id: sale.id, description: sale.description, recordedDate: sale.recordedDate,
+      quantity: sale.quantity ?? 0, returnedQuantity: returnedBySale.get(sale.id) ?? 0,
+      remainingQuantity: Number(sale.quantity ?? 0) - (returnedBySale.get(sale.id) ?? 0),
+      customerName: sale.customerName,
     })),
   });
 });
@@ -382,6 +405,9 @@ router.post("/inventory/products/:id/image", requireUser, requireRole("owner", "
 router.post("/inventory/products/:id/adjust", requireUser, requireRole("owner", "admin", "manager", "staff"), async (req, res) => {
   const input = adjustmentInput.parse(req.body);
   const businessId = requireBusiness(req);
+  if (input.type === "sale") {
+    throw new BadRequestError("Record a sale through Daily Ledger so revenue, stock and the linked movement are saved together.");
+  }
 
   // Lock the product row and write the new quantity + movement in one transaction.
   // This prevents concurrent stock adjustments from overwriting each other and
