@@ -235,6 +235,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   await db.insert(savingsEntries).values([
     { businessId: owner.business.id, goalId: goal.id, entryType: "deposit", amountMinor: 10000, currency: "GMD", savedDate, destinationType: "mobile_money", provider: "CI fixture" },
     { businessId: owner.business.id, goalId: goal.id, entryType: "withdrawal", amountMinor: 2500, currency: "GMD", savedDate, destinationType: "mobile_money", provider: "CI fixture" },
+    { businessId: owner.business.id, entryType: "deposit", amountMinor: 700, currency: "NGN", savedDate, destinationType: "mobile_money", provider: "CI fixture" },
     { businessId: outsider.business.id, entryType: "deposit", amountMinor: 999999, currency: "USD", savedDate, destinationType: "mobile_money", provider: "CI outsider" },
   ]);
   const [plan] = await db.insert(investmentPlans).values({
@@ -247,8 +248,14 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
     currency: "USD", initialInvestmentMinor: 90000, additionalCostsMinor: 0,
     expectedRevenueMinor: 200000, expectedProfitMinor: 110000, status: "active",
   }).returning({ id: investmentPlans.id });
+  const [ngnPlan] = await db.insert(investmentPlans).values({
+    businessId: owner.business.id, name: "CI second-currency plan", businessCategory: "retail",
+    currency: "NGN", initialInvestmentMinor: 10000, additionalCostsMinor: 1000,
+    expectedRevenueMinor: 30000, expectedProfitMinor: 19000, status: "active",
+  }).returning({ id: investmentPlans.id });
   await db.insert(investmentDailyRecords).values([
     { businessId: owner.business.id, planId: plan.id, recordDate: savedDate, salesMinor: 8000, expensesMinor: 3000 },
+    { businessId: owner.business.id, planId: ngnPlan.id, recordDate: savedDate, salesMinor: 500, expensesMinor: 100 },
     { businessId: outsider.business.id, planId: outsiderPlan.id, recordDate: savedDate, salesMinor: 999999, expensesMinor: 0 },
   ]);
 
@@ -264,10 +271,10 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.equal(savingsSnapshot.reportType, "savings");
   assert.ok(savingsSnapshot.sourceWatermarks.savings_entries);
   assert.ok(savingsSnapshot.sourceWatermarks.savings_goals);
-  assert.equal(savingsSnapshot.payload.metrics.periodEntryCount, 2);
+  assert.equal(savingsSnapshot.payload.metrics.periodEntryCount, 3);
   assert.equal(savingsSnapshot.payload.metrics.currentGoalCount, 1);
-  assert.deepEqual(savingsSnapshot.payload.tables[0].rows, [["GMD", "deposit", "10000", 1], ["GMD", "withdrawal", "2500", 1]]);
-  assert.deepEqual(savingsSnapshot.payload.tables[1].rows, [["GMD", 1, "50000", "10000", "2500", "7500"]]);
+  assert.deepEqual(savingsSnapshot.payload.tables[0].rows, [["GMD", "deposit", "10000", 1], ["GMD", "withdrawal", "2500", 1], ["NGN", "deposit", "700", 1]]);
+  assert.deepEqual(savingsSnapshot.payload.tables[1].rows, [["GMD", 1, "50000", "10000", "2500", "7500"], ["NGN", 0, "0", "700", "0", "700"]]);
   const savingsPdf = await request(`/api/reports/${savingsReport.id}/export/pdf`, owner.token, "POST");
   assert.equal(savingsPdf.status, 200);
   assert.equal(savingsPdf.headers.get("x-report-snapshot-hash"), savingsSnapshot.contentHash);
@@ -287,10 +294,18 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   assert.equal(investmentSnapshot.reportType, "investment");
   assert.ok(investmentSnapshot.sourceWatermarks.investment_plans);
   assert.ok(investmentSnapshot.sourceWatermarks.investment_daily_records);
-  assert.equal(investmentSnapshot.payload.metrics.actualRecordCount, 1);
-  assert.equal(investmentSnapshot.payload.metrics.currentPlanCount, 1);
-  assert.deepEqual(investmentSnapshot.payload.tables[0].rows, [["GMD", 1, "8000", "3000", "5000"]]);
-  assert.deepEqual(investmentSnapshot.payload.tables[1].rows, [["GMD", 1, "20000", "5000", "50000", "15000"]]);
+  assert.equal(investmentSnapshot.payload.metrics.actualRecordCount, 2);
+  assert.equal(investmentSnapshot.payload.metrics.currentPlanCount, 2);
+  assert.deepEqual(investmentSnapshot.payload.tables[0].rows, [["GMD", 1, "8000", "3000", "5000"], ["NGN", 1, "500", "100", "400"]]);
+  assert.deepEqual(investmentSnapshot.payload.tables[1].rows, [["GMD", 1, "20000", "5000", "50000", "15000"], ["NGN", 1, "10000", "1000", "30000", "19000"]]);
+  const investmentFiltered = await request("/api/reports/generate", owner.token, "POST", { type: "investment", period: "month", currency: "GMD" });
+  assert.equal(investmentFiltered.status, 201);
+  const investmentFilteredReport = await investmentFiltered.json() as { id: string };
+  const investmentFilteredSnapshotResponse = await request(`/api/reports/${investmentFilteredReport.id}/snapshot`, owner.token);
+  const investmentFilteredSnapshot = await investmentFilteredSnapshotResponse.json() as { filters: Record<string, string>; payload: { tables: Array<{ rows: unknown[][] }> } };
+  assert.equal(investmentFilteredSnapshot.filters.currency, "GMD");
+  assert.deepEqual(investmentFilteredSnapshot.payload.tables[0].rows, [["GMD", 1, "8000", "3000", "5000"]]);
+  assert.deepEqual(investmentFilteredSnapshot.payload.tables[1].rows, [["GMD", 1, "20000", "5000", "50000", "15000"]]);
   const investmentPdf = await request(`/api/reports/${investmentReport.id}/export/pdf`, owner.token, "POST");
   assert.equal(investmentPdf.status, 200);
   assert.equal(investmentPdf.headers.get("x-report-snapshot-hash"), investmentSnapshot.contentHash);
