@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Plus, CheckCircle2, CalendarDays, WalletCards, TrendingUp, TrendingDown, HandCoins, Printer, Package } from "lucide-react";
+import { BookOpen, Plus, CalendarDays, WalletCards, TrendingUp, TrendingDown, HandCoins, Printer, Package } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { KairaLogo } from "@/components/common/KairaLogo";
 import { PaginationControls } from "@/components/common/PaginationControls";
 import { PageTransition } from "@/components/common/PageTransition";
 import { PrintableBusinessDocument, printKairaDocument } from "@/components/common/PrintableBusinessDocument";
-import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, updateDailyLedgerStatus, getDailyLedgerDebtDetails, recordDailyLedgerDebtPayment, type DailyLedgerDebtDetails, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
+import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, getDailyLedgerDebtDetails, recordDailyLedgerDebtPayment, type DailyLedgerDebtDetails, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
 import { formatCurrency, formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 import { INVENTORY_CATEGORIES } from "@/lib/inventory-categories";
@@ -63,7 +63,6 @@ export default function DailyLedgerPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [debtDetails, setDebtDetails] = useState<DailyLedgerDebtDetails | null>(null);
   const [debtDetailsLoading, setDebtDetailsLoading] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -277,24 +276,6 @@ export default function DailyLedgerPage() {
       setFormError(error instanceof Error ? error.message : "Could not record this payment.");
     } finally {
       setPaymentSaving(false);
-    }
-  };
-
-  const markDebtPaid = async (id: string) => {
-    setUpdatingId(id);
-    setFormError(null);
-    setNotice(null);
-    try {
-      await updateDailyLedgerStatus(id, "paid");
-      setEntryPage(1);
-      setNotice("Debtor record marked as paid.");
-      void queryClient.invalidateQueries({ queryKey: ["daily-ledger"] }).catch(() => {
-        setFormError("The payment status was saved, but the ledger could not refresh. Reload the page to see the updated balance.");
-      });
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not update the debtor record.");
-    } finally {
-      setUpdatingId(null);
     }
   };
 
