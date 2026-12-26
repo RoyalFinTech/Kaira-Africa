@@ -1208,3 +1208,13 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - PR #356 merged as `5f10279a257b91c0e4c9cc4313be19a499ca0682`; both Render services are LIVE on the exact SHA and Backend CI passed.
 - The updated browser smoke now reaches the inventory details card but the assertion used `getByRole('heading')`; the shared CardTitle component renders the visible title without exposing the expected heading role. The UI itself is present. A follow-up test-only branch `fix/smoke-inventory-panel-selector-20261226` changes this locator to exact visible text, retaining the strict title check and movement workflow assertions.
 - The smoke run passed splash/logo, onboarding, returning-user PIN routing, phone login, mobile login layout, PWA registration/install prompts, authenticated footer, dashboard, profile/PIN and CRM create/search/edit/photo/activity/CSV checks. It failed only at this inventory title locator before exercising movement submission. Re-run the exact-head smoke after the focused locator correction; do not mark full browser acceptance green until it passes.
+
+
+## Savings and investment report implementation — 2026-12-26
+
+- Phase 5 implementation branch `feat/savings-investment-report-snapshots-rebased-20261226` is based on main PR #357 merge SHA `191607f99d0e73c4b470729ec6986239e8ddc13b`.
+- Savings snapshots aggregate selected-period deposits/withdrawals and current goal targets plus lifetime recorded deposits, withdrawals and net balances by currency. They query the full savings ledger, not the 500-row activity preview, and do not claim external wallet balances.
+- Investment snapshots separate selected-period recorded daily sales/expenses/net result from current plan forecasts (initial capital, additional costs, expected revenue and expected profit). Forecasts are not reported as achieved actuals.
+- Both types are business-scoped, currency-filterable, backed by immutable snapshots and source watermarks, and exported from the same saved snapshot to PDF/XLSX. PostgreSQL acceptance tests exercise GMD and NGN grouping/filtering, tenant isolation, calculations and export hash parity.
+- The first attempt (PR #358) caught a missing generated API-client request union for `savings` and `investment`; the ReportType and ReportRequestType contracts have both been updated. PR #358's original branch became dirty after the inventory smoke docs follow-up merged, so this rebased branch carries the same implementation on the current mainline without that docs conflict.
+- Phase 5 remains ACTIVE. Granular report sharing/revocation/audit, chart-series parity and integrated acceptance remain open. Phase 6 is not signed off.
