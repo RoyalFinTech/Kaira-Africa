@@ -1075,3 +1075,12 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 - All product and movement queries are constrained to the authenticated business, with product/business matching on the movement join. Currency filters preserve separate currencies. Snapshot watermarks cover both inventory products and movements; PDF/XLSX exports consume the immutable snapshot.
 - PostgreSQL acceptance coverage exercises GMD/NGN separation, reorder risk, movement signs, outsider business isolation and snapshot-bound exports. Exact-head CI, fresh migration validation, PostgreSQL acceptance, Docker and deployment are still pending. Do not merge before all checks pass.
 - Remaining Phase 5 work includes savings and investment reports, sharing permissions and chart/export parity; Phase 6 integrated QA remains gated.
+
+
+## Inventory report deployed; actionable ledger work underway (2026-12-26)
+
+- Inventory snapshot report PR #353 is merged and both frontend/API Render services are LIVE on merge SHA 5fe1026a564f2d9deb6d5d0091281ff9f1c21c8c. Exact-head Work Management, Backend CI (including migration and PostgreSQL acceptance) and production Docker build passed.
+- The next approved workflow is credit transaction drill-down. Users open a debt row to inspect the original credit, linked payment history and remaining balance, then record full or partial payments with date, method and note. Each repayment is a separate ledger entry linked to the original credit; overpayment is rejected; the original credit is retained.
+- Current implementation branch: feat/daily-ledger-credit-payment-details-20261226. Migration 0041_daily_ledger_credit_payment_links.sql introduces the repayment-to-credit reference. A DB-backed test covers partial and full settlement, overpayment and tenant isolation. This work is not yet merged or deployed.
+- Older repayments made through customer-name allocation are not retrospectively assigned to an individual credit, because their exact historical allocation is not stored. The UI explicitly explains this.
+- Next: Inventory item/movement detail with sold/damaged/expired/lost/returned/other stock-out reasons, audit-preserving adjustments and separate write-off reporting. Remaining Phase 5: savings/investment reports, report-sharing grants/revocation/audit, chart/export parity and immutable snapshot consistency. Phase 6 remains the final integrated QA/release gate.
