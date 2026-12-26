@@ -146,6 +146,33 @@ export const uploadInventoryProductImage = (id: string, dataUrl: string) =>
 export const adjustInventory = (id: string, input: { quantityDelta: number; type: string; reason?: string }) =>
   request<InventoryProduct>("/api/inventory/products/" + id + "/adjust", { method: "POST", body: JSON.stringify(input) });
 
+export interface InventoryMovementRecord {
+  id: string; businessId: string; productId: string; userId: string | null;
+  quantityDelta: number; type: string; reason: string | null;
+  dailyLedgerEntryId: string | null; relatedDailyLedgerEntryId: string | null;
+  movementDate: string; createdAt: string;
+  linkedSale: { id: string; description: string; amount: number; currency: string; recordedDate: string } | null;
+}
+export interface InventoryReturnableSale {
+  id: string; description: string; recordedDate: string; quantity: number;
+  returnedQuantity: number; remainingQuantity: number; customerName: string | null;
+}
+export interface InventoryProductDetails {
+  product: InventoryProduct;
+  movements: InventoryMovementRecord[];
+  returnableSales: InventoryReturnableSale[];
+}
+export const getInventoryProductDetails = (id: string) =>
+  request<InventoryProductDetails>("/api/inventory/products/" + encodeURIComponent(id) + "/details");
+export const recordInventoryMovement = (id: string, input: {
+  type: "purchase" | "damaged" | "expired" | "lost" | "return" | "adjustment";
+  quantity: number; movementDate?: string; reason?: string;
+  adjustmentDirection?: "increase" | "decrease"; relatedDailyLedgerEntryId?: string;
+}) => request<{ product: InventoryProduct; movement: InventoryMovementRecord }>(
+  "/api/inventory/products/" + encodeURIComponent(id) + "/movements",
+  { method: "POST", body: JSON.stringify(input) },
+);
+
 export interface AiInsight {
   id: string; kind: string; title: string; summary: string;
   payload: Record<string, unknown> | null; generatedAt: string; createdAt: string;
