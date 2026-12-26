@@ -249,6 +249,21 @@ export const createDailyLedgerEntry = (input: {
 export const updateDailyLedgerStatus = (id: string, status: "paid" | "unpaid") =>
   request<DailyLedgerEntry>("/api/daily-ledger/" + encodeURIComponent(id) + "/status", { method: "PATCH", body: JSON.stringify({ status }) });
 
+export interface DailyLedgerDebtDetails {
+  debt: DailyLedgerEntry;
+  payments: DailyLedgerEntry[];
+  linkedPaymentsTotal: number;
+  remainingBalance: number;
+  historyNote: string;
+}
+export const getDailyLedgerDebtDetails = (id: string) =>
+  request<DailyLedgerDebtDetails>("/api/daily-ledger/" + encodeURIComponent(id) + "/details");
+export const recordDailyLedgerDebtPayment = (id: string, input: {
+  amount: number; paymentMethod: "cash" | "bank_transfer" | "mobile_money" | "card" | "other";
+  recordedDate?: string; remarks?: string;
+}) => request<DailyLedgerEntry>("/api/daily-ledger/" + encodeURIComponent(id) + "/payments", {
+  method: "POST", body: JSON.stringify(input),
+});
 export interface AdminDailyLedgerRow extends DailyLedgerEntry {
   businessName: string;
 }

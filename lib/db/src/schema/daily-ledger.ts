@@ -13,6 +13,7 @@ export const dailyLedgerEntries = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    relatedDebtEntryId: uuid("related_debt_entry_id"),
     entryType: text("entry_type").notNull(),
     description: text("description").notNull(),
     category: text("category"),
@@ -35,6 +36,7 @@ export const dailyLedgerEntries = pgTable(
     index("daily_ledger_business_date_idx").on(table.businessId, table.recordedDate),
     index("daily_ledger_business_type_date_idx").on(table.businessId, table.entryType, table.recordedDate),
     index("daily_ledger_business_status_idx").on(table.businessId, table.status),
+    index("daily_ledger_related_debt_idx").on(table.businessId, table.relatedDebtEntryId),
   ],
 );
 

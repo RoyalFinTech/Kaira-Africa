@@ -1168,3 +1168,12 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Currency filtering is supported for Daily Ledger reports and remains grouped by source currency. Date filtering uses the ledger's recorded calendar date and includes the selected end date. Snapshot watermarks identify the ledger source table.
 - The Reports page now exposes a Daily Ledger card, and PDF/XLSX exports continue to use the exact immutable snapshot tables. PostgreSQL acceptance coverage was added for cash-versus-receivable separation, cross-business isolation and NGN currency filtering.
 - This is only the first operational-domain report. Inventory valuation/movement, savings and investment reports, sharing permissions, chart parity and full integrated QA remain open. Exact-head CI, fresh-database migration validation, PostgreSQL acceptance, production Docker build and deployment are still required; do not merge or deploy before all required checks pass.
+
+
+## 2026-12-26 continuation — inventory report and actionable credit ledger
+
+- PR #353 Inventory report merged as 5fe1026a564f2d9deb6d5d0091281ff9f1c21c8c; both Render services confirmed LIVE on that exact SHA. Required Work Management, Backend CI/PostgreSQL acceptance and Docker build passed.
+- User approved actionable Daily Ledger and Inventory records. Ledger: open a credit entry, review original credit / linked repayments / balance, record full or partial payment with method/date/reference, keep each repayment as its own linked ledger row, reject overpayment and preserve original credit. Older unlinked repayments are not guessed into a specific credit.
+- Work in progress branch: feat/daily-ledger-credit-payment-details-20261226. Adds schema/migration 0041, GET credit details, POST targeted payment, UI detail/payment panel and PostgreSQL acceptance coverage. Not yet PR-validated, merged or deployed.
+- After ledger acceptance, implement Inventory movement history and explicit stock-out reasons sold, damaged, expired, lost, returned and other. Sales link to ledger where applicable; write-offs reduce stock but must never count as sales revenue. Preserve correction/reversal history and responsible user.
+- Continue remaining Phase 5 work: savings and investment reports (actuals distinct from forecasts), report sharing with granular view/export/download permissions and revocation/audit, chart/export parity, then Phase 6 integrated QA. Keep FEATURE_AUDIT.md and ENGINEERING_SOURCE_OF_TRUTH.md synchronized. Do not sign off Phase 6 prematurely.
