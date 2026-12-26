@@ -1117,18 +1117,18 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 - The smoke run passed splash/logo, onboarding, returning-user PIN routing, phone login, mobile login layout, PWA registration/install prompts, authenticated footer, dashboard, profile/PIN and CRM create/search/edit/photo/activity/CSV checks. It failed only at this inventory title locator before exercising movement submission. Re-run the exact-head smoke after the focused locator correction; do not mark full browser acceptance green until it passes.
 
 
+### Inventory movement smoke visible-state assertion — 2026-12-26
+
+- PR #357 merged as `191607f99d0e73c4b470729ec6986239e8ddc13b`; frontend and API Render deployments are both LIVE on that exact SHA.
+- The post-merge real-browser smoke now opens the inventory details card, submits a purchase movement and reaches the updated stock assertion. It fails because the previous assertion selected a responsive product-list badge (`13 bag`) that is hidden at the desktop viewport; the movement form itself had submitted. A new focused test-only branch `fix/smoke-inventory-visible-quantity-check-20261226` asserts the visible details-panel quantity text and explicit purchase-success notice, while retaining the request type/quantity and movement-history checks.
+- Browser smoke remains not green until this locator-only correction passes the exact-head CI and a new post-merge production browser run.
+
+
 ## Savings and investment report implementation — 2026-12-26
 
-- Phase 5 implementation branch `feat/savings-investment-report-snapshots-rebased-20261226` is based on main PR #357 merge SHA `191607f99d0e73c4b470729ec6986239e8ddc13b`.
+- Phase 5 implementation branch `feat/savings-investment-report-snapshots-rebased-20261226` is based on current mainline after PR #360 merge `fd515a57baff6690daaefda6b5ae445a02e65826` (inventory smoke visible-state assertion correction). PR #360 is deployed to frontend and API; the new live browser smoke run is still in progress.
 - Savings snapshots aggregate selected-period deposits/withdrawals and current goal targets plus lifetime recorded deposits, withdrawals and net balances by currency. They query the full savings ledger, not the 500-row activity preview, and do not claim external wallet balances.
 - Investment snapshots separate selected-period recorded daily sales/expenses/net result from current plan forecasts (initial capital, additional costs, expected revenue and expected profit). Forecasts are not reported as achieved actuals.
 - Both types are business-scoped, currency-filterable, backed by immutable snapshots and source watermarks, and exported from the same saved snapshot to PDF/XLSX. PostgreSQL acceptance tests exercise GMD and NGN grouping/filtering, tenant isolation, calculations and export hash parity.
-- The first attempt (PR #358) caught a missing generated API-client request union for `savings` and `investment`; the ReportType and ReportRequestType contracts have both been updated. PR #358's original branch became dirty after the inventory smoke docs follow-up merged, so this rebased branch carries the same implementation on the current mainline without that docs conflict.
-- Phase 5 remains ACTIVE. Granular report sharing/revocation/audit, chart-series parity and integrated acceptance remain open. Phase 6 is not signed off.
-
-
-### Savings/investment snapshot constraint correction — 2026-12-26
-
-- PR #359 initial Backend CI passed shared/API/frontend typechecks, frontend/API builds and fresh migration application, then PostgreSQL acceptance exposed the existing `report_snapshots_report_type_check` constraint from migration 0040. The report type enum alone did not authorize `savings`/`investment` rows.
-- Migration `0043_savings_investment_report_types.sql` now updates both layers: adds the enum values and replaces the immutable snapshot CHECK constraint with the full allowlist (`revenue`, `transaction`, `customer`, `activity`, `daily_ledger`, `inventory`, `savings`, `investment`). No historical snapshot rows are rewritten.
-- Re-run fresh migration validation and all PostgreSQL acceptance tests on the new exact head; do not merge until both required workflows pass.
+- Migration `0043_savings_investment_report_types.sql` adds the enum values and updates the existing `report_snapshots_report_type_check` allowlist. On the prior exact head, shared/API/frontend typechecks, frontend/API builds, fresh migration validation, PostgreSQL acceptance and `/health` all passed after this correction. The production Docker build also completed successfully; its job was finishing cleanup at the last poll.
+- PR #359 remains open pending fresh exact-head CI after this docs rebase. Phase 5 remains ACTIVE; granular report sharing/revocation/audit, chart-series parity and integrated acceptance remain open. Phase 6 is not signed off.
