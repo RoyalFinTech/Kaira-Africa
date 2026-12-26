@@ -10,7 +10,7 @@ import { KairaLogo } from "@/components/common/KairaLogo";
 import { PaginationControls } from "@/components/common/PaginationControls";
 import { PageTransition } from "@/components/common/PageTransition";
 import { PrintableBusinessDocument, printKairaDocument } from "@/components/common/PrintableBusinessDocument";
-import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, updateDailyLedgerStatus, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
+import { createDailyLedgerEntry, getDailyLedger, getInventoryProducts, updateDailyLedgerStatus, getDailyLedgerDebtDetails, recordDailyLedgerDebtPayment, type DailyLedgerDebtDetails, type DailyLedgerEntry, type DailyLedgerResponse, type DailyLedgerType, type DailyLedgerCurrency } from "@/lib/platform-api";
 import { formatCurrency, formatMoneyInput, parseMoneyInput, getCurrencyMinorUnitExponent } from "@/lib/utils";
 import { CurrencyPicker, COMMON_CURRENCIES } from "@/components/common/CurrencyPicker";
 import { INVENTORY_CATEGORIES } from "@/lib/inventory-categories";
@@ -64,6 +64,13 @@ export default function DailyLedgerPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [debtDetails, setDebtDetails] = useState<DailyLedgerDebtDetails | null>(null);
+  const [debtDetailsLoading, setDebtDetailsLoading] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState(todayDate());
+  const [paymentMethod, setDebtPaymentMethod] = useState<"cash" | "bank_transfer" | "mobile_money" | "card" | "other">("cash");
+  const [paymentRemarks, setPaymentRemarks] = useState("");
+  const [paymentSaving, setPaymentSaving] = useState(false);
   const [printingPeriod, setPrintingPeriod] = useState(false);
   const [printPending, setPrintPending] = useState(false);
   const [printError, setPrintError] = useState<string | null>(null);
@@ -226,6 +233,51 @@ export default function DailyLedgerPage() {
     link.download = "kaira-ledger-" + currency.toLowerCase() + "-" + startDate + "-to-" + endDate + ".csv";
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const openDebtDetails = async (entry: DailyLedgerEntry) => {
+    setDebtDetailsLoading(true);
+    setFormError(null);
+    setDebtDetails(null);
+    setPaymentAmount(String(entry.balance ?? entry.amount));
+    setPaymentDate(todayDate());
+    try {
+      const details = await getDailyLedgerDebtDetails(entry.id);
+      setDebtDetails(details);
+      setPaymentAmount(String(details.remainingBalance));
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not load this credit entry.");
+    } finally {
+      setDebtDetailsLoading(false);
+    }
+  };
+
+  const submitDebtPayment = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!debtDetails) return;
+    const parsedAmount = parseMoneyInput(paymentAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setFormError("Enter a payment amount greater than zero.");
+      return;
+    }
+    setPaymentSaving(true);
+    setFormError(null);
+    setNotice(null);
+    try {
+      await recordDailyLedgerDebtPayment(debtDetails.debt.id, {
+        amount: parsedAmount, paymentMethod, recordedDate: paymentDate, remarks: paymentRemarks.trim() || undefined,
+      });
+      const refreshed = await getDailyLedgerDebtDetails(debtDetails.debt.id);
+      setDebtDetails(refreshed);
+      setPaymentAmount(String(refreshed.remainingBalance));
+      setPaymentRemarks("");
+      setNotice(refreshed.remainingBalance === 0 ? "Credit fully settled and payment recorded." : "Part payment recorded. The outstanding balance has been reduced.");
+      await queryClient.invalidateQueries({ queryKey: ["daily-ledger"] });
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not record this payment.");
+    } finally {
+      setPaymentSaving(false);
+    }
   };
 
   const markDebtPaid = async (id: string) => {
@@ -428,7 +480,7 @@ export default function DailyLedgerPage() {
                       <div><dt className="text-xs text-muted-foreground">Balance left</dt><dd>{entry.entryType === "debt" ? formatCurrency(entry.balance ?? entry.amount, entry.currency) : "—"}</dd></div>
                     </dl>
                     {entry.remarks && <p className="mt-2 break-words text-xs text-muted-foreground">Note: {entry.remarks}</p>}
-                    {entry.entryType === "debt" && entry.status !== "paid" && <Button type="button" size="sm" variant="outline" className="mt-3 w-full gap-1" disabled={updatingId === entry.id} onClick={() => void markDebtPaid(entry.id)}><CheckCircle2 className="h-3.5 w-3.5" />{updatingId === entry.id ? "Saving…" : "Mark paid"}</Button>}
+                    {entry.entryType === "debt" && <Button type="button" size="sm" variant="outline" className="mt-3 w-full gap-1" onClick={() => void openDebtDetails(entry)}>Open credit details / record payment</Button>}
                   </article>
                 ))}
               </div>
@@ -445,7 +497,7 @@ export default function DailyLedgerPage() {
                     <td className="px-3 py-3 capitalize text-muted-foreground">{(entry.paymentMethod || "—").replace("_", " ")}</td><td className="max-w-[200px] whitespace-normal px-3 py-3 text-muted-foreground">{entry.remarks || "—"}</td>
                     <td className="px-3 py-3">{entry.entryType === "debt" ? <Badge variant={entry.status === "paid" ? "default" : "destructive"}>{entry.status === "paid" ? "Paid" : "Unpaid"}</Badge> : <span className="text-xs text-muted-foreground">Recorded</span>}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums">{formatCurrency(entry.amount, entry.currency)}</td><td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{entry.entryType === "debt" ? formatCurrency(entry.balance ?? entry.amount, entry.currency) : "—"}</td>
-                    <td className="px-3 py-3 text-right">{entry.entryType === "debt" && entry.status !== "paid" ? <Button type="button" size="sm" variant="outline" disabled={updatingId === entry.id} onClick={() => void markDebtPaid(entry.id)} className="gap-1 whitespace-nowrap"><CheckCircle2 className="h-3.5 w-3.5" />{updatingId === entry.id ? "Saving…" : "Mark paid"}</Button> : <span className="text-xs text-muted-foreground">—</span>}</td>
+                    <td className="px-3 py-3 text-right">{entry.entryType === "debt" ? <Button type="button" size="sm" variant="outline" onClick={() => void openDebtDetails(entry)} className="whitespace-nowrap">Open details</Button> : <span className="text-xs text-muted-foreground">—</span>}</td>
                   </tr>)}</tbody>
                 </table>
               </div>
@@ -460,6 +512,45 @@ export default function DailyLedgerPage() {
             )}
           </CardContent>
         </Card>
+        {(debtDetailsLoading || debtDetails) && (
+          <Card className="border-primary/30">
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><CardTitle className="text-base">Credit transaction details</CardTitle><p className="text-sm text-muted-foreground">Review the original credit, repayments and remaining balance.</p></div>
+                <Button type="button" size="sm" variant="outline" onClick={() => setDebtDetails(null)}>Close</Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {debtDetailsLoading ? <p className="text-sm text-muted-foreground">Loading transaction history…</p> : debtDetails && (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Customer</p><p className="font-semibold">{debtDetails.debt.customerName || "—"}</p></div>
+                    <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Original credit</p><p className="font-semibold">{formatCurrency(debtDetails.debt.amount, debtDetails.debt.currency)}</p></div>
+                    <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Payments recorded here</p><p className="font-semibold">{formatCurrency(debtDetails.linkedPaymentsTotal, debtDetails.debt.currency)}</p></div>
+                    <div className="rounded-lg bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Outstanding balance</p><p className="font-semibold">{formatCurrency(debtDetails.remainingBalance, debtDetails.debt.currency)}</p></div>
+                  </div>
+                  <div><h3 className="mb-2 text-sm font-semibold">Repayment history</h3>
+                    {debtDetails.payments.length ? <div className="overflow-x-auto rounded-lg border"><table className="w-full text-sm"><thead className="bg-muted/50"><tr><th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Method</th><th className="px-3 py-2 text-left">Reference / note</th><th className="px-3 py-2 text-right">Amount</th></tr></thead><tbody>{debtDetails.payments.map(payment => <tr key={payment.id} className="border-t"><td className="px-3 py-2">{payment.recordedDate}</td><td className="px-3 py-2 capitalize">{(payment.paymentMethod || "—").replaceAll("_", " ")}</td><td className="px-3 py-2">{payment.remarks || "—"}</td><td className="px-3 py-2 text-right font-medium">{formatCurrency(payment.amount, payment.currency)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-muted-foreground">No individually linked repayments have been recorded against this credit yet.</p>}
+                    <p className="mt-2 text-xs text-muted-foreground">{debtDetails.historyNote}</p>
+                  </div>
+                  {debtDetails.remainingBalance > 0 && (
+                    <form onSubmit={submitDebtPayment} className="space-y-3 rounded-xl border p-4">
+                      <h3 className="text-sm font-semibold">Record a full or partial payment</h3>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <label className="space-y-1 text-xs font-medium">Amount ({debtDetails.debt.currency})<Input value={paymentAmount} onChange={event => setPaymentAmount(formatMoneyInput(event.target.value, debtDetails.debt.currency))} inputMode="decimal" placeholder="Payment amount" required /></label>
+                        <label className="space-y-1 text-xs font-medium">Payment date<Input type="date" value={paymentDate} onChange={event => setPaymentDate(event.target.value)} required /></label>
+                        <label className="space-y-1 text-xs font-medium">Payment method<select value={paymentMethod} onChange={event => setDebtPaymentMethod(event.target.value as typeof paymentMethod)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="other">Other</option></select></label>
+                        <label className="space-y-1 text-xs font-medium">Reference / note<Input value={paymentRemarks} onChange={event => setPaymentRemarks(event.target.value)} maxLength={500} placeholder="Optional receipt or note" /></label>
+                      </div>
+                      <div className="flex flex-wrap gap-2"><Button type="submit" disabled={paymentSaving}>{paymentSaving ? "Saving payment…" : "Record payment"}</Button><Button type="button" variant="outline" onClick={() => setPaymentAmount(String(debtDetails.remainingBalance))}>Use full remaining balance</Button></div>
+                      <p className="text-xs text-muted-foreground">Payments are recorded as separate ledger entries. The original credit remains in the history and its balance updates automatically.</p>
+                    </form>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
         <PrintableBusinessDocument id="daily-ledger-print" title={`Daily Ledger Report · ${printSnapshot?.response.currency ?? activeCurrency}`} documentNumber={(printSnapshot?.startDate ?? startDate) + " to " + (printSnapshot?.endDate ?? endDate)} issuedAt={new Date().toLocaleString()}>
           <p><strong>Reporting period:</strong> {printSnapshot?.startDate ?? startDate} through {printSnapshot?.endDate ?? endDate}</p>
           <p><strong>Entries included:</strong> {printSnapshot?.entries.length ?? response?.entries.length ?? 0} of {printSnapshot?.response.pagination.total ?? response?.pagination.total ?? 0} records in the period.</p>
