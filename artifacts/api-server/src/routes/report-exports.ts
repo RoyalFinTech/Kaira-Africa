@@ -3,6 +3,7 @@ import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { requireUser, requireBusiness, requireRole } from "../middlewares/auth";
 import { db, reportExportEvents, reports, reportSnapshots } from "@workspace/db";
+import { hasReportPermission } from "../lib/report-access";
 import { createPdfReport, createXlsxReport, type ReportExport } from "../lib/report-export";
 const router: IRouter = Router();
 const cell = z.union([z.string().max(500), z.number().finite(), z.null()]);
@@ -21,7 +22,7 @@ function validTimezone(timezone:string){try{new Intl.DateTimeFormat("en",{timeZo
  * requested format; all report content and provenance come from the immutable
  * business-scoped snapshot stored by the API.
  */
-router.post("/reports/:id/export/:format", requireUser, requireRole("owner", "admin"), async (req, res) => {
+router.post("/reports/:id/export/:format", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
   const actorUserId = req.user?.id;
   if (!actorUserId) { res.status(401).json({ error: "User session is required." }); return; }
@@ -40,6 +41,9 @@ router.post("/reports/:id/export/:format", requireUser, requireRole("owner", "ad
     eq(reportSnapshots.reportId, id.data), eq(reportSnapshots.businessId, businessId),
   )).limit(1);
   if (!snapshot) { res.status(404).json({ error: "Report snapshot not found." }); return; }
+  if (!await hasReportPermission({ businessId, reportId: id.data, userId: actorUserId, role: req.user!.role, permission: "download" })) {
+    res.status(403).json({ error: "You do not have permission to download this report." }); return;
+  }
 
   const payload = snapshot.payload as {
     metrics?: Record<string, unknown>;
