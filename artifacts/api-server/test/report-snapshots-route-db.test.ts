@@ -334,6 +334,18 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const memberSnapshotAfterShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotAfterShare.status, 200);
   await memberSnapshotAfterShare.body?.cancel();
+  const previousMemberApiKey = process.env.OPENAI_API_KEY;
+  const previousMemberModel = process.env.OPENAI_MODEL;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_MODEL;
+  try {
+    const memberExplanation = await request(`/api/reports/${report.id}/explanation`, member.token, "POST");
+    assert.equal(memberExplanation.status, 200);
+    await memberExplanation.body?.cancel();
+  } finally {
+    if (previousMemberApiKey !== undefined) process.env.OPENAI_API_KEY = previousMemberApiKey;
+    if (previousMemberModel !== undefined) process.env.OPENAI_MODEL = previousMemberModel;
+  }
   const memberViewOnlyExport = await request(`/api/reports/${report.id}/export/pdf`, member.token, "POST");
   assert.equal(memberViewOnlyExport.status, 403);
   await memberViewOnlyExport.body?.cancel();
@@ -418,9 +430,6 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
     assert.ok(explanation.explanation.observations.length > 0);
     assert.ok(explanation.explanation.limitations.length > 0);
     assert.equal(explanationResponse.headers.get("cache-control"), "private, no-store");
-    const memberExplanation = await request(`/api/reports/${report.id}/explanation`, member.token, "POST");
-    assert.equal(memberExplanation.status, 200);
-    await memberExplanation.body?.cancel();
   } finally {
     if (previousApiKey !== undefined) process.env.OPENAI_API_KEY = previousApiKey;
     if (previousModel !== undefined) process.env.OPENAI_MODEL = previousModel;
