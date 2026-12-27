@@ -7,6 +7,7 @@ import { requireUser, requireBusiness } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
 import { listReports, generateReport } from "../repositories/reports";
 import { generateSnapshotExplanation } from "../lib/report-snapshot-explanation";
+import { hasReportPermission } from "../lib/report-access";
 
 const router: IRouter = Router();
 
@@ -22,7 +23,13 @@ function serialize(report: Report) {
 router.get("/reports", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
   const rows = await listReports(businessId);
-  res.json(ListReportsResponse.parse(rows.map(serialize)));
+  const user = req.user!;
+  const visibleRows = user.role === "owner" || user.role === "admin" ? rows : await Promise.all(rows.map(async (report) => {
+    if (report.createdBy === user.id) return true;
+    return hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "view" }) ||
+      hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "download" });
+  })).then(flags => rows.filter((_report, index) => flags[index]));
+  res.json(ListReportsResponse.parse(visibleRows.map(serialize)));
 });
 
 router.get("/reports/:id/snapshot", requireUser, async (req, res) => {
@@ -34,6 +41,9 @@ router.get("/reports/:id/snapshot", requireUser, async (req, res) => {
     eq(reportSnapshots.reportId, id.data),
   )).limit(1);
   if (!snapshot) { res.status(404).json({ error: "Report snapshot not found." }); return; }
+  if (snapshot.createdBy !== req.user!.id && !await hasReportPermission({ businessId, reportId: id.data, userId: req.user!.id, role: req.user!.role, permission: "view" })) {
+    res.status(403).json({ error: "You do not have permission to view this report." }); return;
+  }
   res.setHeader("Cache-Control", "private, no-store");
   res.json(snapshot);
 });
@@ -47,6 +57,9 @@ router.post("/reports/:id/explanation", requireUser, async (req, res) => {
     eq(reportSnapshots.reportId, id.data),
   )).limit(1);
   if (!snapshot) { res.status(404).json({ error: "Report snapshot not found." }); return; }
+  if (snapshot.createdBy !== req.user!.id && !await hasReportPermission({ businessId, reportId: id.data, userId: req.user!.id, role: req.user!.role, permission: "view" })) {
+    res.status(403).json({ error: "You do not have permission to view this report." }); return;
+  }
   const coverage = snapshot.sourceCoverage as Record<string, unknown>;
   if (coverage.status !== "complete" || coverage.aggregateOnly !== true || coverage.personalDataIncluded !== false) {
     res.status(422).json({ error: "This snapshot does not meet the aggregate-only evidence requirements for AI explanation." });
