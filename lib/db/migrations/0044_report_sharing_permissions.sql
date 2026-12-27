@@ -16,9 +16,9 @@ CREATE TABLE report_access_grants (
 CREATE INDEX report_access_grants_business_recipient_idx ON report_access_grants (business_id, recipient_user_id);
 CREATE TABLE report_access_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-  report_id uuid NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
-  grant_id uuid REFERENCES report_access_grants(id) ON DELETE SET NULL,
+  business_id uuid NOT NULL REFERENCES businesses(id) ON DELETE RESTRICT,
+  report_id uuid NOT NULL REFERENCES reports(id) ON DELETE RESTRICT,
+  grant_id uuid REFERENCES report_access_grants(id) ON DELETE RESTRICT,
   actor_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   recipient_user_id uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   action text NOT NULL CHECK (action IN ('granted','updated','revoked')),
