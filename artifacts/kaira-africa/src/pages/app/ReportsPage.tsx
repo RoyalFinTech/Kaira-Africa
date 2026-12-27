@@ -311,7 +311,7 @@ function SnapshotDetails({ snapshot, loading, error }: {
           <p className="break-all text-[10px] text-muted-foreground">Evidence hash: {explanation.snapshotHash}</p>
         </div>}
       </div>
-      <p className="text-xs text-muted-foreground">This view inspects the saved aggregate snapshot. It does not expose customer or transaction-level records, and it does not provide chart-series or record-level drill-down.</p>
+      <p className="text-xs text-muted-foreground">Charts and selectable table rows are derived only from this saved aggregate snapshot. Selecting a bar highlights its matching aggregate row; no live source query or customer/transaction-level drill-down is performed.</p>
     </section>
   );
 }
