@@ -2036,6 +2036,12 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+        canView:
+          type: boolean
+          description: Whether the authenticated user may inspect this report snapshot.
+        canDownload:
+          type: boolean
+          description: Whether the authenticated user may export this report snapshot.
       required:
         - id
         - name
@@ -2043,6 +2049,8 @@ components:
         - type
         - status
         - createdAt
+        - canView
+        - canDownload
 
 
     DataImportBatch:
