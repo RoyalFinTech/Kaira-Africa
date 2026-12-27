@@ -248,3 +248,10 @@ Phase 5 is active as the next workstream; no Phase 5 reporting/export implementa
 - PR #361 merged as `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`; both Render services LIVE on the exact SHA. Exact-head Work Management and Backend CI passed including fresh migrations, PostgreSQL acceptance and Docker. Post-merge anonymous API access-control smoke passed.
 - Branch `feat/report-sharing-ui-20261227` adds the owner/admin report sharing UI and snapshot-derived aggregate chart/table selection. It is not yet merged/deployed; exact-head CI pending.
 - Phase 5 remains ACTIVE until the UI/chart slice and full filter/export/permission parity pass. Phase 6 remains planned.
+
+
+## Phase 5 release-closeout checkpoint — 27 December 2026
+
+- PR #361 controlled sharing API is merged/deployed on `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5` to both frontend and API. Exact-head Work Management and Backend CI including PostgreSQL acceptance and Docker passed; live anonymous API access-control smoke passed.
+- PR #362 adds the Reports-page owner/admin sharing UI, separate view/download-aware report actions, saved definition UI for all eight report types, effective permission flags, creator export authorization, and snapshot-derived aggregate chart/table row selection. Exact-head CI is pending on `01966f25558876ceeb479ecab5eebeda58b65fda`.
+- Phase 5 remains ACTIVE. Close only after PR #362 exact-head CI, merge, both Render services LIVE on exact SHA and post-deploy smoke. Then proceed directly to Phase 6 integrated QA/deployment hardening. Do not equate automated CI with authenticated owner/recipient acceptance.
