@@ -811,7 +811,9 @@ export const ListReportsResponseItem = zod.object({
   "period": zod.string().nullish(),
   "generatedAt": zod.string().nullish(),
   "downloadUrl": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "canView": zod.boolean(),
+  "canDownload": zod.boolean()
 })
 export const ListReportsResponse = zod.array(ListReportsResponseItem)
 
