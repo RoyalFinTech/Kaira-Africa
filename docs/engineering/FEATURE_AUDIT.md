@@ -1063,3 +1063,11 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - PR #361 adds owner/admin-controlled per-report view and download grants for active same-business managers/staff, atomic grant/revoke audit history and authorization on list, snapshot, explanation and snapshot-backed PDF/XLSX routes.
 - Follow-up branch `feat/report-sharing-ui-20261227` adds the Reports-page sharing panel (grant, independent view/download flags, revoke and event history) and snapshot-derived charts whose selectable bars map to the corresponding aggregate table rows. It deliberately does not expose customer/transaction records. This UI branch is not yet merged or deployed; exact-head CI is pending.
 - Phase 5 remains ACTIVE until the UI/chart follow-up is deployed and filter/export/permission parity is verified. Phase 6 remains planned.
+
+
+## Phase 5 final UI and permission close-out — 27 December 2026
+
+- PR #361 merged and both Render services LIVE on `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`; exact-head CI, fresh migration validation, PostgreSQL report-sharing acceptance and Docker passed; post-merge anonymous API access-control smoke passed.
+- PR #362 (`feat/report-sharing-ui-20261227`) adds the owner/admin Reports-page sharing panel, separate view/download grant controls, revoke and audit-history display; saved report definition create/list/regenerate/archive UI for all eight supported report types; effective per-report `canView`/`canDownload` response flags; creator download access; and snapshot-derived chart/table row selection. No personal record drill-down is added.
+- PR #362 is open and exact-head CI is pending on latest head `01966f25558876ceeb479ecab5eebeda58b65fda`. Do not merge until both Work Management Build Checks and Backend CI pass, including PostgreSQL acceptance and production Docker.
+- Phase 5 remains ACTIVE pending PR #362 deployment and post-deploy verification. Phase 6 follows only after technical release evidence is complete. Signed-in owner/recipient acceptance is not inferred from automated CI.
