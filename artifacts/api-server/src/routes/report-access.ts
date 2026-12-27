@@ -60,29 +60,33 @@ router.post("/reports/:id/access", requireUser, requireRole("owner", "admin"), a
     res.status(404).json({ error: "An active manager or staff member in this business was not found." });
     return;
   }
-  const [existing] = await db.select().from(reportAccessGrants).where(and(
-    eq(reportAccessGrants.businessId, businessId),
-    eq(reportAccessGrants.reportId, parsedId.data),
-    eq(reportAccessGrants.recipientUserId, recipient.id),
-  )).limit(1);
-  const now = new Date();
-  const [grant] = existing
-    ? await db.update(reportAccessGrants).set({
-        grantedByUserId: req.user!.id, canView: parsed.data.canView,
-        canDownload: parsed.data.canDownload, revokedAt: null, updatedAt: now,
-      }).where(eq(reportAccessGrants.id, existing.id)).returning()
-    : await db.insert(reportAccessGrants).values({
-        businessId, reportId: parsedId.data, recipientUserId: recipient.id,
-        grantedByUserId: req.user!.id, canView: parsed.data.canView,
-        canDownload: parsed.data.canDownload,
-      }).returning();
-  await db.insert(reportAccessEvents).values({
-    businessId, reportId: parsedId.data, grantId: grant.id,
-    actorUserId: req.user!.id, recipientUserId: recipient.id,
-    action: existing && !existing.revokedAt ? "updated" : "granted",
-    permissions: { canView: grant.canView, canDownload: grant.canDownload },
+  const result = await db.transaction(async (tx) => {
+    const [existing] = await tx.select().from(reportAccessGrants).where(and(
+      eq(reportAccessGrants.businessId, businessId),
+      eq(reportAccessGrants.reportId, parsedId.data),
+      eq(reportAccessGrants.recipientUserId, recipient.id),
+    )).for("update").limit(1);
+    const wasActive = Boolean(existing && !existing.revokedAt);
+    const now = new Date();
+    const [grant] = existing
+      ? await tx.update(reportAccessGrants).set({
+          grantedByUserId: req.user!.id, canView: parsed.data.canView,
+          canDownload: parsed.data.canDownload, revokedAt: null, updatedAt: now,
+        }).where(eq(reportAccessGrants.id, existing.id)).returning()
+      : await tx.insert(reportAccessGrants).values({
+          businessId, reportId: parsedId.data, recipientUserId: recipient.id,
+          grantedByUserId: req.user!.id, canView: parsed.data.canView,
+          canDownload: parsed.data.canDownload,
+        }).returning();
+    await tx.insert(reportAccessEvents).values({
+      businessId, reportId: parsedId.data, grantId: grant.id,
+      actorUserId: req.user!.id, recipientUserId: recipient.id,
+      action: wasActive ? "updated" : "granted",
+      permissions: { canView: grant.canView, canDownload: grant.canDownload },
+    });
+    return { grant, wasActive };
   });
-  res.status(existing && !existing.revokedAt ? 200 : 201).json(grant);
+  res.status(result.wasActive ? 200 : 201).json(result.grant);
 });
 
 router.delete("/reports/:id/access/:recipientUserId", requireUser, requireRole("owner", "admin"), async (req, res) => {
@@ -91,20 +95,24 @@ router.delete("/reports/:id/access/:recipientUserId", requireUser, requireRole("
   const parsedRecipient = z.string().uuid().safeParse(req.params.recipientUserId);
   if (!parsedId.success || !parsedRecipient.success) { res.status(400).json({ error: "Invalid report or recipient ID." }); return; }
   if (!await findReport(parsedId.data, businessId)) { res.status(404).json({ error: "Report not found." }); return; }
-  const [grant] = await db.update(reportAccessGrants).set({ revokedAt: new Date(), updatedAt: new Date() })
-    .where(and(
-      eq(reportAccessGrants.businessId, businessId),
-      eq(reportAccessGrants.reportId, parsedId.data),
-      eq(reportAccessGrants.recipientUserId, parsedRecipient.data),
-      isNull(reportAccessGrants.revokedAt),
-    )).returning();
-  if (!grant) { res.status(404).json({ error: "Active report permission was not found." }); return; }
-  await db.insert(reportAccessEvents).values({
-    businessId, reportId: parsedId.data, grantId: grant.id,
-    actorUserId: req.user!.id, recipientUserId: grant.recipientUserId,
-    action: "revoked",
-    permissions: { canView: grant.canView, canDownload: grant.canDownload },
+  const grant = await db.transaction(async (tx) => {
+    const [active] = await tx.update(reportAccessGrants).set({ revokedAt: new Date(), updatedAt: new Date() })
+      .where(and(
+        eq(reportAccessGrants.businessId, businessId),
+        eq(reportAccessGrants.reportId, parsedId.data),
+        eq(reportAccessGrants.recipientUserId, parsedRecipient.data),
+        isNull(reportAccessGrants.revokedAt),
+      )).returning();
+    if (!active) return null;
+    await tx.insert(reportAccessEvents).values({
+      businessId, reportId: parsedId.data, grantId: active.id,
+      actorUserId: req.user!.id, recipientUserId: active.recipientUserId,
+      action: "revoked",
+      permissions: { canView: active.canView, canDownload: active.canDownload },
+    });
+    return active;
   });
+  if (!grant) { res.status(404).json({ error: "Active report permission was not found." }); return; }
   res.json({ revoked: true, recipientUserId: grant.recipientUserId });
 });
 
