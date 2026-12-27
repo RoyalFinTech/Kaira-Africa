@@ -98,17 +98,19 @@ Implemented and tested: descriptive statistics and sample variance/standard devi
 
 ## Phase 5 — Reporting and intelligence
 
-**Status: PLANNED — NOT IMPLEMENTED.**
+**Status: ACTIVE — source-backed report snapshots, PDF/XLSX exports, saved definitions/history and snapshot-grounded explanations are implemented and deployed; controlled sharing and integrated acceptance remain in progress.**
 
-- PDF and Excel reports with business identity, date range, currency, filters, units, generation timestamp and methodology/provenance notes.
-- Interactive charts and drill-downs based only on authorized, business-scoped datasets.
-- Report templates for statistical summaries, demographic/sampling results, quality-control findings, audit/reconciliation status and financial performance.
-- AI-assisted explanations that describe what the verified data shows, cite the relevant metrics and distinguish fact, inference and forecast.
-- Business recommendations with evidence, assumptions, confidence/uncertainty and limitations. No unsupported promises or fabricated figures.
-- Role-aware report access, safe sharing/downloads and audit logging for sensitive exports.
+- Business-scoped report catalogue and immutable snapshots for revenue, transactions, customers, activity, Daily Ledger, inventory, savings and investments. Team reports remain unavailable until an approved source dataset exists.
+- Repeatable-read aggregate capture with normalized UTC half-open date boundaries, currency filters where supported, exact minor-unit values, per-currency grouping, source coverage, source watermarks, method version and SHA-256 snapshot hash.
+- PDF and XLSX exports generated from the same saved immutable snapshot; export events are append-only and export permission is owner/admin by default.
+- Saved report definitions/history with owner/admin create/archive controls.
+- Snapshot-grounded explanations separate observations, interpretations, recommendations and limitations; only complete aggregate-only snapshots without personal data qualify.
+- Customer small-cell suppression; no cross-currency addition; savings activity separated from lifetime balances/current goals; investment actuals separated from forecasts.
+- Interactive chart/table drill-downs must use the same normalized snapshot and filters and reconcile exactly to displayed/exported totals.
+- Controlled sharing is being implemented on feat/report-sharing-permissions-20261227: explicit per-user same-business manager/staff grants with independent view and download permissions, owner/admin grant/revoke controls, and immutable permission-change history. This branch is not yet merged or deployed.
+- Complete sharing UI, recipient permission enforcement acceptance, consistent filter/timezone behavior across all report types, chart-to-source consistency, export integrity and tenant/role/privacy tests.
 
-**Phase 5 exit gate:** PDF/Excel integrity and formatting tests, chart-to-source consistency, export permission checks, AI grounding/evaluation and no cross-tenant leakage.
-
+**Phase 5 exit gate:** PDF/Excel integrity and formatting tests, chart-to-source consistency, explicit view/download permission and revocation tests, export audit integrity, AI grounding/evaluation and no cross-tenant leakage. User acceptance remains separate from automated CI and deployment.
 ## Phase 6 — Quality assurance and deployment
 
 **Status: PLANNED — FINAL DEDICATED RELEASE-HARDENING PHASE; NOT IMPLEMENTED.**
@@ -230,3 +232,11 @@ Phase 5 is active as the next workstream; no Phase 5 reporting/export implementa
 - Current Reports page catalogue contains revenue, transaction, customer, activity and team cards. Generate persists aggregate summary records; its PDF/XLSX buttons export the summary metadata currently available, not complete source rows or chart-rich domain reports. Statistical/SPC workspaces have the richer report exports. Existing AI Reports page shows live analytics and existing AI/rule-based insights; it is not yet the Phase 5E narrative bound to an immutable generated report snapshot and provenance.
 - **Remaining Phase 5 work:** complete report catalogue/filter/source coverage across approved domains; report snapshot consistency and chart/table drill-downs using the same normalized filter contract; explicit report regeneration and role-controlled sharing/download; evidence-grounded explanations from stored aggregate snapshots with provenance and uncertainty; integrated tenant/role/privacy/export/accessibility QA. Do not imply that the current summary export or live AI Insights page completes these items.
 - Phase 5 remains ACTIVE. Phase 6 remains the final integrated QA and deployment-hardening phase. Phase 2/3 user/device acceptance, Phase 4 authenticated owner/admin UI acceptance, and Phase 5 hands-on desktop/mobile acceptance remain pending; no user acceptance is inferred from CI or deployment.
+
+
+## 27 December 2026 — PR #359 release and report-sharing implementation
+
+- PR #359 merged as 93ce454ba388f41b4020290dbf3359d7e076fa4b; both Render services LIVE on exact SHA. Post-merge Backend CI/Docker, live API access-control smoke and live browser branding smoke passed.
+- Report snapshot source catalogue now includes revenue, transaction, customer, activity, Daily Ledger, inventory, savings and investment. Savings and investment reports distinguish period actuals, lifetime recorded balances/current goals, and plan forecasts. PDF/XLSX exports use the immutable saved snapshot.
+- The controlled-sharing API foundation is under implementation on feat/report-sharing-permissions-20261227; migration 0044 introduces per-user grants with independent view/download permissions and append-only permission-change history. Owner/admin manage grants for active same-business managers/staff. Snapshot/list/explanation/export access is being gated by those grants. This branch is not yet CI-verified, merged or deployed; the UI is still outstanding.
+- Phase 5 remains ACTIVE. Phase 6 remains planned.
