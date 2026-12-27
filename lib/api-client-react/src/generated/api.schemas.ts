@@ -444,6 +444,8 @@ export interface Report {
   /** @nullable */
   downloadUrl?: string | null;
   createdAt: string;
+  canView: boolean;
+  canDownload: boolean;
 }
 
 export type ReportRequestType = typeof ReportRequestType[keyof typeof ReportRequestType];
