@@ -559,9 +559,9 @@ export default function ReportsPage() {
                             <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction', 'daily_ledger', 'inventory', 'savings', 'investment'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
-                            <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
-                            <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> Excel</Button>
-                            {report && (
+                            <Button size="sm" variant="outline" disabled={!report || !report.canDownload || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
+                            <Button size="sm" variant="outline" disabled={!report || !report.canDownload || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> Excel</Button>
+                            {report?.canView && (
                               <Button size="sm" variant="ghost" aria-expanded={isExpanded} onClick={() => setExpandedReportId(isExpanded ? null : report.id)} className="gap-2 text-xs">
                                 <Eye className="h-3.5 w-3.5" /> {isExpanded ? 'Hide snapshot' : 'View snapshot'} {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                               </Button>
