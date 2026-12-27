@@ -377,6 +377,18 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const accessEvents = await db.select().from(reportAccessEvents).where(eq(reportAccessEvents.reportId, report.id));
   assert.deepEqual(accessEvents.map(event => event.action).sort(), ["granted", "revoked", "updated"]);
 
+  const memberCreatedReportResponse = await request("/api/reports/generate", member.token, "POST", { type: "revenue", period: "month" });
+  assert.equal(memberCreatedReportResponse.status, 201);
+  const memberCreatedReport = await memberCreatedReportResponse.json() as { id: string };
+  const memberCreatedList = await request("/api/reports", member.token);
+  const memberCreatedItem = ((await memberCreatedList.json()) as Array<{ id: string; canView: boolean; canDownload: boolean }>).find(item => item.id === memberCreatedReport.id);
+  assert.ok(memberCreatedItem);
+  assert.equal(memberCreatedItem.canView, true);
+  assert.equal(memberCreatedItem.canDownload, true);
+  const memberCreatorExport = await request(`/api/reports/${memberCreatedReport.id}/export/pdf`, member.token, "POST");
+  assert.equal(memberCreatorExport.status, 200);
+  await memberCreatorExport.arrayBuffer();
+
   const outsiderGrant = await request(`/api/reports/${report.id}/access`, owner.token, "POST", {
     recipientUserId: outsider.user.id, canView: true, canDownload: false,
   });
