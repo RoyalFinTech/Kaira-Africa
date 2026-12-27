@@ -1,6 +1,6 @@
 # Kaira Africa — Phase 5 Reporting and Intelligence Design
 
-**Status:** ACTIVE — immutable report snapshots, unified operational audit evidence and private PDF/XLSX exports are implemented; source provenance/freshness clarity, Learning Centre acceptance, broader catalogue coverage, sharing and snapshot-grounded AI explanations remain.  
+**Status:** ACTIVE — eight source-backed report snapshots, immutable PDF/XLSX exports, snapshot-grounded explanations and controlled sharing API are deployed; Reports-page sharing/definition controls and snapshot-derived chart/table drill-down are in final exact-head CI.  
 **Activated:** 24 December 2026 after Phase 4 technical closeout.  
 **Baseline:** main `0b4920bea77bf4e24ca5e2c9f4aa13bf76384603` (PR #326).  
 **Owner:** Royal FinTech Company.
@@ -216,3 +216,17 @@ PR #341 CI correction: the first exact-head typechecks caught Express route para
 - The selected currency is persisted with the immutable snapshot's normalized filters. PDF/XLSX exports and snapshot inspection therefore retain the same filter evidence.
 - The OpenAPI contract, generated request schema/type, Reports page controls, PostgreSQL acceptance test and repository query are updated together. The acceptance test verifies NGN-only aggregate rows and rejects currency filtering for customer reports.
 - This is the first usable end-to-end filter slice, not the complete filter programme. Reporting timezone selection, additional domain-specific filters and expanded catalogue/source coverage remain outstanding. Exact-head CI, PostgreSQL acceptance, deployment and authenticated production acceptance are required before release. Phase 5 remains ACTIVE; Phase 6 remains gated.
+
+
+## Phase 5 final implementation audit — 27 December 2026
+
+The following supersedes the older implementation-status notes above where they describe the Reports page as summary-only or sharing/explanations as not implemented.
+
+- **Catalogue:** revenue, transactions, customers, activity, Daily Ledger, inventory, savings and investments now have business-scoped immutable aggregate snapshots. Team reports intentionally remain unsupported until an approved source dataset exists.
+- **Snapshot and arithmetic:** PostgreSQL REPEATABLE READ capture; normalized UTC half-open intervals; currency-separated exact minor-unit values; source coverage, source-table watermarks, method version and SHA-256 content hash; customer small-cell suppression; no cross-currency addition. Savings distinguish period activity from current goals/lifetime recorded balances; investments distinguish recorded actuals from forecasts.
+- **Exports and explanations:** snapshot-backed PDF/XLSX exports use the same stored payload; append-only export events; explanations consume only complete aggregate-only snapshots without personal data, return observations/interpretations/actions/limitations, and have deterministic fallback.
+- **Sharing API:** PR #361 is deployed on `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`; independent view/download grants for active same-business manager/staff recipients; owner/admin grant/update/revoke; append-only permission events; report list/snapshot/explanation/export authorization; RLS and direct table privilege restrictions.
+- **UI close-out:** PR #362 adds owner/admin report sharing controls, current/revoked grant and audit history, effective `canView`/`canDownload` flags on report list items, saved definition create/list/run/archive controls for all eight report types, and snapshot-derived charts whose selected bars map to their exact aggregate table rows. The API also preserves creator download access and saved-definition type validation. PR #362 is open; exact-head CI and deployment are pending.
+- **Privacy boundary:** no customer/transaction-level personal record drill-down is exposed. Charts and selected-row inspection are derived only from the same immutable aggregate snapshot used by exports.
+
+**Phase 5 remains ACTIVE until PR #362 exact-head CI, merge, both Render deployments, post-deploy smoke, and report filter/export/chart/permission acceptance evidence are complete.** Authenticated owner/recipient production acceptance remains a distinct user-acceptance item if no authorized test session is available. Phase 6 must not be declared complete by CI alone; it begins after Phase 5 technical release gate is closed.
