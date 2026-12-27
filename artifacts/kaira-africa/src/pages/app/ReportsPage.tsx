@@ -4,13 +4,14 @@ import {
   CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
   Database, ShieldCheck, ClipboardList
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { PageTransition } from '@/components/common/PageTransition';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  useGetMe,
   useListReports,
   useGenerateReport,
   getListReportsQueryKey,
@@ -126,6 +127,62 @@ function displayValue(value: unknown): string {
   return String(value);
 }
 
+function SnapshotTableView({ table }: { table: SnapshotTable }) {
+  const numericColumns = table.columns.map((column, index) => ({
+    column, index,
+    values: table.rows.map(row => {
+      const value = row[index];
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      if (typeof value === 'string' && /^-?\\d+(?:\\.\\d+)?$/.test(value.trim())) return Number(value);
+      return null;
+    }),
+  })).filter(item => item.values.some(value => value !== null));
+  const [metricIndex, setMetricIndex] = useState(numericColumns[0]?.index ?? -1);
+  const [selectedRow, setSelectedRow] = useState<number | null>(null);
+  const metric = numericColumns.find(item => item.index === metricIndex);
+  const maxMagnitude = metric ? Math.max(1, ...metric.values.map(value => Math.abs(value ?? 0))) : 1;
+  return (
+    <div className="mb-3 overflow-hidden rounded-lg border bg-background">
+      <div className="border-b px-3 py-2 text-sm font-medium">{table.name}</div>
+      {metric && <div className="space-y-2 border-b p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold">Snapshot chart · select a bar to inspect its table row</p>
+          <select aria-label={'Chart metric for ' + table.name} value={metricIndex} onChange={event => { setMetricIndex(Number(event.target.value)); setSelectedRow(null); }} className="rounded-md border bg-background px-2 py-1 text-xs">
+            {numericColumns.map(item => <option key={item.index} value={item.index}>{item.column}</option>)}
+          </select>
+        </div>
+        <div className="space-y-2">
+          {table.rows.map((row, rowIndex) => {
+            const value = metric.values[rowIndex];
+            if (value === null || value === undefined) return null;
+            const width = Math.max(1, Math.abs(value) / maxMagnitude * 100);
+            return <button type="button" key={rowIndex} onClick={() => setSelectedRow(selectedRow === rowIndex ? null : rowIndex)} aria-pressed={selectedRow === rowIndex} className={'grid w-full grid-cols-[minmax(0,1fr)_minmax(5rem,2fr)_auto] items-center gap-2 rounded-md p-1 text-left text-xs ' + (selectedRow === rowIndex ? 'bg-primary/10 ring-1 ring-primary' : 'hover:bg-muted/60')}>
+              <span className="truncate">{row[0] === null || row[0] === undefined ? 'Row ' + (rowIndex + 1) : String(row[0])}</span>
+              <span className="h-2 overflow-hidden rounded bg-muted"><span className="block h-full rounded bg-primary" style={{ width: width + '%' }} /></span>
+              <span className="min-w-[4rem] text-right tabular-nums">{displayValue(row[metricIndex])}</span>
+            </button>;
+          })}
+        </div>
+        {selectedRow !== null && <div className="rounded-md border bg-muted/30 p-2 text-xs" aria-live="polite">
+          <p className="mb-1 font-semibold">Selected aggregate row · {selectedRow + 1}</p>
+          <dl className="grid grid-cols-1 gap-1 sm:grid-cols-2">{table.columns.map((column, index) => <div key={column + index} className="flex justify-between gap-2"><dt className="text-muted-foreground">{column}</dt><dd className="break-all text-right font-medium">{displayValue(table.rows[selectedRow]?.[index])}</dd></div>)}</dl>
+          <p className="mt-1 text-[10px] text-muted-foreground">Values are taken directly from this saved snapshot; no live source rows are queried.</p>
+        </div>}
+      </div>}
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full min-w-[420px] text-left text-xs">
+          <thead className="bg-muted/60"><tr>{table.columns.map((column, columnIndex) => <th key={column + columnIndex} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">{column}</th>)}</tr></thead>
+          <tbody>{table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex} onClick={() => setSelectedRow(rowIndex)} className={'border-t ' + (selectedRow === rowIndex ? 'bg-primary/10' : '')}>
+              {table.columns.map((_, columnIndex) => <td key={columnIndex} className="max-w-[260px] break-words px-3 py-2 tabular-nums">{displayValue(row[columnIndex])}</td>)}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function SnapshotDetails({ snapshot, loading, error }: {
   snapshot?: ReportSnapshot;
   loading: boolean;
@@ -208,25 +265,7 @@ function SnapshotDetails({ snapshot, loading, error }: {
         <h4 className="mb-2 text-sm font-semibold">Snapshot tables</h4>
         {tables.length === 0 ? (
           <p className="rounded-lg border bg-background p-3 text-sm text-muted-foreground">No aggregate tables were recorded in this snapshot.</p>
-        ) : tables.map((table, tableIndex) => (
-          <div key={table.name + tableIndex} className="mb-3 overflow-hidden rounded-lg border bg-background">
-            <div className="border-b px-3 py-2 text-sm font-medium">{table.name}</div>
-            <div className="max-w-full overflow-x-auto">
-              <table className="w-full min-w-[420px] text-left text-xs">
-                <thead className="bg-muted/60">
-                  <tr>{table.columns.map((column, columnIndex) => <th key={column + columnIndex} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">{column}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {table.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="border-t">
-                      {table.columns.map((_, columnIndex) => <td key={columnIndex} className="max-w-[260px] break-words px-3 py-2 tabular-nums">{displayValue(row[columnIndex])}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))}
+        ) : tables.map((table, tableIndex) => <SnapshotTableView key={table.name + tableIndex} table={table} />)}
       </div>
 
       <div className="space-y-2 border-t pt-3">
@@ -273,18 +312,172 @@ function SnapshotDetails({ snapshot, loading, error }: {
           <p className="break-all text-[10px] text-muted-foreground">Evidence hash: {explanation.snapshotHash}</p>
         </div>}
       </div>
-      <p className="text-xs text-muted-foreground">This view inspects the saved aggregate snapshot. It does not expose customer or transaction-level records, and it does not provide chart-series or record-level drill-down.</p>
+      <p className="text-xs text-muted-foreground">Charts and selectable table rows are derived only from this saved aggregate snapshot. Selecting a bar highlights its matching aggregate row; no live source query or customer/transaction-level drill-down is performed.</p>
+    </section>
+  );
+}
+
+type SavedReportDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  type: string;
+  filters: { startDate?: string; endDate?: string; timezone?: string; currency?: string; period?: string };
+  createdAt: string;
+};
+
+type ShareRecipient = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  accessRole: string;
+  status: string;
+};
+type ShareGrant = {
+  id: string;
+  recipientUserId: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  role: string;
+  canView: boolean;
+  canDownload: boolean;
+  revokedAt: string | null;
+};
+type ShareEvent = {
+  action: string;
+  recipientUserId: string;
+  actorUserId: string;
+  permissions: { canView?: boolean; canDownload?: boolean } | null;
+  createdAt: string;
+};
+
+function ReportAccessPanel({ reportId }: { reportId: string }) {
+  const [open, setOpen] = useState(false);
+  const [members, setMembers] = useState<ShareRecipient[]>([]);
+  const [grants, setGrants] = useState<ShareGrant[]>([]);
+  const [events, setEvents] = useState<ShareEvent[]>([]);
+  const [recipientId, setRecipientId] = useState('');
+  const [canView, setCanView] = useState(true);
+  const [canDownload, setCanDownload] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [team, access] = await Promise.all([
+        apiRequestJson<ShareRecipient[]>('/team?status=active'),
+        apiRequestJson<{ grants: ShareGrant[]; events: ShareEvent[] }>('/reports/' + reportId + '/access'),
+      ]);
+      setMembers(team.filter(member => member.status === 'active' && (member.accessRole === 'manager' || member.accessRole === 'staff')));
+      setGrants(access.grants);
+      setEvents(access.events);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Report access could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { if (open) void refresh(); }, [open, reportId]);
+
+  const saveGrant = async () => {
+    if (!recipientId || (!canView && !canDownload)) {
+      setError('Choose a team member and at least one permission.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequestJson('/reports/' + reportId + '/access', {
+        method: 'POST',
+        body: JSON.stringify({ recipientUserId: recipientId, canView, canDownload }),
+      });
+      setRecipientId('');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The report permission could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const revokeGrant = async (grant: ShareGrant) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequestJson('/reports/' + reportId + '/access/' + grant.recipientUserId, { method: 'DELETE' });
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The report permission could not be revoked.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 border-t pt-3" aria-label="Report sharing controls">
+      <Button size="sm" variant="outline" onClick={() => setOpen(value => !value)} aria-expanded={open}>
+        <ShieldCheck className="mr-2 h-3.5 w-3.5" /> {open ? 'Hide sharing controls' : 'Manage sharing'}
+      </Button>
+      {open && <div className="space-y-4 rounded-lg border bg-muted/20 p-3">
+        <div>
+          <h4 className="text-sm font-semibold">Grant report access</h4>
+          <p className="text-xs text-muted-foreground">Only active managers and staff in this business can be selected. View and download permissions are independent.</p>
+        </div>
+        {loading ? <p className="text-xs text-muted-foreground" role="status">Loading team and access history…</p> : <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium">Team member
+              <select value={recipientId} onChange={event => setRecipientId(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="">Select a manager or staff member</option>
+                {members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName} · {member.accessRole}{member.email ? ' · ' + member.email : ''}</option>)}
+              </select>
+            </label>
+            <div className="space-y-2 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canView} onChange={event => setCanView(event.target.checked)} /> View snapshot and explanation</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canDownload} onChange={event => setCanDownload(event.target.checked)} /> Download PDF and Excel</label>
+            </div>
+          </div>
+          <Button size="sm" onClick={() => void saveGrant()} disabled={saving || !recipientId || (!canView && !canDownload)}>{saving ? 'Saving…' : 'Save permissions'}</Button>
+          <div className="space-y-2">
+            <h5 className="text-xs font-semibold">Current and revoked grants</h5>
+            {grants.length === 0 ? <p className="text-xs text-muted-foreground">No report-specific grants have been recorded.</p> : grants.map(grant => <div key={grant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium">{grant.firstName} {grant.lastName} · {grant.role}</p>
+                <p className="text-xs text-muted-foreground">{grant.revokedAt ? 'Revoked' : [grant.canView ? 'View' : '', grant.canDownload ? 'Download' : ''].filter(Boolean).join(' + ') + ' access'}{grant.email ? ' · ' + grant.email : ''}</p>
+              </div>
+              {!grant.revokedAt && <Button size="sm" variant="outline" disabled={saving} onClick={() => void revokeGrant(grant)}>Revoke</Button>}
+            </div>)}
+          </div>
+          <div className="space-y-1">
+            <h5 className="text-xs font-semibold">Permission-change history</h5>
+            {events.length === 0 ? <p className="text-xs text-muted-foreground">No permission changes recorded.</p> : events.slice(0, 20).map((event, index) => <p key={event.createdAt + index} className="break-words text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()} · {event.action} · {event.permissions?.canView ? 'view ' : ''}{event.permissions?.canDownload ? 'download' : ''}</p>)}
+          </div>
+        </>}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </div>}
     </section>
   );
 }
 
 export default function ReportsPage() {
   const { data: reports = [], isLoading } = useListReports();
+  const { data: me } = useGetMe();
+  const canManageReportSharing = me?.role === 'owner' || me?.role === 'admin';
   const queryClient = useQueryClient();
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [currency, setCurrency] = useState('ALL');
+  const [definitions, setDefinitions] = useState<SavedReportDefinition[]>([]);
+  const [definitionName, setDefinitionName] = useState('');
+  const [definitionType, setDefinitionType] = useState<typeof reportDefs[number]['type']>('revenue');
+  const [definitionsError, setDefinitionsError] = useState<string | null>(null);
+  const [definitionsBusy, setDefinitionsBusy] = useState(false);
   const currencyValid = /^(ALL|[A-Z]{3})$/.test(currency);
 
   const snapshotQuery = useQuery({
@@ -302,6 +495,74 @@ export default function ReportsPage() {
       },
     },
   });
+
+  const refreshDefinitions = async () => {
+    try {
+      const rows = await apiRequestJson<SavedReportDefinition[]>('/reports/definitions');
+      setDefinitions(rows);
+      setDefinitionsError(null);
+    } catch (cause) {
+      setDefinitionsError(cause instanceof Error ? cause.message : 'Saved report definitions could not be loaded.');
+    }
+  };
+
+  useEffect(() => { void refreshDefinitions(); }, []);
+
+  const saveDefinition = async () => {
+    if (!definitionName.trim()) {
+      setDefinitionsError('Enter a name for this saved report definition.');
+      return;
+    }
+    setDefinitionsBusy(true);
+    setDefinitionsError(null);
+    try {
+      const filters = {
+        period: 'month',
+        timezone: 'UTC',
+        currency: ['revenue', 'transaction', 'daily_ledger', 'inventory', 'savings', 'investment'].includes(definitionType) ? currency : 'ALL',
+        ...(startDate && endDate ? { startDate, endDate } : {}),
+      };
+      await apiRequestJson('/reports/definitions', {
+        method: 'POST',
+        body: JSON.stringify({ name: definitionName.trim(), description: 'Saved from the Reports workspace.', type: definitionType, filters }),
+      });
+      setDefinitionName('');
+      await refreshDefinitions();
+    } catch (cause) {
+      setDefinitionsError(cause instanceof Error ? cause.message : 'The report definition could not be saved.');
+    } finally {
+      setDefinitionsBusy(false);
+    }
+  };
+
+  const runDefinition = (definition: SavedReportDefinition) => {
+    if (!reportDefs.some(item => item.type === definition.type)) {
+      setDefinitionsError('This saved definition uses a report type that is not available in the current Reports catalogue.');
+      return;
+    }
+    const filters = definition.filters ?? {};
+    generateReport.mutate({
+      data: {
+        type: definition.type as typeof reportDefs[number]['type'],
+        period: filters.period ?? 'month',
+        ...(filters.startDate && filters.endDate ? { startDate: filters.startDate, endDate: filters.endDate } : {}),
+        currency: filters.currency ?? 'ALL',
+      },
+    });
+  };
+
+  const archiveDefinition = async (definition: SavedReportDefinition) => {
+    setDefinitionsBusy(true);
+    setDefinitionsError(null);
+    try {
+      await apiRequestJson('/reports/definitions/' + definition.id + '/archive', { method: 'POST' });
+      await refreshDefinitions();
+    } catch (cause) {
+      setDefinitionsError(cause instanceof Error ? cause.message : 'The report definition could not be archived.');
+    } finally {
+      setDefinitionsBusy(false);
+    }
+  };
 
   const getReport = (type: string) => reports.find((r) => r.type === type);
 
@@ -349,6 +610,33 @@ export default function ReportsPage() {
           {Boolean(startDate) !== Boolean(endDate) && <p className="mt-2 text-xs text-destructive" role="alert">Enter both dates to use a custom range.</p>}
         </section>
 
+        <section className="space-y-3 rounded-xl border bg-card p-4" aria-label="Saved report definitions">
+          <div>
+            <h2 className="text-sm font-semibold">Saved report definitions</h2>
+            <p className="text-xs text-muted-foreground">Save reusable report types and filters, then regenerate a fresh immutable snapshot when needed.</p>
+          </div>
+          {canManageReportSharing && <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <input aria-label="Saved report name" value={definitionName} onChange={event => setDefinitionName(event.target.value)} placeholder="e.g. Monthly GMD sales" maxLength={100} className="rounded-md border bg-background px-3 py-2 text-sm" />
+            <select aria-label="Saved report type" value={definitionType} onChange={event => setDefinitionType(event.target.value as typeof reportDefs[number]['type'])} className="rounded-md border bg-background px-3 py-2 text-sm">
+              {reportDefs.map(def => <option key={def.type} value={def.type}>{def.name}</option>)}
+            </select>
+            <Button size="sm" onClick={() => void saveDefinition()} disabled={definitionsBusy || !definitionName.trim()}>{definitionsBusy ? 'Saving…' : 'Save current filters'}</Button>
+          </div>}
+          {definitions.length === 0 ? <p className="text-xs text-muted-foreground">No saved definitions yet.</p> : <div className="space-y-2">
+            {definitions.map(definition => <div key={definition.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{definition.name}</p>
+                <p className="text-xs text-muted-foreground">{definition.type} · {definition.filters?.startDate && definition.filters?.endDate ? definition.filters.startDate + ' to ' + definition.filters.endDate : (definition.filters?.period ?? 'month')} · {definition.filters?.currency ?? 'ALL currencies'} · {definition.filters?.timezone ?? 'UTC'}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => runDefinition(definition)} disabled={generateReport.isPending}>Regenerate</Button>
+                {canManageReportSharing && <Button size="sm" variant="ghost" onClick={() => void archiveDefinition(definition)} disabled={definitionsBusy}>Archive</Button>}
+              </div>
+            </div>)}
+          </div>}
+          {definitionsError && <p role="alert" className="text-xs text-destructive">{definitionsError}</p>}
+        </section>
+
         {isLoading ? (
           <div className="rounded-xl border p-6 text-sm text-muted-foreground" role="status">Loading reports…</div>
         ) : (
@@ -381,9 +669,9 @@ export default function ReportsPage() {
                             <Button size="sm" variant={isDone ? 'outline' : 'default'} onClick={() => handleGenerate(def.type)} disabled={isGenerating || (Boolean(startDate) !== Boolean(endDate)) || (['revenue', 'transaction', 'daily_ledger', 'inventory', 'savings', 'investment'].includes(def.type) && !currencyValid)} className="gap-2 text-xs">
                               {isGenerating ? <><RefreshCw className="h-3.5 w-3.5 animate-spin" /> Generating…</> : <><RefreshCw className="h-3.5 w-3.5" /> {isDone ? 'Regenerate' : 'Generate'}</>}
                             </Button>
-                            <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
-                            <Button size="sm" variant="outline" disabled={!report || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> Excel</Button>
-                            {report && (
+                            <Button size="sm" variant="outline" disabled={!report || !report.canDownload || isGenerating} onClick={() => report && void handleExport(report, 'pdf')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> PDF</Button>
+                            <Button size="sm" variant="outline" disabled={!report || !report.canDownload || isGenerating} onClick={() => report && void handleExport(report, 'xlsx')} className="gap-2 text-xs"><Download className="h-3.5 w-3.5" /> Excel</Button>
+                            {report?.canView && (
                               <Button size="sm" variant="ghost" aria-expanded={isExpanded} onClick={() => setExpandedReportId(isExpanded ? null : report.id)} className="gap-2 text-xs">
                                 <Eye className="h-3.5 w-3.5" /> {isExpanded ? 'Hide snapshot' : 'View snapshot'} {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                               </Button>
@@ -392,6 +680,7 @@ export default function ReportsPage() {
                         </div>
                       </div>
                       {isExpanded && <SnapshotDetails snapshot={snapshotQuery.data} loading={snapshotQuery.isLoading || snapshotQuery.isFetching} error={snapshotQuery.error instanceof Error ? snapshotQuery.error : null} />}
+                      {report && canManageReportSharing && <ReportAccessPanel reportId={report.id} />}
                     </CardContent>
                   </Card>
                 </motion.div>

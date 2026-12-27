@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { db, reportAccessGrants } from "@workspace/db";
+import { db, reportAccessGrants, reports } from "@workspace/db";
 
 export type ReportPermission = "view" | "download";
 
@@ -12,6 +12,10 @@ export async function hasReportPermission(input: {
   permission: ReportPermission;
 }): Promise<boolean> {
   if (input.role === "owner" || input.role === "admin") return true;
+  const [report] = await db.select({ createdBy: reports.createdBy }).from(reports).where(and(
+    eq(reports.id, input.reportId), eq(reports.businessId, input.businessId),
+  )).limit(1);
+  if (report?.createdBy === input.userId) return true;
   const permissionColumn = input.permission === "view" ? reportAccessGrants.canView : reportAccessGrants.canDownload;
   const [grant] = await db.select({ id: reportAccessGrants.id }).from(reportAccessGrants).where(and(
     eq(reportAccessGrants.businessId, input.businessId),

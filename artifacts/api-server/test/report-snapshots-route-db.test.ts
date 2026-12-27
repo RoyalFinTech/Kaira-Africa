@@ -8,6 +8,7 @@ import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, sa
 import reportsRouter from "../src/routes/reports";
 import reportExportsRouter from "../src/routes/report-exports";
 import reportAccessRouter from "../src/routes/report-access";
+import reportHistoryRouter from "../src/routes/report-history";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
@@ -52,6 +53,7 @@ async function startServer() {
   app.use("/api", reportsRouter);
   app.use("/api", reportExportsRouter);
   app.use("/api", reportAccessRouter);
+  app.use("/api", reportHistoryRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -320,7 +322,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const report = await generatedResponse.json() as { id: string };
   const memberListBeforeShare = await request("/api/reports", member.token);
   assert.equal(memberListBeforeShare.status, 200);
-  assert.equal(((await memberListBeforeShare.json()) as Array<{ id: string }>).some(item => item.id === report.id), false);
+  assert.equal(((await memberListBeforeShare.json()) as Array<{ id: string; canView: boolean; canDownload: boolean }>).some(item => item.id === report.id), false);
   const memberSnapshotBeforeShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotBeforeShare.status, 403);
   await memberSnapshotBeforeShare.body?.cancel();
@@ -330,7 +332,10 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   });
   assert.equal(grantResponse.status, 201);
   const memberListAfterShare = await request("/api/reports", member.token);
-  assert.equal(((await memberListAfterShare.json()) as Array<{ id: string }>).some(item => item.id === report.id), true);
+  const viewOnlyItem = ((await memberListAfterShare.json()) as Array<{ id: string; canView: boolean; canDownload: boolean }>).find(item => item.id === report.id);
+  assert.ok(viewOnlyItem);
+  assert.equal(viewOnlyItem.canView, true);
+  assert.equal(viewOnlyItem.canDownload, false);
   const memberSnapshotAfterShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotAfterShare.status, 200);
   await memberSnapshotAfterShare.body?.cancel();
@@ -354,9 +359,11 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   });
   assert.equal(downloadOnlyGrant.status, 200);
   const memberDownloadList = await request("/api/reports", member.token);
-  const downloadOnlyItem = ((await memberDownloadList.json()) as Array<{ id: string; description: string }>).find(item => item.id === report.id);
+  const downloadOnlyItem = ((await memberDownloadList.json()) as Array<{ id: string; description: string; canView: boolean; canDownload: boolean }>).find(item => item.id === report.id);
   assert.ok(downloadOnlyItem);
   assert.equal(downloadOnlyItem.description, "");
+  assert.equal(downloadOnlyItem.canView, false);
+  assert.equal(downloadOnlyItem.canDownload, true);
   const memberSnapshotDownloadOnly = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotDownloadOnly.status, 403);
   await memberSnapshotDownloadOnly.body?.cancel();
@@ -371,6 +378,18 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   await memberAfterRevoke.body?.cancel();
   const accessEvents = await db.select().from(reportAccessEvents).where(eq(reportAccessEvents.reportId, report.id));
   assert.deepEqual(accessEvents.map(event => event.action).sort(), ["granted", "revoked", "updated"]);
+
+  const memberCreatedReportResponse = await request("/api/reports/generate", member.token, "POST", { type: "revenue", period: "month" });
+  assert.equal(memberCreatedReportResponse.status, 201);
+  const memberCreatedReport = await memberCreatedReportResponse.json() as { id: string };
+  const memberCreatedList = await request("/api/reports", member.token);
+  const memberCreatedItem = ((await memberCreatedList.json()) as Array<{ id: string; canView: boolean; canDownload: boolean }>).find(item => item.id === memberCreatedReport.id);
+  assert.ok(memberCreatedItem);
+  assert.equal(memberCreatedItem.canView, true);
+  assert.equal(memberCreatedItem.canDownload, true);
+  const memberCreatorExport = await request(`/api/reports/${memberCreatedReport.id}/export/pdf`, member.token, "POST");
+  assert.equal(memberCreatorExport.status, 200);
+  await memberCreatorExport.arrayBuffer();
 
   const outsiderGrant = await request(`/api/reports/${report.id}/access`, owner.token, "POST", {
     recipientUserId: outsider.user.id, canView: true, canDownload: false,
@@ -494,4 +513,20 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
 
   const unsupportedTeam = await request("/api/reports/generate", owner.token, "POST", { type: "team", period: "month" });
   assert.equal(unsupportedTeam.status, 422);
+
+  const savedTypes = ["revenue", "transaction", "customer", "activity", "daily_ledger", "inventory", "savings", "investment"];
+  const savedDefinitions = await Promise.all(savedTypes.map(type => request("/api/reports/definitions", owner.token, "POST", {
+    name: "CI " + type + " saved definition", type,
+    filters: { period: "month", timezone: "UTC", currency: "ALL" },
+  })));
+  assert.deepEqual(savedDefinitions.map(response => response.status), savedTypes.map(() => 201));
+  const definitionsList = await request("/api/reports/definitions", member.token);
+  assert.equal(definitionsList.status, 200);
+  const listedDefinitions = await definitionsList.json() as Array<{ type: string }>;
+  for (const type of savedTypes) assert.equal(listedDefinitions.some(definition => definition.type === type), true);
+  const memberCreateDefinition = await request("/api/reports/definitions", member.token, "POST", {
+    name: "Staff must not create", type: "revenue", filters: { period: "month", timezone: "UTC" },
+  });
+  assert.equal(memberCreateDefinition.status, 403);
+  await memberCreateDefinition.body?.cancel();
 });

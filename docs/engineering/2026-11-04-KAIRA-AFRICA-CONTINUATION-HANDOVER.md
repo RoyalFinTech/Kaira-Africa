@@ -1253,3 +1253,38 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 - Complete chart/table drill-down parity against immutable snapshot totals and normalized filters.
 - Verify filter/timezone semantics across report types, export integrity, permissions, append-only audit history and tenant/privacy isolation.
 - Do not infer signed-in user acceptance from CI, deployment or unauthenticated smoke tests.
+
+
+## Current checkpoint — 27 December 2026 (PR #361 live; Phase 5 UI close-out underway)
+
+### Deployed sharing foundation
+- PR #361 merged as `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`.
+- Frontend `dep-dco66peq1p3s73cnj1t0` and API `dep-dco66p6q1p3s73cnj1fg` both LIVE on exact SHA.
+- Exact-head Work Management run `52034368196` and Backend CI `52034368310` passed. Backend CI included shared/API/frontend typechecks, frontend/API builds, fresh migration validation, PostgreSQL acceptance, API `/health` and production Docker. Post-merge anonymous API access-control smoke `52035198986` passed. Post-merge Backend CI `52035198953` was still running its Docker job at this checkpoint.
+- Sharing supports per-report independent view/download grants for active same-business managers/staff; owner/admin-only grant/update/revoke; append-only permission-change history; enforcement on list, snapshot, explanation and snapshot-backed PDF/XLSX routes.
+
+### Active follow-up branch
+- Branch `feat/report-sharing-ui-20261227`, based on `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`.
+- Adds owner/admin sharing controls on Reports page (team recipient selection, independent view/download checkboxes, revoke, audit history) and snapshot-derived bar charts linked to exact aggregate table rows. No record-level personal data drill-down.
+- Exact-head CI, PR creation and deployment pending. Do not mark Phase 5 complete until this is deployed and its checks pass.
+
+### Phase 5 exit checklist
+- [x] All eight report sources and immutable snapshots.
+- [x] PDF/XLSX from same snapshot; source watermarks, hashes, currency separation and small-cell protection.
+- [x] Snapshot-grounded explanations with deterministic fallback and limitations.
+- [x] Controlled sharing API, view/download separation, revoke and audit history.
+- [ ] Sharing UI and aggregate chart/table drill-down deployed.
+- [ ] Exact-head CI and post-deploy API/browser smoke for the UI/chart follow-up.
+- [ ] Verify filters/timezone, PDF/XLSX content parity and chart/table totals across report types.
+- [ ] Authorized owner/admin/recipient acceptance if a signed-in test session is available; do not infer acceptance from CI.
+
+Phase 5 remains ACTIVE; Phase 6 has not started. Phases 2/3 user/device acceptance and Phase 4 authenticated UI acceptance remain pending independently.
+
+
+## Current continuation — PR #362 final Phase 5 UI close-out (27 December 2026)
+
+- PR #361 sharing API is merged as `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`; frontend deployment `dep-dco66peq1p3s73cnj1t0` and API deployment `dep-dco66p6q1p3s73cnj1fg` both LIVE on exact SHA. Exact-head Work Management and Backend CI including PostgreSQL acceptance and Docker passed. Post-merge anonymous API access-control smoke run `52035198986` passed; post-merge Backend CI `52035198953` fully passed including Docker.
+- PR #362 is open at `01966f25558876ceeb479ecab5eebeda58b65fda` on branch `feat/report-sharing-ui-20261227`. It includes owner/admin sharing UI, separate view/download-aware list/actions, saved definitions UI for all eight report types, creator download permission, snapshot-derived chart/table selection, and docs.
+- Current exact-head CI runs: Backend CI `52035824385`, Work Management Build Checks `52035824406`. Both were pending at this checkpoint. Do not merge before both pass.
+- After merge, verify both Render services on the exact merge SHA, post-merge Backend CI/Docker and live API access-control smoke, plus deployed browser smoke where supported. Then perform the Phase 5 final gap checklist and close Phase 5 only if every technical criterion has evidence.
+- Phase 6 next: integrated release hardening across Phases 1–5, including tenant/role/privacy, financial accuracy and multi-currency, migration/recovery, desktop/mobile responsiveness and accessibility, API auth/access control, production observability, deployment rollback/readiness, and regression smoke. Do not mark user acceptance complete without signed-in user testing.

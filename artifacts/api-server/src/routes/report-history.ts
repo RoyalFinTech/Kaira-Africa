@@ -15,7 +15,7 @@ const filtersSchema = z.object({
 const definitionSchema = z.object({
   name: z.string().trim().min(2).max(100),
   description: z.string().trim().max(500).default(""),
-  type: z.enum(["revenue","transaction","customer","activity","team","statistical","spc"]),
+  type: z.enum(["revenue","transaction","customer","activity","daily_ledger","inventory","savings","investment","team","statistical","spc"]),
   filters: filtersSchema.default({}),
 }).strict();
 
