@@ -62,7 +62,7 @@ async function startServer() {
   assert.ok(address && typeof address !== "string");
   baseUrl = `http://127.0.0.1:${address.port}`;
 }
-async function request(path: string, token: string, method: "GET" | "POST" = "GET", body?: unknown) {
+async function request(path: string, token: string, method: "GET" | "POST" | "DELETE" = "GET", body?: unknown) {
   return fetch(`${baseUrl}${path}`, {
     method,
     headers: {
