@@ -8,6 +8,7 @@ import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, sa
 import reportsRouter from "../src/routes/reports";
 import reportExportsRouter from "../src/routes/report-exports";
 import reportAccessRouter from "../src/routes/report-access";
+import reportHistoryRouter from "../src/routes/report-history";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
@@ -52,6 +53,7 @@ async function startServer() {
   app.use("/api", reportsRouter);
   app.use("/api", reportExportsRouter);
   app.use("/api", reportAccessRouter);
+  app.use("/api", reportHistoryRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -511,4 +513,20 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
 
   const unsupportedTeam = await request("/api/reports/generate", owner.token, "POST", { type: "team", period: "month" });
   assert.equal(unsupportedTeam.status, 422);
+
+  const savedTypes = ["revenue", "transaction", "customer", "activity", "daily_ledger", "inventory", "savings", "investment"];
+  const savedDefinitions = await Promise.all(savedTypes.map(type => request("/api/reports/definitions", owner.token, "POST", {
+    name: "CI " + type + " saved definition", type,
+    filters: { period: "month", timezone: "UTC", currency: "ALL" },
+  })));
+  assert.deepEqual(savedDefinitions.map(response => response.status), savedTypes.map(() => 201));
+  const definitionsList = await request("/api/reports/definitions", member.token);
+  assert.equal(definitionsList.status, 200);
+  const listedDefinitions = await definitionsList.json() as Array<{ type: string }>;
+  for (const type of savedTypes) assert.equal(listedDefinitions.some(definition => definition.type === type), true);
+  const memberCreateDefinition = await request("/api/reports/definitions", member.token, "POST", {
+    name: "Staff must not create", type: "revenue", filters: { period: "month", timezone: "UTC" },
+  });
+  assert.equal(memberCreateDefinition.status, 403);
+  await memberCreateDefinition.body?.cancel();
 });
