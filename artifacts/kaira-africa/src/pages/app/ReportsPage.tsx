@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { PageTransition } from '@/components/common/PageTransition';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  useGetMe,
   useListReports,
   useGenerateReport,
   getListReportsQueryKey,
