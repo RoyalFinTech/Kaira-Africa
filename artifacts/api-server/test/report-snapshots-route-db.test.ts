@@ -4,9 +4,10 @@ import type { Server } from "node:http";
 import { after, test } from "node:test";
 import express from "express";
 import { eq } from "drizzle-orm";
-import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, savingsGoals, savingsEntries, investmentPlans, investmentDailyRecords, reportExportEvents, reportSnapshots, transactions, users } from "@workspace/db";
+import { db, pool, dailyLedgerEntries, inventoryProducts, inventoryMovements, savingsGoals, savingsEntries, investmentPlans, investmentDailyRecords, reportExportEvents, reportAccessEvents, reportSnapshots, transactions, users } from "@workspace/db";
 import reportsRouter from "../src/routes/reports";
 import reportExportsRouter from "../src/routes/report-exports";
+import reportAccessRouter from "../src/routes/report-access";
 import { errorHandler } from "../src/middlewares/error-handler";
 import { generateSessionToken, hashToken } from "../src/lib/tokens";
 import { createUserSession } from "../src/repositories/sessions";
@@ -50,6 +51,7 @@ async function startServer() {
   app.use(express.json());
   app.use("/api", reportsRouter);
   app.use("/api", reportExportsRouter);
+  app.use("/api", reportAccessRouter);
   app.use(errorHandler);
   server = app.listen(0, "127.0.0.1");
   await new Promise<void>((resolve, reject) => {
@@ -60,7 +62,7 @@ async function startServer() {
   assert.ok(address && typeof address !== "string");
   baseUrl = `http://127.0.0.1:${address.port}`;
 }
-async function request(path: string, token: string, method: "GET" | "POST" = "GET", body?: unknown) {
+async function request(path: string, token: string, method: "GET" | "POST" | "DELETE" = "GET", body?: unknown) {
   return fetch(`${baseUrl}${path}`, {
     method,
     headers: {
@@ -316,6 +318,66 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const generatedResponse = await request("/api/reports/generate", owner.token, "POST", { type: "revenue", period: "month" });
   assert.equal(generatedResponse.status, 201);
   const report = await generatedResponse.json() as { id: string };
+  const memberListBeforeShare = await request("/api/reports", member.token);
+  assert.equal(memberListBeforeShare.status, 200);
+  assert.equal(((await memberListBeforeShare.json()) as Array<{ id: string }>).some(item => item.id === report.id), false);
+  const memberSnapshotBeforeShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
+  assert.equal(memberSnapshotBeforeShare.status, 403);
+  await memberSnapshotBeforeShare.body?.cancel();
+
+  const grantResponse = await request(`/api/reports/${report.id}/access`, owner.token, "POST", {
+    recipientUserId: member.user.id, canView: true, canDownload: false,
+  });
+  assert.equal(grantResponse.status, 201);
+  const memberListAfterShare = await request("/api/reports", member.token);
+  assert.equal(((await memberListAfterShare.json()) as Array<{ id: string }>).some(item => item.id === report.id), true);
+  const memberSnapshotAfterShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
+  assert.equal(memberSnapshotAfterShare.status, 200);
+  await memberSnapshotAfterShare.body?.cancel();
+  const previousMemberApiKey = process.env.OPENAI_API_KEY;
+  const previousMemberModel = process.env.OPENAI_MODEL;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENAI_MODEL;
+  try {
+    const memberExplanation = await request(`/api/reports/${report.id}/explanation`, member.token, "POST");
+    assert.equal(memberExplanation.status, 200);
+    await memberExplanation.body?.cancel();
+  } finally {
+    if (previousMemberApiKey !== undefined) process.env.OPENAI_API_KEY = previousMemberApiKey;
+    if (previousMemberModel !== undefined) process.env.OPENAI_MODEL = previousMemberModel;
+  }
+  const memberViewOnlyExport = await request(`/api/reports/${report.id}/export/pdf`, member.token, "POST");
+  assert.equal(memberViewOnlyExport.status, 403);
+  await memberViewOnlyExport.body?.cancel();
+  const downloadOnlyGrant = await request(`/api/reports/${report.id}/access`, owner.token, "POST", {
+    recipientUserId: member.user.id, canView: false, canDownload: true,
+  });
+  assert.equal(downloadOnlyGrant.status, 200);
+  const memberDownloadList = await request("/api/reports", member.token);
+  const downloadOnlyItem = ((await memberDownloadList.json()) as Array<{ id: string; description: string }>).find(item => item.id === report.id);
+  assert.ok(downloadOnlyItem);
+  assert.equal(downloadOnlyItem.description, "");
+  const memberSnapshotDownloadOnly = await request(`/api/reports/${report.id}/snapshot`, member.token);
+  assert.equal(memberSnapshotDownloadOnly.status, 403);
+  await memberSnapshotDownloadOnly.body?.cancel();
+  const memberDownloadOnly = await request(`/api/reports/${report.id}/export/pdf`, member.token, "POST");
+  assert.equal(memberDownloadOnly.status, 200);
+  await memberDownloadOnly.arrayBuffer();
+
+  const revokeResponse = await request(`/api/reports/${report.id}/access/${member.user.id}`, owner.token, "DELETE");
+  assert.equal(revokeResponse.status, 200);
+  const memberAfterRevoke = await request(`/api/reports/${report.id}/export/pdf`, member.token, "POST");
+  assert.equal(memberAfterRevoke.status, 403);
+  await memberAfterRevoke.body?.cancel();
+  const accessEvents = await db.select().from(reportAccessEvents).where(eq(reportAccessEvents.reportId, report.id));
+  assert.deepEqual(accessEvents.map(event => event.action).sort(), ["granted", "revoked", "updated"]);
+
+  const outsiderGrant = await request(`/api/reports/${report.id}/access`, owner.token, "POST", {
+    recipientUserId: outsider.user.id, canView: true, canDownload: false,
+  });
+  assert.equal(outsiderGrant.status, 404);
+  await outsiderGrant.body?.cancel();
+
   const snapshotResponse = await request(`/api/reports/${report.id}/snapshot`, owner.token);
   assert.equal(snapshotResponse.status, 200);
   const snapshot = await snapshotResponse.json() as {
@@ -406,7 +468,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   await deniedExport.body?.cancel();
 
   const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.reportId, report.id));
-  assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "xlsx"]);
+  assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "pdf", "xlsx"]);
 
   const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
   assert.equal(outsiderResponse.status, 404);

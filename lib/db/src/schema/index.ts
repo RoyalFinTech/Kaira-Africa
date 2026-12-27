@@ -29,3 +29,4 @@ export * from "./data-imports";
 
 export * from "./fx-rate-snapshots";
 export * from "./report-snapshots";
+export * from "./report-access";
