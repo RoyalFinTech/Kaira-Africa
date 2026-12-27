@@ -23,9 +23,9 @@ export const reportAccessGrants = pgTable("report_access_grants", {
 
 export const reportAccessEvents = pgTable("report_access_events", {
   id: uuid("id").primaryKey().defaultRandom(),
-  businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
-  reportId: uuid("report_id").notNull().references(() => reports.id, { onDelete: "cascade" }),
-  grantId: uuid("grant_id").references(() => reportAccessGrants.id, { onDelete: "set null" }),
+  businessId: uuid("business_id").notNull().references(() => businesses.id, { onDelete: "restrict" }),
+  reportId: uuid("report_id").notNull().references(() => reports.id, { onDelete: "restrict" }),
+  grantId: uuid("grant_id").references(() => reportAccessGrants.id, { onDelete: "restrict" }),
   actorUserId: uuid("actor_user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
   recipientUserId: uuid("recipient_user_id").notNull().references(() => users.id, { onDelete: "restrict" }),
   action: text("action").notNull(),
