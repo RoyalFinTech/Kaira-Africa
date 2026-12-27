@@ -320,7 +320,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   const report = await generatedResponse.json() as { id: string };
   const memberListBeforeShare = await request("/api/reports", member.token);
   assert.equal(memberListBeforeShare.status, 200);
-  assert.equal(((await memberListBeforeShare.json()) as Array<{ id: string }>).some(item => item.id === report.id), false);
+  assert.equal(((await memberListBeforeShare.json()) as Array<{ id: string; canView: boolean; canDownload: boolean }>).some(item => item.id === report.id), false);
   const memberSnapshotBeforeShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotBeforeShare.status, 403);
   await memberSnapshotBeforeShare.body?.cancel();
@@ -330,7 +330,10 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   });
   assert.equal(grantResponse.status, 201);
   const memberListAfterShare = await request("/api/reports", member.token);
-  assert.equal(((await memberListAfterShare.json()) as Array<{ id: string }>).some(item => item.id === report.id), true);
+  const viewOnlyItem = ((await memberListAfterShare.json()) as Array<{ id: string; canView: boolean; canDownload: boolean }>).find(item => item.id === report.id);
+  assert.ok(viewOnlyItem);
+  assert.equal(viewOnlyItem.canView, true);
+  assert.equal(viewOnlyItem.canDownload, false);
   const memberSnapshotAfterShare = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotAfterShare.status, 200);
   await memberSnapshotAfterShare.body?.cancel();
@@ -354,9 +357,11 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   });
   assert.equal(downloadOnlyGrant.status, 200);
   const memberDownloadList = await request("/api/reports", member.token);
-  const downloadOnlyItem = ((await memberDownloadList.json()) as Array<{ id: string; description: string }>).find(item => item.id === report.id);
+  const downloadOnlyItem = ((await memberDownloadList.json()) as Array<{ id: string; description: string; canView: boolean; canDownload: boolean }>).find(item => item.id === report.id);
   assert.ok(downloadOnlyItem);
   assert.equal(downloadOnlyItem.description, "");
+  assert.equal(downloadOnlyItem.canView, false);
+  assert.equal(downloadOnlyItem.canDownload, true);
   const memberSnapshotDownloadOnly = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotDownloadOnly.status, 403);
   await memberSnapshotDownloadOnly.body?.cancel();
