@@ -4,7 +4,7 @@ import {
   CheckCircle2, AlertCircle, BarChart3, Eye, ChevronDown, ChevronUp,
   Database, ShieldCheck, ClipboardList
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -278,8 +278,148 @@ function SnapshotDetails({ snapshot, loading, error }: {
   );
 }
 
+type ShareRecipient = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  accessRole: string;
+  status: string;
+};
+type ShareGrant = {
+  id: string;
+  recipientUserId: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  role: string;
+  canView: boolean;
+  canDownload: boolean;
+  revokedAt: string | null;
+};
+type ShareEvent = {
+  action: string;
+  recipientUserId: string;
+  actorUserId: string;
+  permissions: { canView?: boolean; canDownload?: boolean } | null;
+  createdAt: string;
+};
+
+function ReportAccessPanel({ reportId }: { reportId: string }) {
+  const [open, setOpen] = useState(false);
+  const [members, setMembers] = useState<ShareRecipient[]>([]);
+  const [grants, setGrants] = useState<ShareGrant[]>([]);
+  const [events, setEvents] = useState<ShareEvent[]>([]);
+  const [recipientId, setRecipientId] = useState('');
+  const [canView, setCanView] = useState(true);
+  const [canDownload, setCanDownload] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [team, access] = await Promise.all([
+        apiRequestJson<ShareRecipient[]>('/team?status=active'),
+        apiRequestJson<{ grants: ShareGrant[]; events: ShareEvent[] }>('/reports/' + reportId + '/access'),
+      ]);
+      setMembers(team.filter(member => member.status === 'active' && (member.accessRole === 'manager' || member.accessRole === 'staff')));
+      setGrants(access.grants);
+      setEvents(access.events);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Report access could not be loaded.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { if (open) void refresh(); }, [open, reportId]);
+
+  const saveGrant = async () => {
+    if (!recipientId || (!canView && !canDownload)) {
+      setError('Choose a team member and at least one permission.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequestJson('/reports/' + reportId + '/access', {
+        method: 'POST',
+        body: JSON.stringify({ recipientUserId: recipientId, canView, canDownload }),
+      });
+      setRecipientId('');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The report permission could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const revokeGrant = async (grant: ShareGrant) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequestJson('/reports/' + reportId + '/access/' + grant.recipientUserId, { method: 'DELETE' });
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The report permission could not be revoked.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 border-t pt-3" aria-label="Report sharing controls">
+      <Button size="sm" variant="outline" onClick={() => setOpen(value => !value)} aria-expanded={open}>
+        <ShieldCheck className="mr-2 h-3.5 w-3.5" /> {open ? 'Hide sharing controls' : 'Manage sharing'}
+      </Button>
+      {open && <div className="space-y-4 rounded-lg border bg-muted/20 p-3">
+        <div>
+          <h4 className="text-sm font-semibold">Grant report access</h4>
+          <p className="text-xs text-muted-foreground">Only active managers and staff in this business can be selected. View and download permissions are independent.</p>
+        </div>
+        {loading ? <p className="text-xs text-muted-foreground" role="status">Loading team and access history…</p> : <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium">Team member
+              <select value={recipientId} onChange={event => setRecipientId(event.target.value)} className="w-full rounded-md border bg-background px-3 py-2 text-sm">
+                <option value="">Select a manager or staff member</option>
+                {members.map(member => <option key={member.id} value={member.id}>{member.firstName} {member.lastName} · {member.accessRole}{member.email ? ' · ' + member.email : ''}</option>)}
+              </select>
+            </label>
+            <div className="space-y-2 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canView} onChange={event => setCanView(event.target.checked)} /> View snapshot and explanation</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={canDownload} onChange={event => setCanDownload(event.target.checked)} /> Download PDF and Excel</label>
+            </div>
+          </div>
+          <Button size="sm" onClick={() => void saveGrant()} disabled={saving || !recipientId || (!canView && !canDownload)}>{saving ? 'Saving…' : 'Save permissions'}</Button>
+          <div className="space-y-2">
+            <h5 className="text-xs font-semibold">Current and revoked grants</h5>
+            {grants.length === 0 ? <p className="text-xs text-muted-foreground">No report-specific grants have been recorded.</p> : grants.map(grant => <div key={grant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium">{grant.firstName} {grant.lastName} · {grant.role}</p>
+                <p className="text-xs text-muted-foreground">{grant.revokedAt ? 'Revoked' : [grant.canView ? 'View' : '', grant.canDownload ? 'Download' : ''].filter(Boolean).join(' + ') + ' access'}{grant.email ? ' · ' + grant.email : ''}</p>
+              </div>
+              {!grant.revokedAt && <Button size="sm" variant="outline" disabled={saving} onClick={() => void revokeGrant(grant)}>Revoke</Button>}
+            </div>)}
+          </div>
+          <div className="space-y-1">
+            <h5 className="text-xs font-semibold">Permission-change history</h5>
+            {events.length === 0 ? <p className="text-xs text-muted-foreground">No permission changes recorded.</p> : events.slice(0, 20).map((event, index) => <p key={event.createdAt + index} className="break-words text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()} · {event.action} · {event.permissions?.canView ? 'view ' : ''}{event.permissions?.canDownload ? 'download' : ''}</p>)}
+          </div>
+        </>}
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      </div>}
+    </section>
+  );
+}
+
 export default function ReportsPage() {
   const { data: reports = [], isLoading } = useListReports();
+  const { data: me } = useGetMe();
+  const canManageReportSharing = me?.role === 'owner' || me?.role === 'admin';
   const queryClient = useQueryClient();
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [startDate, setStartDate] = useState('');
@@ -392,6 +532,7 @@ export default function ReportsPage() {
                         </div>
                       </div>
                       {isExpanded && <SnapshotDetails snapshot={snapshotQuery.data} loading={snapshotQuery.isLoading || snapshotQuery.isFetching} error={snapshotQuery.error instanceof Error ? snapshotQuery.error : null} />}
+                      {report && canManageReportSharing && <ReportAccessPanel reportId={report.id} />}
                     </CardContent>
                   </Card>
                 </motion.div>
