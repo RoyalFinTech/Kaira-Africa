@@ -1155,3 +1155,10 @@ A focused follow-up on the Reports pipeline preserves the immutable snapshot's c
 - Sharing API provides independent per-report view/download grants to active same-business manager/staff recipients, owner/admin-only grant/revoke, append-only permission-change history, and enforcement for report listing, snapshot viewing, snapshot explanations and snapshot-backed PDF/XLSX. Legacy payload exports remain owner/admin-only.
 - Current follow-up branch `feat/report-sharing-ui-20261227` adds owner/admin sharing controls in Reports (list eligible team members, grant/update permissions, revoke, inspect audit history) and chart-to-table drill-downs derived solely from immutable snapshot aggregate rows. It is not merged or deployed; exact-head CI is pending.
 - Phase 5 remains ACTIVE pending deployed UI/chart follow-up, cross-report filter/export parity and authorized owner/recipient acceptance. Phase 6 is the next phase after Phase 5's technical exit evidence is complete. Phases 2/3 and Phase 4 hands-on user acceptance remain pending independently.
+
+
+## Phase 5 close-out status — 27 December 2026
+
+- PR #361 report sharing API deployed on `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5` to both Render services. Exact-head Work Management/Backend CI including PostgreSQL and Docker passed; live anonymous access-control smoke passed.
+- PR #362 adds owner/admin sharing UI, separate view/download permission-aware report actions, saved report definition controls for all eight catalogue types, and snapshot-derived aggregate chart/table drill-downs. It also tests creator export access and effective list permissions. Current PR head `01966f25558876ceeb479ecab5eebeda58b65fda`; exact-head workflows `52035824385` Backend CI and `52035824406` Work Management Build Checks pending.
+- Do not close Phase 5 until PR #362 passes exact-head checks, merges, both Render services are LIVE on its merge SHA, and post-deploy smoke passes. Phase 6 remains gated. Authenticated owner/recipient acceptance remains separately recorded as pending if no authorized session is available.
