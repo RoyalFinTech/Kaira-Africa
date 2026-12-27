@@ -341,6 +341,10 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
     recipientUserId: member.user.id, canView: false, canDownload: true,
   });
   assert.equal(downloadOnlyGrant.status, 200);
+  const memberDownloadList = await request("/api/reports", member.token);
+  const downloadOnlyItem = ((await memberDownloadList.json()) as Array<{ id: string; description: string }>).find(item => item.id === report.id);
+  assert.ok(downloadOnlyItem);
+  assert.equal(downloadOnlyItem.description, "");
   const memberSnapshotDownloadOnly = await request(`/api/reports/${report.id}/snapshot`, member.token);
   assert.equal(memberSnapshotDownloadOnly.status, 403);
   await memberSnapshotDownloadOnly.body?.cancel();
