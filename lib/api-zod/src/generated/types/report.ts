@@ -21,4 +21,6 @@ export interface Report {
   /** @nullable */
   downloadUrl?: string | null;
   createdAt: string;
+  canView: boolean;
+  canDownload: boolean;
 }
