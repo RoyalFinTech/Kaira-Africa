@@ -24,18 +24,15 @@ router.get("/reports", requireUser, async (req, res) => {
   const businessId = requireBusiness(req);
   const rows = await listReports(businessId);
   const user = req.user!;
-  const visibleEntries = user.role === "owner" || user.role === "admin"
-    ? rows.map(report => ({ report, canView: true }))
-    : (await Promise.all(rows.map(async (report) => {
-        if (report.createdBy === user.id) return { report, canView: true };
-        const canView = await hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "view" });
-        if (canView) return { report, canView: true };
-        const canDownload = await hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "download" });
-        return canDownload ? { report, canView: false } : null;
-      }))).filter((entry): entry is { report: Report; canView: boolean } => entry !== null);
-  res.json(ListReportsResponse.parse(visibleEntries.map(({ report, canView }) => {
+  const visibleEntries = await Promise.all(rows.map(async (report) => {
+    const canView = await hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "view" });
+    const canDownload = await hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "download" });
+    if (!canView && !canDownload) return null;
+    return { report, canView, canDownload };
+  }));
+  res.json(ListReportsResponse.parse(visibleEntries.filter((entry): entry is NonNullable<typeof entry> => entry !== null).map(({ report, canView, canDownload }) => {
     const serialized = serialize(report);
-    return canView ? serialized : { ...serialized, description: "" };
+    return { ...serialized, description: canView ? serialized.description : "", canView, canDownload };
   })));
 });
 
