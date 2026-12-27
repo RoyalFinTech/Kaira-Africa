@@ -98,19 +98,20 @@ Implemented and tested: descriptive statistics and sample variance/standard devi
 
 ## Phase 5 — Reporting and intelligence
 
-**Status: ACTIVE — source-backed report snapshots, PDF/XLSX exports, saved definitions/history and snapshot-grounded explanations are implemented and deployed; controlled sharing and integrated acceptance remain in progress.**
+**Status: ACTIVE — source-backed report snapshots, exports, explanations and controlled sharing API are deployed; sharing UI and snapshot chart/table drill-down follow-up is under CI.**
 
-- Business-scoped report catalogue and immutable snapshots for revenue, transactions, customers, activity, Daily Ledger, inventory, savings and investments. Team reports remain unavailable until an approved source dataset exists.
-- Repeatable-read aggregate capture with normalized UTC half-open date boundaries, currency filters where supported, exact minor-unit values, per-currency grouping, source coverage, source watermarks, method version and SHA-256 snapshot hash.
-- PDF and XLSX exports generated from the same saved immutable snapshot; export events are append-only and export permission is owner/admin by default.
-- Saved report definitions/history with owner/admin create/archive controls.
+- Business-scoped immutable snapshot catalogue: revenue, transactions, customers, activity, Daily Ledger, inventory, savings and investments. Team reports remain unavailable until an approved source dataset exists.
+- Repeatable-read aggregate capture, normalized UTC half-open date ranges, per-currency grouping and supported currency filters, exact minor-unit values, source coverage/watermarks, method version and SHA-256 content hash.
+- PDF/XLSX exports from the same immutable snapshot, with append-only export events and owner/admin authorization by default.
+- Saved report definitions/history and owner/admin controls.
 - Snapshot-grounded explanations separate observations, interpretations, recommendations and limitations; only complete aggregate-only snapshots without personal data qualify.
-- Customer small-cell suppression; no cross-currency addition; savings activity separated from lifetime balances/current goals; investment actuals separated from forecasts.
-- Interactive chart/table drill-downs must use the same normalized snapshot and filters and reconcile exactly to displayed/exported totals.
-- Controlled sharing is being implemented on feat/report-sharing-permissions-20261227: explicit per-user same-business manager/staff grants with independent view and download permissions, owner/admin grant/revoke controls, and immutable permission-change history. This branch is not yet merged or deployed.
-- Complete sharing UI, recipient permission enforcement acceptance, consistent filter/timezone behavior across all report types, chart-to-source consistency, export integrity and tenant/role/privacy tests.
+- Customer small-cell suppression; no cross-currency addition; savings activity separated from current goals/lifetime recorded balances; investment actuals separated from plan forecasts.
+- PR #361 controlled sharing API is deployed: independent per-report view/download grants, active same-business manager/staff recipients, owner/admin grant/update/revoke, append-only permission-change history and authorization on report list/snapshot/explanation/snapshot-backed export routes. Legacy payload exports remain owner/admin-only.
+- Follow-up branch `feat/report-sharing-ui-20261227` adds the owner/admin Reports-page share panel (eligible recipient selection, separate view/download toggles, revoke and audit history) and selectable charts derived only from immutable snapshot aggregate tables; selecting a bar highlights its matching table row. This branch is not yet merged/deployed; exact-head CI is pending.
+- No customer/transaction-level or other personal-record drill-down is exposed; snapshot charts/tables remain aggregate-only and use the exact same captured values as PDF/XLSX.
+- Complete exact-head CI, deployment, post-deploy smoke, filter/timezone consistency, export-content parity, chart/table reconciliation and authorized owner/admin/recipient acceptance. User acceptance remains separate from automated CI and deployment.
 
-**Phase 5 exit gate:** PDF/Excel integrity and formatting tests, chart-to-source consistency, explicit view/download permission and revocation tests, export audit integrity, AI grounding/evaluation and no cross-tenant leakage. User acceptance remains separate from automated CI and deployment.
+**Phase 5 exit gate:** all eight approved report types; PDF/Excel integrity and content parity; snapshot-to-chart/table consistency; independent view/download/revocation permissions and audit integrity; explanation grounding; tenant isolation; privacy and role tests; deployed sharing UI; and authorized acceptance where credentials are available. No claim of Phase 5 completion until these gates have evidence.
 ## Phase 6 — Quality assurance and deployment
 
 **Status: PLANNED — FINAL DEDICATED RELEASE-HARDENING PHASE; NOT IMPLEMENTED.**
@@ -240,3 +241,10 @@ Phase 5 is active as the next workstream; no Phase 5 reporting/export implementa
 - Report snapshot source catalogue now includes revenue, transaction, customer, activity, Daily Ledger, inventory, savings and investment. Savings and investment reports distinguish period actuals, lifetime recorded balances/current goals, and plan forecasts. PDF/XLSX exports use the immutable saved snapshot.
 - The controlled-sharing API foundation is under implementation on feat/report-sharing-permissions-20261227; migration 0044 introduces per-user grants with independent view/download permissions and append-only permission-change history. Owner/admin manage grants for active same-business managers/staff. Snapshot/list/explanation/export access is being gated by those grants. This branch is not yet CI-verified, merged or deployed; the UI is still outstanding.
 - Phase 5 remains ACTIVE. Phase 6 remains planned.
+
+
+## 27 December 2026 — controlled sharing API deployed; UI/chart follow-up
+
+- PR #361 merged as `77b7e7cdbbd876cf1d1343494092ff6fe86b98a5`; both Render services LIVE on the exact SHA. Exact-head Work Management and Backend CI passed including fresh migrations, PostgreSQL acceptance and Docker. Post-merge anonymous API access-control smoke passed.
+- Branch `feat/report-sharing-ui-20261227` adds the owner/admin report sharing UI and snapshot-derived aggregate chart/table selection. It is not yet merged/deployed; exact-head CI pending.
+- Phase 5 remains ACTIVE until the UI/chart slice and full filter/export/permission parity pass. Phase 6 remains planned.
