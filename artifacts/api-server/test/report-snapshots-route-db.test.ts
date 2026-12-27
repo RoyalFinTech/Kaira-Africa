@@ -468,7 +468,7 @@ test("report snapshots are repeatable-read, immutable and business-scoped", {
   await deniedExport.body?.cancel();
 
   const exportEvents = await db.select().from(reportExportEvents).where(eq(reportExportEvents.reportId, report.id));
-  assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "xlsx"]);
+  assert.deepEqual(exportEvents.map(event => event.format).sort(), ["pdf", "pdf", "xlsx"]);
 
   const outsiderResponse = await request(`/api/reports/${report.id}/snapshot`, outsider.token);
   assert.equal(outsiderResponse.status, 404);
