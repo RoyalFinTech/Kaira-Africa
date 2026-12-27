@@ -26,8 +26,9 @@ router.get("/reports", requireUser, async (req, res) => {
   const user = req.user!;
   const visibleRows = user.role === "owner" || user.role === "admin" ? rows : await Promise.all(rows.map(async (report) => {
     if (report.createdBy === user.id) return true;
-    return hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "view" }) ||
-      hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "download" });
+    const canView = await hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "view" });
+    const canDownload = canView || await hasReportPermission({ businessId, reportId: report.id, userId: user.id, role: user.role, permission: "download" });
+    return canView || canDownload;
   })).then(flags => rows.filter((_report, index) => flags[index]));
   res.json(ListReportsResponse.parse(visibleRows.map(serialize)));
 });
