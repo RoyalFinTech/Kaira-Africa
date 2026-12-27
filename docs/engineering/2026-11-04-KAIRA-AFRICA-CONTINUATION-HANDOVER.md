@@ -1231,3 +1231,25 @@ Implementation order: (a) inspect and test source schemas/joins and authorizatio
 
 - Superseding the earlier pending-smoke notes: PR #360 merged as `fd515a57baff6690daaefda6b5ae445a02e65826`; both frontend deployment `dep-dco3u0q9lscs73cfqof0` and API deployment `dep-dco3u0q9lscs73cfqo60` are confirmed LIVE on the exact SHA.
 - Post-merge Live Kaira Branding Smoke Test run `52017939600` completed successfully. The browser test verified the inventory product details panel, purchase movement submission, visible updated quantity, success notice and refreshed movement history, alongside the prior branding, splash/onboarding, login/PIN, PWA, dashboard, profile and CRM checks.
+
+
+## Current continuation checkpoint — 27 December 2026 (PR #359 deployed; report sharing underway)
+
+### Verified release
+- PR #359 merged as 93ce454ba388f41b4020290dbf3359d7e076fa4b.
+- Frontend Render deployment dep-dco59sh42hec73cuh810 and API deployment dep-dco59sh42hec73cuh7j0 both LIVE on that exact SHA.
+- Exact-head Work Management Build Checks 52018174088 and Backend CI 52018174070 passed. Post-merge Backend CI 52028407503 passed including Docker; Live API Access-Control Smoke Test 52028407459 passed; Live Kaira Branding Smoke Test 52028407555 passed.
+- Source-backed report snapshots now cover revenue, transaction, customer, activity, Daily Ledger, inventory, savings and investment. Savings reports separate period deposits/withdrawals from current goals and lifetime recorded balances by currency. Investment reports distinguish selected-period recorded daily actuals from current plan forecasts. PDF/XLSX exports use the same immutable snapshot with content hash and provenance.
+
+### Active next slice — controlled report sharing
+- Branch: feat/report-sharing-permissions-20261227, based on merge SHA 93ce454ba388f41b4020290dbf3359d7e076fa4b.
+- Migration 0044 adds per-user report grants (can_view, can_download) and append-only access events. Direct PUBLIC/anon/authenticated table privileges are revoked and RLS is enabled.
+- Owner/admin-only endpoints list, grant/update and revoke access for active same-business managers/staff. Grant changes and audit events are transactional. Report list, snapshot, explanation and snapshot-backed PDF/XLSX download paths enforce the independent permissions. Existing legacy payload export remains owner/admin-only.
+- Branch currently has implementation and acceptance-test changes in progress. Exact-head CI, fresh migration validation, PostgreSQL acceptance, Docker and PR creation are still pending. Do not merge until all required checks pass.
+- Share-management UI and authenticated owner/admin/recipient user acceptance remain follow-on work. Phase 5 remains active; Phase 6 is not started.
+
+### Remaining Phase 5 scope
+- Complete controlled sharing UI, test view-only/download-only/revoke behavior, manager/staff restrictions and cross-business denial.
+- Complete chart/table drill-down parity against immutable snapshot totals and normalized filters.
+- Verify filter/timezone semantics across report types, export integrity, permissions, append-only audit history and tenant/privacy isolation.
+- Do not infer signed-in user acceptance from CI, deployment or unauthenticated smoke tests.
