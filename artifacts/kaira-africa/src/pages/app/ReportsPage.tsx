@@ -316,6 +316,15 @@ function SnapshotDetails({ snapshot, loading, error }: {
   );
 }
 
+type SavedReportDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  type: string;
+  filters: { startDate?: string; endDate?: string; timezone?: string; currency?: string; period?: string };
+  createdAt: string;
+};
+
 type ShareRecipient = {
   id: string;
   firstName: string;
@@ -463,6 +472,11 @@ export default function ReportsPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [currency, setCurrency] = useState('ALL');
+  const [definitions, setDefinitions] = useState<SavedReportDefinition[]>([]);
+  const [definitionName, setDefinitionName] = useState('');
+  const [definitionType, setDefinitionType] = useState<typeof reportDefs[number]['type']>('revenue');
+  const [definitionsError, setDefinitionsError] = useState<string | null>(null);
+  const [definitionsBusy, setDefinitionsBusy] = useState(false);
   const currencyValid = /^(ALL|[A-Z]{3})$/.test(currency);
 
   const snapshotQuery = useQuery({
@@ -480,6 +494,74 @@ export default function ReportsPage() {
       },
     },
   });
+
+  const refreshDefinitions = async () => {
+    try {
+      const rows = await apiRequestJson<SavedReportDefinition[]>('/reports/definitions');
+      setDefinitions(rows);
+      setDefinitionsError(null);
+    } catch (cause) {
+      setDefinitionsError(cause instanceof Error ? cause.message : 'Saved report definitions could not be loaded.');
+    }
+  };
+
+  useEffect(() => { void refreshDefinitions(); }, []);
+
+  const saveDefinition = async () => {
+    if (!definitionName.trim()) {
+      setDefinitionsError('Enter a name for this saved report definition.');
+      return;
+    }
+    setDefinitionsBusy(true);
+    setDefinitionsError(null);
+    try {
+      const filters = {
+        period: 'month',
+        timezone: 'UTC',
+        currency: ['revenue', 'transaction', 'daily_ledger', 'inventory', 'savings', 'investment'].includes(definitionType) ? currency : 'ALL',
+        ...(startDate && endDate ? { startDate, endDate } : {}),
+      };
+      await apiRequestJson('/reports/definitions', {
+        method: 'POST',
+        body: JSON.stringify({ name: definitionName.trim(), description: 'Saved from the Reports workspace.', type: definitionType, filters }),
+      });
+      setDefinitionName('');
+      await refreshDefinitions();
+    } catch (cause) {
+      setDefinitionsError(cause instanceof Error ? cause.message : 'The report definition could not be saved.');
+    } finally {
+      setDefinitionsBusy(false);
+    }
+  };
+
+  const runDefinition = (definition: SavedReportDefinition) => {
+    if (!reportDefs.some(item => item.type === definition.type)) {
+      setDefinitionsError('This saved definition uses a report type that is not available in the current Reports catalogue.');
+      return;
+    }
+    const filters = definition.filters ?? {};
+    generateReport.mutate({
+      data: {
+        type: definition.type as typeof reportDefs[number]['type'],
+        period: filters.period ?? 'month',
+        ...(filters.startDate && filters.endDate ? { startDate: filters.startDate, endDate: filters.endDate } : {}),
+        currency: filters.currency ?? 'ALL',
+      },
+    });
+  };
+
+  const archiveDefinition = async (definition: SavedReportDefinition) => {
+    setDefinitionsBusy(true);
+    setDefinitionsError(null);
+    try {
+      await apiRequestJson('/reports/definitions/' + definition.id + '/archive', { method: 'POST' });
+      await refreshDefinitions();
+    } catch (cause) {
+      setDefinitionsError(cause instanceof Error ? cause.message : 'The report definition could not be archived.');
+    } finally {
+      setDefinitionsBusy(false);
+    }
+  };
 
   const getReport = (type: string) => reports.find((r) => r.type === type);
 
@@ -525,6 +607,33 @@ export default function ReportsPage() {
             </label>
           </div>
           {Boolean(startDate) !== Boolean(endDate) && <p className="mt-2 text-xs text-destructive" role="alert">Enter both dates to use a custom range.</p>}
+        </section>
+
+        <section className="space-y-3 rounded-xl border bg-card p-4" aria-label="Saved report definitions">
+          <div>
+            <h2 className="text-sm font-semibold">Saved report definitions</h2>
+            <p className="text-xs text-muted-foreground">Save reusable report types and filters, then regenerate a fresh immutable snapshot when needed.</p>
+          </div>
+          {canManageReportSharing && <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <input aria-label="Saved report name" value={definitionName} onChange={event => setDefinitionName(event.target.value)} placeholder="e.g. Monthly GMD sales" maxLength={100} className="rounded-md border bg-background px-3 py-2 text-sm" />
+            <select aria-label="Saved report type" value={definitionType} onChange={event => setDefinitionType(event.target.value as typeof reportDefs[number]['type'])} className="rounded-md border bg-background px-3 py-2 text-sm">
+              {reportDefs.map(def => <option key={def.type} value={def.type}>{def.name}</option>)}
+            </select>
+            <Button size="sm" onClick={() => void saveDefinition()} disabled={definitionsBusy || !definitionName.trim()}>{definitionsBusy ? 'Saving…' : 'Save current filters'}</Button>
+          </div>}
+          {definitions.length === 0 ? <p className="text-xs text-muted-foreground">No saved definitions yet.</p> : <div className="space-y-2">
+            {definitions.map(definition => <div key={definition.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{definition.name}</p>
+                <p className="text-xs text-muted-foreground">{definition.type} · {definition.filters?.startDate && definition.filters?.endDate ? definition.filters.startDate + ' to ' + definition.filters.endDate : (definition.filters?.period ?? 'month')} · {definition.filters?.currency ?? 'ALL currencies'} · {definition.filters?.timezone ?? 'UTC'}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => runDefinition(definition)} disabled={generateReport.isPending}>Regenerate</Button>
+                {canManageReportSharing && <Button size="sm" variant="ghost" onClick={() => void archiveDefinition(definition)} disabled={definitionsBusy}>Archive</Button>}
+              </div>
+            </div>)}
+          </div>}
+          {definitionsError && <p role="alert" className="text-xs text-destructive">{definitionsError}</p>}
         </section>
 
         {isLoading ? (
