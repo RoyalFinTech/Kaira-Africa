@@ -126,6 +126,62 @@ function displayValue(value: unknown): string {
   return String(value);
 }
 
+function SnapshotTableView({ table }: { table: SnapshotTable }) {
+  const numericColumns = table.columns.map((column, index) => ({
+    column, index,
+    values: table.rows.map(row => {
+      const value = row[index];
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      if (typeof value === 'string' && /^-?\\d+(?:\\.\\d+)?$/.test(value.trim())) return Number(value);
+      return null;
+    }),
+  })).filter(item => item.values.some(value => value !== null));
+  const [metricIndex, setMetricIndex] = useState(numericColumns[0]?.index ?? -1);
+  const [selectedRow, setSelectedRow] = useState<number | null>(null);
+  const metric = numericColumns.find(item => item.index === metricIndex);
+  const maxMagnitude = metric ? Math.max(1, ...metric.values.map(value => Math.abs(value ?? 0))) : 1;
+  return (
+    <div className="mb-3 overflow-hidden rounded-lg border bg-background">
+      <div className="border-b px-3 py-2 text-sm font-medium">{table.name}</div>
+      {metric && <div className="space-y-2 border-b p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold">Snapshot chart · select a bar to inspect its table row</p>
+          <select aria-label={'Chart metric for ' + table.name} value={metricIndex} onChange={event => { setMetricIndex(Number(event.target.value)); setSelectedRow(null); }} className="rounded-md border bg-background px-2 py-1 text-xs">
+            {numericColumns.map(item => <option key={item.index} value={item.index}>{item.column}</option>)}
+          </select>
+        </div>
+        <div className="space-y-2">
+          {table.rows.map((row, rowIndex) => {
+            const value = metric.values[rowIndex];
+            if (value === null || value === undefined) return null;
+            const width = Math.max(1, Math.abs(value) / maxMagnitude * 100);
+            return <button type="button" key={rowIndex} onClick={() => setSelectedRow(selectedRow === rowIndex ? null : rowIndex)} aria-pressed={selectedRow === rowIndex} className={'grid w-full grid-cols-[minmax(0,1fr)_minmax(5rem,2fr)_auto] items-center gap-2 rounded-md p-1 text-left text-xs ' + (selectedRow === rowIndex ? 'bg-primary/10 ring-1 ring-primary' : 'hover:bg-muted/60')}>
+              <span className="truncate">{row[0] === null || row[0] === undefined ? 'Row ' + (rowIndex + 1) : String(row[0])}</span>
+              <span className="h-2 overflow-hidden rounded bg-muted"><span className="block h-full rounded bg-primary" style={{ width: width + '%' }} /></span>
+              <span className="min-w-[4rem] text-right tabular-nums">{displayValue(row[metricIndex])}</span>
+            </button>;
+          })}
+        </div>
+        {selectedRow !== null && <div className="rounded-md border bg-muted/30 p-2 text-xs" aria-live="polite">
+          <p className="mb-1 font-semibold">Selected aggregate row · {selectedRow + 1}</p>
+          <dl className="grid grid-cols-1 gap-1 sm:grid-cols-2">{table.columns.map((column, index) => <div key={column + index} className="flex justify-between gap-2"><dt className="text-muted-foreground">{column}</dt><dd className="break-all text-right font-medium">{displayValue(table.rows[selectedRow]?.[index])}</dd></div>)}</dl>
+          <p className="mt-1 text-[10px] text-muted-foreground">Values are taken directly from this saved snapshot; no live source rows are queried.</p>
+        </div>}
+      </div>}
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full min-w-[420px] text-left text-xs">
+          <thead className="bg-muted/60"><tr>{table.columns.map((column, columnIndex) => <th key={column + columnIndex} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">{column}</th>)}</tr></thead>
+          <tbody>{table.rows.map((row, rowIndex) => (
+            <tr key={rowIndex} onClick={() => setSelectedRow(rowIndex)} className={'border-t ' + (selectedRow === rowIndex ? 'bg-primary/10' : '')}>
+              {table.columns.map((_, columnIndex) => <td key={columnIndex} className="max-w-[260px] break-words px-3 py-2 tabular-nums">{displayValue(row[columnIndex])}</td>)}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function SnapshotDetails({ snapshot, loading, error }: {
   snapshot?: ReportSnapshot;
   loading: boolean;
@@ -208,25 +264,7 @@ function SnapshotDetails({ snapshot, loading, error }: {
         <h4 className="mb-2 text-sm font-semibold">Snapshot tables</h4>
         {tables.length === 0 ? (
           <p className="rounded-lg border bg-background p-3 text-sm text-muted-foreground">No aggregate tables were recorded in this snapshot.</p>
-        ) : tables.map((table, tableIndex) => (
-          <div key={table.name + tableIndex} className="mb-3 overflow-hidden rounded-lg border bg-background">
-            <div className="border-b px-3 py-2 text-sm font-medium">{table.name}</div>
-            <div className="max-w-full overflow-x-auto">
-              <table className="w-full min-w-[420px] text-left text-xs">
-                <thead className="bg-muted/60">
-                  <tr>{table.columns.map((column, columnIndex) => <th key={column + columnIndex} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">{column}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {table.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex} className="border-t">
-                      {table.columns.map((_, columnIndex) => <td key={columnIndex} className="max-w-[260px] break-words px-3 py-2 tabular-nums">{displayValue(row[columnIndex])}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))}
+        ) : tables.map((table, tableIndex) => <SnapshotTableView key={table.name + tableIndex} table={table} />)}
       </div>
 
       <div className="space-y-2 border-t pt-3">
